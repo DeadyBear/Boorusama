@@ -80,31 +80,44 @@ class _PostListConfigurationHeaderState
                   builder: (context, constraints) {
                     return Row(
                       children: [
-                        const SizedBox(width: 8),
-                        Text(
-                          context.t.blacklisted_tags.blacklisted_header_title,
-                        ),
-                        if (constraints.maxWidth > 250)
-                          const SizedBox(width: 8),
-                        if (hiddenCount != null)
-                          if (hiddenCount > 0)
-                            if (constraints.maxWidth > 250)
-                              KurumiMaterialChip(
-                                padding: EdgeInsets.zero,
-                                visualDensity: const ShrinkVisualDensity(),
-                                backgroundColor: colorScheme.primary,
-                                label: Text(
-                                  context.t.posts.hidden_count(
-                                    hidden: hiddenCount,
-                                    total: widget.postCount,
-                                  ),
-                                  style: TextStyle(
-                                    color: colorScheme.onPrimary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  context
+                                      .t
+                                      .blacklisted_tags
+                                      .blacklisted_header_title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                        const Spacer(),
+                              if (constraints.maxWidth > 250)
+                                const SizedBox(width: 8),
+                              if (hiddenCount != null)
+                                if (hiddenCount > 0)
+                                  if (constraints.maxWidth > 250)
+                                    KurumiMaterialChip(
+                                      padding: EdgeInsets.zero,
+                                      visualDensity:
+                                          const ShrinkVisualDensity(),
+                                      backgroundColor: colorScheme.primary,
+                                      label: Text(
+                                        context.t.posts.hidden_count(
+                                          hidden: hiddenCount,
+                                          total: widget.postCount,
+                                        ),
+                                        style: TextStyle(
+                                          color: colorScheme.onPrimary,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                            ],
+                          ),
+                        ),
                         FittedBox(
                           child: widget.trailing,
                         ),

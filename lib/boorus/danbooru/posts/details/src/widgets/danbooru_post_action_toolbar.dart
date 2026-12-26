@@ -10,6 +10,8 @@ import '../../../../../../core/posts/details/types.dart';
 import '../../../../../../core/posts/details_parts/widgets.dart';
 import '../../../../../../core/posts/favorites/providers.dart';
 import '../../../../../../core/posts/favorites/widgets.dart';
+import '../../../../../../core/posts/hidden/widgets.dart';
+import '../../../../../../core/save_everywhere/widgets.dart';
 import '../../../../../../core/posts/shares/widgets.dart';
 import '../../../../../../core/posts/votes/types.dart';
 import '../../../../../../core/posts/votes/widgets.dart';
@@ -71,7 +73,7 @@ class DanbooruPostActionToolbar extends ConsumerWidget {
         configViewer: configViewer,
         builder: (context, buttons) {
           return BooruMenuButtonRow(
-            maxVisibleButtons: hasLogin ? 7 : 4,
+            maxVisibleButtons: hasLogin ? 8 : 5,
             buttons: [
               if (hasLogin)
                 ButtonData(
@@ -79,7 +81,7 @@ class DanbooruPostActionToolbar extends ConsumerWidget {
                   widget: FavoritePostButton(
                     isFaved: isFaved,
                     isAuthorized: loginDetails.hasLogin(),
-                    addFavorite: () => notifier.add(post.id),
+                    addFavorite: () => notifier.addPost(post),
                     removeFavorite: () => notifier.remove(post.id),
                   ),
                   title: context.t.post.action.favorite,
@@ -136,6 +138,9 @@ class DanbooruPostActionToolbar extends ConsumerWidget {
                 title: context.t.comment.comments,
                 onTap: () => goToCommentPage(context, ref, post),
               ),
+              saveEverywhereButtonData(context, post: post, config: config),
+              hidePostButtonData(context, ref, post: post, config: config),
+              hideArtistButtonData(context, ref, post: post, config: config),
               if (hasLogin)
                 SimpleButtonData(
                   icon: KurumiIcons.favoriteFolderLegacy.data,

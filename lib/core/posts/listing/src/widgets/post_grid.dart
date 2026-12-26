@@ -25,6 +25,7 @@ import '../providers/internal_providers.dart';
 import '../providers/providers.dart';
 import '../types/grid_thumbnail_url_generator.dart';
 import '../types/page_mode.dart';
+import 'hide_bookmarked_button.dart';
 import 'infinite_scroll_listener.dart';
 import 'post_grid_controller.dart';
 
@@ -460,8 +461,14 @@ class _GridHeader<T extends Post> extends ConsumerWidget {
                 onExpansionChanged: (value) => expandNotifier.state = value,
                 hasBlacklist: hasBlacklist,
                 trailing: axis == Axis.horizontal
-                    ? PostGridConfigIconButton(
-                        postController: controller,
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const HideBookmarkedButton(),
+                          PostGridConfigIconButton(
+                            postController: controller,
+                          ),
+                        ],
                       )
                     : null,
                 hiddenCount: tagCounts.totalNonDuplicatesPostCount,

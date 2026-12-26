@@ -8,6 +8,7 @@ import 'package:sliver_tools/sliver_tools.dart';
 import '../../../../foundation/app_update/widgets.dart';
 import '../../../configs/config/providers.dart';
 import '../../../configs/config/types.dart';
+import '../../../multi_search/widgets.dart';
 import '../../../search/histories/providers.dart';
 import '../../../search/options/types.dart';
 import '../../../search/options/widgets.dart';
@@ -29,7 +30,13 @@ class HomeSearchBar extends ConsumerWidget {
 
     return BooruSearchBar(
       enabled: false,
-      trailing: const AppUpdateButton(),
+      trailing: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppUpdateButton(),
+          MultiSearchButton(),
+        ],
+      ),
       leading: IconButton(
         splashRadius: 16,
         icon: const KurumiIcon(KurumiIcons.menu),

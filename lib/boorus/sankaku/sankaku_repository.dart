@@ -18,6 +18,7 @@ import '../../core/tags/autocompletes/types.dart';
 import '../../core/tags/metatag/types.dart';
 import '../../core/tags/tag/types.dart';
 import 'errors/error_translator.dart';
+import 'favorites/providers.dart';
 import 'posts/providers.dart';
 import 'posts/types.dart';
 import 'search/tag_query_composer.dart';
@@ -41,6 +42,69 @@ class SankakuRepository extends BooruRepositoryDefault {
   PostRepository<Post> post(BooruConfigSearch config) {
     return ref.read(sankakuPostRepoProvider(config));
   }
+
+  @override
+  Future<bool?> addToFavorites(
+    Ref ref,
+    BooruConfigAuth config,
+    Post post,
+  ) async {
+    if (post is! SankakuPost || !ref.read(sankakuCanFavoriteProvider(config))) {
+      return null;
+    }
+
+    final id = post.sankakuId;
+    if (id == null) return null;
+
+    await ref.read(sankakuFavoritesProvider(config).notifier).add(post);
+
+    return ref.read(sankakuFavoritesProvider(config))[id] ?? false;
+  }
+
+  @override
+  Future<bool?> removeFromFavorites(
+    Ref ref,
+    BooruConfigAuth config,
+    Post post,
+  ) async {
+    if (post is! SankakuPost || !ref.read(sankakuCanFavoriteProvider(config))) {
+      return null;
+    }
+
+    final id = post.sankakuId;
+    if (id == null) return null;
+
+    await ref.read(sankakuFavoritesProvider(config).notifier).remove(post);
+
+    return !(ref.read(sankakuFavoritesProvider(config))[id] ?? false);
+  }
+
+  @override
+  Future<bool> canAddToFavorites(Ref ref, BooruConfigAuth config) async =>
+      ref.read(sankakuCanFavoriteProvider(config));
+
+  @override
+  bool? favoriteStatus(Ref ref, BooruConfigAuth config, Post post) {
+    if (post is! SankakuPost) return null;
+
+    final id = post.sankakuId;
+    if (id == null) return null;
+
+    return ref.watch(sankakuFavoritesProvider(config))[id];
+  }
+
+  @override
+  PostsOrError<Post>? favoritePosts(
+    Ref ref,
+    BooruConfigSearch config,
+    int page,
+  ) => switch (config.auth.login) {
+    final login? when login.isNotEmpty =>
+      ref
+          .read(sankakuPostRepoProvider(config))
+          .getPosts('fav:$login', page, limit: 40),
+    _ => null,
+  };
 
   @override
   AutocompleteRepository autocomplete(BooruConfigAuth config) {

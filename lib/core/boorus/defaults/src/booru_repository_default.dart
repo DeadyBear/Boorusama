@@ -70,6 +70,65 @@ abstract class BooruRepositoryDefault implements BooruRepository {
   }
 
   @override
+  Future<bool?> addToFavorites(
+    Ref ref,
+    BooruConfigAuth config,
+    Post post,
+  ) async {
+    if (!await canAddToFavorites(ref, config)) return null;
+
+    return switch (await ref
+        .read(favoritesProvider(config).notifier)
+        .add(post.id)) {
+      AddFavoriteStatus.success || AddFavoriteStatus.alreadyExists => true,
+      AddFavoriteStatus.failure => false,
+    };
+  }
+
+  @override
+  Future<void> favoriteOrThrow(
+    Ref ref,
+    BooruConfigAuth config,
+    Post post,
+  ) async {
+    switch (await addToFavorites(ref, config, post)) {
+      case true:
+        return;
+      case null:
+        throw ServerError(httpStatusCode: 401, message: 'Not logged in');
+      case false:
+        throw ServerError(httpStatusCode: null, message: 'Refused by the site');
+    }
+  }
+
+  @override
+  PostsOrError<Post>? favoritePosts(
+    Ref ref,
+    BooruConfigSearch config,
+    int page,
+  ) => null;
+
+  @override
+  Future<bool?> removeFromFavorites(
+    Ref ref,
+    BooruConfigAuth config,
+    Post post,
+  ) async {
+    if (!await canAddToFavorites(ref, config)) return null;
+
+    return ref.read(favoritesProvider(config).notifier).remove(post.id);
+  }
+
+  @override
+  Future<bool> canAddToFavorites(Ref ref, BooruConfigAuth config) async =>
+      ref.read(booruLoginDetailsProvider(config)).hasLogin() &&
+      ref.read(canFavoriteProvider(config));
+
+  @override
+  bool? favoriteStatus(Ref ref, BooruConfigAuth config, Post post) =>
+      ref.watch(favoriteStatusProvider((config, post.id)));
+
+  @override
   GridThumbnailUrlGenerator gridThumbnailUrlGenerator(BooruConfigAuth config) {
     return const DefaultGridThumbnailUrlGenerator();
   }

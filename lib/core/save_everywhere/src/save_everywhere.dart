@@ -1,0 +1,335 @@
+// Dart imports:
+import 'dart:async';
+
+// Package imports:
+import 'package:collection/collection.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+// Project imports:
+import '../../../foundation/loggers.dart';
+import '../../account_sync/providers.dart';
+import '../../account_sync/types.dart';
+import '../../bookmarks/providers.dart';
+import '../../configs/config/types.dart';
+import '../../configs/manage/providers.dart';
+import '../../multi_search/providers.dart';
+import '../../multi_search/types.dart';
+import '../../posts/post/types.dart';
+import 'save_everywhere_feedback.dart';
+import 'save_everywhere_settings.dart';
+
+const _kMaxTries = 3;
+const _kMaxFound = 500;
+const _kRateLimitDelay = Duration(seconds: 30);
+const _kRetryDelay = Duration(seconds: 3);
+
+enum SiteSaveStatus {
+  saved,
+
+  /// Everything was saved there before.
+  unchanged,
+
+  /// The site doesn't have the image.
+  missing,
+  failed,
+}
+
+typedef SiteSave = ({
+  BooruConfig site,
+  SiteSaveStatus status,
+
+  /// Likes are on, but the profile can't like.
+  bool cannotLike,
+});
+
+typedef SaveEverywhereOutcome = ({
+  List<SiteSave> sites,
+
+  /// No image had an MD5 to look for.
+  bool withoutMd5,
+});
+
+final saveEverywhereProvider = Provider<SaveEverywhere>(SaveEverywhere.new);
+
+/// Likes and bookmarks a post on the user's other sites, matched by MD5.
+class SaveEverywhere {
+  SaveEverywhere(this._ref);
+
+  final Ref _ref;
+  final _queues = <int, _SiteQueue>{};
+
+  /// Copies found before, as liking and bookmarking often follow each other.
+  final _found = <(int, String), Post>{};
+
+  SaveEverywhereSettings get _settings =>
+      _ref.read(saveEverywhereSettingsProvider) ??
+      const SaveEverywhereSettings();
+
+  /// Sites other than the one with [auth] that posts are saved on.
+  List<BooruConfig> otherSites(BooruConfigAuth auth) {
+    final settings = _settings;
+    final host = _hostOf(auth);
+    final seen = <(String, String?)>{};
+
+    return [
+      for (final site in _ref.read(booruConfigProvider))
+        if (settings.includes(site) &&
+            _hostOf(site.auth) != host &&
+            // Two profiles can share an account.
+            seen.add((_hostOf(site.auth), site.auth.login)))
+          site,
+    ];
+  }
+
+  /// Called after the user liked, bookmarked or downloaded [posts].
+  void onSaved(BooruConfigAuth auth, List<Post> posts) {
+    if (!_settings.automatic || posts.isEmpty) return;
+    unawaited(_saveAutomatically(auth, posts));
+  }
+
+  Future<void> _saveAutomatically(
+    BooruConfigAuth auth,
+    List<Post> posts,
+  ) async {
+    final nothingToSave = !_settings.likes && !_settings.bookmarks;
+    if (nothingToSave || otherSites(auth).isEmpty) return;
+
+    final outcome = await save(auth, posts, includeSource: false);
+    final unchanged = outcome.sites.every(
+      (e) => e.status == SiteSaveStatus.unchanged,
+    );
+    if (unchanged && !outcome.withoutMd5) return;
+
+    _ref.read(saveEverywhereFeedbackProvider).showOutcome(outcome);
+  }
+
+  /// Saves [posts] of the site with [auth] on the other sites, and also on
+  /// that site if [includeSource] is true.
+  Future<SaveEverywhereOutcome> save(
+    BooruConfigAuth auth,
+    List<Post> posts, {
+    required bool includeSource,
+  }) async {
+    final source = _configOf(auth);
+    final saving = <Future<SiteSave>>[
+      if (includeSource && source != null) _saveOnSource(source, posts),
+    ];
+
+    final others = otherSites(auth);
+    final md5s = others.isEmpty
+        ? const <String>[]
+        : await _md5sOf(source, posts);
+    if (md5s.isNotEmpty) {
+      saving.addAll([for (final site in others) _saveOn(site, md5s)]);
+    }
+
+    return (
+      sites: await Future.wait(saving),
+      withoutMd5: others.isNotEmpty && md5s.isEmpty,
+    );
+  }
+
+  Future<List<String>> _md5sOf(BooruConfig? source, List<Post> posts) async {
+    final md5s = <String>{};
+
+    for (final post in posts) {
+      if (md5KeyOf(post) case final md5?) {
+        md5s.add(md5);
+      } else if (source != null) {
+        try {
+          final md5 = await _queueOf(source).run(
+            (request) => request((site) => site.md5Of(post.id)),
+          );
+          if (md5 != null) md5s.add(md5);
+        } catch (e) {
+          _logError('MD5 lookup failed on ${source.name}', e);
+        }
+      }
+    }
+
+    return md5s.toList();
+  }
+
+  Future<SiteSave> _saveOnSource(BooruConfig site, List<Post> posts) =>
+      _queueOf(site).run((request) async {
+        final canLike = await _canLike(site);
+        final result = _Result();
+        for (final post in posts) {
+          await _savePost(site, post, request, result, like: canLike ?? false);
+        }
+
+        return result.toSave(site, cannotLike: canLike == false);
+      });
+
+  Future<SiteSave> _saveOn(BooruConfig site, List<String> md5s) =>
+      _queueOf(site).run((request) async {
+        final canLike = await _canLike(site);
+        final result = _Result();
+        final batchSize = _ref.read(syncSiteProvider(site)).lookupBatchSize;
+
+        for (final batch in md5s.slices(batchSize)) {
+          final unknown = [
+            for (final md5 in batch)
+              if (!_found.containsKey((site.id, md5))) md5,
+          ];
+          if (unknown.isNotEmpty) {
+            try {
+              if (_found.length > _kMaxFound) _found.clear();
+              final found = await request((e) => e.findByMd5(unknown));
+              for (final MapEntry(key: md5, value: post) in found.entries) {
+                _found[(site.id, md5)] = post;
+              }
+            } catch (e) {
+              _logError('MD5 lookup failed on ${site.name}', e);
+              result.failed = true;
+              continue;
+            }
+          }
+
+          for (final md5 in batch) {
+            if (_found[(site.id, md5)] case final post?) {
+              await _savePost(
+                site,
+                post,
+                request,
+                result,
+                like: canLike ?? false,
+              );
+            }
+          }
+        }
+
+        return result.toSave(site, cannotLike: canLike == false);
+      });
+
+  Future<void> _savePost(
+    BooruConfig site,
+    Post post,
+    _Request request,
+    _Result result, {
+    required bool like,
+  }) async {
+    result
+      ..found = true
+      ..attempted = like || _settings.bookmarks;
+
+    if (_settings.bookmarks) {
+      try {
+        final bookmarks = await _ref.read(bookmarkProvider.future);
+        if (!bookmarks.isBookmarked(post, site.auth.booruIdHint)) {
+          await _ref.read(syncSiteProvider(site)).bookmark(post);
+          result.changed = true;
+        }
+      } catch (e) {
+        _logError('Bookmark failed for ${site.name}', e);
+        result.failed = true;
+      }
+    }
+
+    if (like &&
+        _ref.read(copyFavoriteStatusProvider((site.auth, post))) != true) {
+      try {
+        await request((e) => e.like(post));
+        result.changed = true;
+      } catch (e) {
+        _logError('Like failed on ${site.name}', e);
+        result.failed = true;
+      }
+    }
+  }
+
+  /// Null when likes are turned off.
+  Future<bool?> _canLike(BooruConfig site) async {
+    if (!_settings.likes) return null;
+
+    try {
+      return await _ref.read(syncCanLikeProvider(site.auth).future);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  BooruConfig? _configOf(BooruConfigAuth auth) {
+    final sites = _ref.read(booruConfigProvider);
+
+    return sites.firstWhereOrNull((e) => e.auth == auth) ??
+        sites.firstWhereOrNull((e) => _hostOf(e.auth) == _hostOf(auth));
+  }
+
+  String _hostOf(BooruConfigAuth auth) =>
+      Uri.tryParse(auth.url)?.host ?? auth.url;
+
+  _SiteQueue _queueOf(BooruConfig site) => _queues[site.id] ??= _SiteQueue(
+    // Read each time, since the profile can be edited.
+    () => _ref.read(
+      syncSiteProvider(
+        _ref
+                .read(booruConfigProvider)
+                .firstWhereOrNull((e) => e.id == site.id) ??
+            site,
+      ),
+    ),
+  );
+
+  void _logError(String message, Object error) => _ref
+      .read(loggerProvider)
+      .error('SaveEverywhere', '$message: ${error.runtimeType}');
+}
+
+class _Result {
+  var found = false;
+  var attempted = false;
+  var changed = false;
+  var failed = false;
+
+  SiteSave toSave(BooruConfig site, {required bool cannotLike}) => (
+    site: site,
+    status: switch (this) {
+      _Result(failed: true) => SiteSaveStatus.failed,
+      _Result(found: false) => SiteSaveStatus.missing,
+      _Result(attempted: false) => SiteSaveStatus.failed,
+      _Result(changed: true) => SiteSaveStatus.saved,
+      _ => SiteSaveStatus.unchanged,
+    },
+    cannotLike: cannotLike && found,
+  );
+}
+
+typedef _Request = Future<T> Function<T>(Future<T> Function(SyncSite) send);
+
+/// Runs one job at a time on a site, with its requests spaced out.
+class _SiteQueue {
+  _SiteQueue(this._site);
+
+  final SyncSite Function() _site;
+  Future<void> _last = Future.value();
+  Future<void> _ready = Future.value();
+
+  Future<T> run<T>(Future<T> Function(_Request request) job) {
+    final result = _last.then((_) => job(_request));
+    _last = result.then((_) {}, onError: (_) {});
+
+    return result;
+  }
+
+  Future<T> _request<T>(Future<T> Function(SyncSite) send) async {
+    for (var tries = 1; ; tries++) {
+      await _ready;
+      final site = _site();
+      try {
+        return await send(site);
+      } on SyncFailure catch (e) {
+        final delay = switch (e.reason) {
+          SyncFailureReason.rateLimited =>
+            e.retryAfter ?? _kRateLimitDelay * tries,
+          SyncFailureReason.unavailable => _kRetryDelay,
+          SyncFailureReason.unauthorized || SyncFailureReason.rejected => null,
+        };
+        if (delay == null || tries >= _kMaxTries) rethrow;
+        await Future<void>.delayed(delay);
+      } finally {
+        _ready = Future.delayed(site.pace);
+      }
+    }
+  }
+}

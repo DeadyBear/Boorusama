@@ -84,8 +84,8 @@ class _DownloadPostButtonState extends ConsumerState<DownloadPostButton> {
               ].join(' · '),
             ),
             onTap: () async {
-              for (final page in widget.post.allPages) {
-                await notifier.download(page);
+              for (final (i, page) in widget.post.allPages.indexed) {
+                await notifier.download(page, savePost: i == 0);
               }
             },
           ),

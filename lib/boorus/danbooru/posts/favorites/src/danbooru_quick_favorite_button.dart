@@ -37,7 +37,7 @@ class DanbooruQuickFavoriteButton extends ConsumerWidget {
         if (!isFaved) {
           unawaited(notifier.remove(post.id));
         } else {
-          unawaited(notifier.add(post.id));
+          unawaited(notifier.addPost(post));
         }
       },
     );

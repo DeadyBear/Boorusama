@@ -17,6 +17,8 @@ import '../donate/routes.dart';
 import '../download_manager/routes.dart';
 import '../downloads/downloader/widgets.dart';
 import '../home/widgets.dart';
+import '../account_sync/routes.dart';
+import '../multi_search/routes.dart';
 import '../posts/details/routes.dart';
 import '../posts/details_manager/routes.dart';
 import '../posts/favorites/routes.dart';
@@ -70,6 +72,8 @@ class Routes {
       settingsRoutes,
       settingsDesktopRoutes,
       bookmarkRoutes,
+      multiSearchRoutes,
+      accountSyncRoutes,
       globalBlacklistedTagsRoutes,
       downloadManagerRoutes,
       bulkDownloadsRoutes,

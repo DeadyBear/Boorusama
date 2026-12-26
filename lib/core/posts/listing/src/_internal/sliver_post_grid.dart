@@ -188,8 +188,14 @@ class SliverPostGrid<T extends Post> extends StatelessWidget {
                           for (final tag in active)
                             ...?postController.tagCounts.value[tag.name],
                         };
-                        if (ids.isEmpty || ids.length != postController.total) {
+                        if (postController.allItems.isEmpty) {
                           return const NoDataBox();
+                        }
+                        if (ids.length != postController.total) {
+                          // Only hidden bookmarks have no tag.
+                          return _HiddenBookmarksBox(
+                            controller: postController,
+                          );
                         }
                         final t = context.t.blacklisted_tags;
                         return NoDataBox(
@@ -208,6 +214,32 @@ class SliverPostGrid<T extends Post> extends StatelessWidget {
       ),
     );
   }
+}
+
+class _HiddenBookmarksBox extends StatelessWidget {
+  const _HiddenBookmarksBox({required this.controller});
+
+  final PostGridController controller;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      NoDataBox(
+        message: context.t.posts.bookmarked_hidden(n: controller.total),
+      ),
+      ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => switch (controller.loadState) {
+          PostFeedLoadState.idle => FilledButton(
+            onPressed: controller.loadMore,
+            child: Text(context.t.posts.load_more),
+          ),
+          PostFeedLoadState.loading => const CircularProgressIndicator(),
+          _ => const SizedBox.shrink(),
+        },
+      ),
+    ],
+  );
 }
 
 String? translateServerError(BuildContext context, ServerError error) =>

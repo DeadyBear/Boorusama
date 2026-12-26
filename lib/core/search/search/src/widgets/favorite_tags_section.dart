@@ -23,9 +23,13 @@ class FavoriteTagsSection extends ConsumerWidget {
     required this.selectedLabel,
     required this.onTagTap,
     super.key,
+    this.searches,
   });
 
   final String selectedLabel;
+
+  /// Defaults to the favorites of the current site.
+  final List<SavedSearch>? searches;
   final void Function(SavedSearch search, SearchOptionValues options)? onTagTap;
 
   @override
@@ -44,7 +48,7 @@ class FavoriteTagsSection extends ConsumerWidget {
         bottom: 8,
       ),
       child: FavoriteTagsFilterScope(
-        searches: ref.watch(savedSearchesOnSiteProvider),
+        searches: searches ?? ref.watch(savedSearchesOnSiteProvider),
         initialValue: selectedLabel,
         sortType: FavoriteTagsSortType.nameAZ,
         builder: (_, tags, labels, selected) => OptionTagsArenaNoEdit(

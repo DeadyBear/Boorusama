@@ -10,6 +10,8 @@ import '../../../core/posts/details_parts/types.dart';
 import '../../../core/posts/details_parts/widgets.dart';
 import '../../../core/posts/favorites/providers.dart';
 import '../../../core/posts/favorites/widgets.dart';
+import '../../../core/posts/hidden/widgets.dart';
+import '../../../core/save_everywhere/widgets.dart';
 import '../../../core/posts/shares/widgets.dart';
 import '../../../core/router.dart';
 import '../../../core/search/search/routes.dart';
@@ -46,7 +48,7 @@ class SzurubooruPostActionToolbar extends ConsumerWidget {
         configViewer: configViewer,
         builder: (context, buttons) {
           return BooruMenuButtonRow(
-            maxVisibleButtons: 5,
+            maxVisibleButtons: 8,
             buttons: [
               if (loginDetails.hasLogin())
                 ButtonData(
@@ -54,7 +56,7 @@ class SzurubooruPostActionToolbar extends ConsumerWidget {
                   widget: FavoritePostButton(
                     isFaved: isFaved,
                     isAuthorized: loginDetails.hasLogin(),
-                    addFavorite: () => favNotifier.add(post.id),
+                    addFavorite: () => favNotifier.addPost(post),
                     removeFavorite: () => favNotifier.remove(post.id),
                   ),
                   title: context.t.post.action.favorite,
@@ -101,6 +103,9 @@ class SzurubooruPostActionToolbar extends ConsumerWidget {
                 title: context.t.post.action.view_comments,
                 onTap: () => goToCommentPage(context, ref, post),
               ),
+              saveEverywhereButtonData(context, post: post, config: config),
+              hidePostButtonData(context, ref, post: post, config: config),
+              hideArtistButtonData(context, ref, post: post, config: config),
               ...buttons,
             ],
           );

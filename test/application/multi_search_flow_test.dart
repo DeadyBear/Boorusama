@@ -1,0 +1,199 @@
+// Flutter imports:
+import 'package:flutter/widgets.dart';
+
+// Package imports:
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kurumi/kurumi.dart';
+
+// Project imports:
+import 'package:boorusama/core/configs/config/providers.dart';
+import 'package:boorusama/core/configs/config/types.dart';
+import 'package:boorusama/core/multi_search/src/multi_search_grid_item.dart';
+import 'package:boorusama/core/multi_search/widgets.dart';
+import 'package:boorusama/core/posts/favorites/src/data/providers.dart';
+import 'package:boorusama/core/posts/favorites/src/data/repository.dart';
+import 'package:boorusama/core/posts/favorites/types.dart';
+import 'package:boorusama/core/posts/post/types.dart';
+import 'package:boorusama/core/router.dart';
+
+import '../support/boorusama_test_runtime.dart';
+import 'support/app_flow_finders.dart';
+import 'support/fake_booru_backend.dart';
+import 'support/headless_app_harness.dart';
+
+const _shared = '0cc175b9c0f1b6a831c399e269772661';
+const _single = '92eb5ffee6ae2fec3ad71c777531578f';
+
+TestPost _post(int id, String host, [String md5 = '']) => TestPost(
+  id: id,
+  md5: md5,
+  originalImageUrl: 'https://$host/$id.jpg',
+  thumbnailImageUrl: 'https://$host/$id-thumb.jpg',
+  sampleImageUrl: 'https://$host/$id-sample.jpg',
+);
+
+final _tiles = find.byType(MultiSearchGridItem);
+
+void main() {
+  late MemoryBookmarkRepository bookmarks;
+  late MemoryDownloadService downloads;
+  late Set<(String, int)> liked;
+
+  Future<HeadlessAppHarness> openSearch(WidgetTester tester) async {
+    tester.view
+      ..physicalSize = const Size(1080, 2340)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    bookmarks = MemoryBookmarkRepository();
+    downloads = MemoryDownloadService();
+    liked = {};
+    final harness = await HeadlessAppHarness.mount(
+      tester,
+      createRuntime: (backend) {
+        void page(String site, String query, List<Post> posts) =>
+            backend.enqueuePostSuccess(
+              siteUrl: site,
+              query: query,
+              page: 1,
+              result: testPostResult(posts),
+            );
+        page(FakeBooruBackend.siteUrl, 'cat', [
+          _post(1, 'a.test', _shared),
+          _post(2, 'a.test', _single),
+        ]);
+        page(FakeBooruBackend.siteUrlB, 'cat', [
+          _post(1, 'b.test'),
+          _post(9, 'b.test', _shared),
+        ]);
+        page(FakeBooruBackend.siteUrlB, 'md5:$_single', [
+          _post(77, 'b.test', _single),
+        ]);
+        return backend.createRuntime(
+          configs: [backend.config, backend.configB],
+          bookmarkRepository: bookmarks,
+          downloadService: downloads,
+        );
+      },
+      additionalOverrides: [
+        booruLoginDetailsProvider.overrideWith(
+          (ref, config) => DefaultBooruLoginDetails(
+            login: 'user',
+            apiKey: 'key',
+            url: config.url,
+          ),
+        ),
+        favoriteRepoProvider.overrideWith(
+          (ref, config) => FavoriteRepositoryBuilder(
+            add: (id) async {
+              liked.add((config.url, id));
+              return AddFavoriteStatus.success;
+            },
+            remove: (id) async => liked.remove((config.url, id)),
+            isFavorited: (post) => false,
+            filter: (ids) async => const [],
+            canFavorite: () => true,
+          ),
+        ),
+      ],
+    );
+    await harness.waitForListing(postId: 101);
+    final router = GoRouter.of(tester.element(postGrid().first));
+    router.push('/multi_search?$kInitialQueryKey=cat').ignore();
+    await harness.pumpUntil(
+      () => _tiles.evaluate().length == 3,
+      description: 'three combined results',
+    );
+    await harness.settle();
+    return harness;
+  }
+
+  Future<void> choose(
+    WidgetTester tester,
+    HeadlessAppHarness harness,
+    int index,
+    String label,
+  ) async {
+    await tester.longPress(_tiles.at(index));
+    await tester.pump();
+    await harness.pumpUntilFound(find.byType(KurumiContextMenuTile));
+    await harness.settle();
+    await harness.driver.choosePostMenuAction(label);
+  }
+
+  testWidgets('likes every copy, and finds the ones not in the results', (
+    tester,
+  ) async {
+    final harness = await openSearch(tester);
+    final t = appStrings(tester).post.action;
+
+    await choose(tester, harness, 0, t.favorite);
+    await harness.pumpUntil(() => liked.length == 2);
+    expect(liked, {
+      (FakeBooruBackend.siteUrl, 1),
+      (FakeBooruBackend.siteUrlB, 9),
+    });
+
+    // The third result is only in the first site's results.
+    await choose(tester, harness, 2, t.favorite);
+    await harness.pumpUntil(() => liked.length == 4);
+    expect(liked, contains((FakeBooruBackend.siteUrlB, 77)));
+
+    await choose(tester, harness, 0, t.unfavorite);
+    await harness.pumpUntil(() => liked.length == 2);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('bookmarks and unbookmarks every copy', (tester) async {
+    final harness = await openSearch(tester);
+    final t = appStrings(tester).post.detail;
+
+    await choose(tester, harness, 0, t.add_to_bookmark);
+    await harness.pumpUntil(() => bookmarks.bookmarks.length == 2);
+    expect(bookmarks.bookmarks.map((e) => e.originalUrl).toSet(), {
+      'https://a.test/1.jpg',
+      'https://b.test/9.jpg',
+    });
+
+    await choose(tester, harness, 0, t.remove_from_bookmark);
+    await harness.pumpUntil(() => bookmarks.bookmarks.isEmpty);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('downloads one copy and saves the image on both sites', (
+    tester,
+  ) async {
+    final harness = await openSearch(tester);
+
+    await choose(tester, harness, 0, appStrings(tester).download.download);
+    await harness.pumpUntil(
+      () => liked.length == 2 && bookmarks.bookmarks.length == 2,
+    );
+    expect(downloads.requests, hasLength(1));
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('likes from the viewer, and hides an image from every site', (
+    tester,
+  ) async {
+    final harness = await openSearch(tester);
+
+    await tester.tap(_tiles.first);
+    await tester.pump();
+    await harness.pumpUntilFound(find.byType(MultiSearchPostToolbar));
+    await harness.settle();
+
+    await tester.tap(
+      find.byTooltip(appStrings(tester).post.action.favorite).hitTestable(),
+    );
+    await harness.pumpUntil(() => liked.length == 2);
+    await harness.driver.goBack();
+    await harness.settle();
+
+    // The test font is too wide for the hidden posts header on a phone.
+    tester.view.reset();
+    await harness.settle();
+    await choose(tester, harness, 0, appStrings(tester).post.action.hide);
+    await harness.pumpUntil(() => _tiles.evaluate().length == 2);
+    await tester.pump(const Duration(seconds: 6));
+  });
+}

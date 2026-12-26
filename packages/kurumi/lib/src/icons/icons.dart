@@ -140,6 +140,10 @@ abstract final class KurumiIcons {
   static const sortLegacy = _MaterialIcon(Icons.sort);
   static const optionsLegacy = _MaterialIcon(Icons.tune);
   static const visibleLegacy = _MaterialIcon(Icons.visibility);
+  static const hiddenLegacy = _MaterialIcon(Icons.visibility_off);
+  static const hideArtistLegacy = _MaterialIcon(Icons.person_off);
+  static const showArtistLegacy = _MaterialIcon(Icons.person);
+  static const saveEverywhereLegacy = _MaterialIcon(Icons.hub_outlined);
   static const duplicateFa = _FontAwesome(FontAwesomeIcons.clone);
   static const copyFa = _FontAwesome(FontAwesomeIcons.copy);
   static const sendFa = _FontAwesome(FontAwesomeIcons.paperPlane);

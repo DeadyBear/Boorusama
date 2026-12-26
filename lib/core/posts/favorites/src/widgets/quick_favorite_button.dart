@@ -85,7 +85,7 @@ class DefaultQuickFavoriteButton extends ConsumerWidget {
             isFaved: ref.watch(favoriteProvider((config, post.id))),
             onFavToggle: (isFaved) async {
               if (isFaved) {
-                await notifier.add(post.id);
+                await notifier.addPost(post);
               } else {
                 await notifier.remove(post.id);
               }

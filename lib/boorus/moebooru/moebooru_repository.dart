@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rich_text_controller/rich_text_controller.dart';
 
 // Project imports:
+import 'client_provider.dart';
 import 'tags/metatags.dart';
+import '../../core/errors/types.dart';
+import '../../core/posts/favorites/providers.dart';
 import '../../core/boorus/defaults/types.dart';
 import '../../core/comments/types.dart';
 import '../../core/configs/config/types.dart';
@@ -35,6 +38,76 @@ class MoebooruRepository extends BooruRepositoryDefault {
   PostRepository<Post> post(BooruConfigSearch config) {
     return ref.read(moebooruPostRepoProvider(config));
   }
+
+  @override
+  PostsOrError<Post>? favoritePosts(
+    Ref ref,
+    BooruConfigSearch config,
+    int page,
+  ) => switch (config.auth.login) {
+    final login? when login.isNotEmpty =>
+      ref
+          .read(moebooruPostRepoProvider(config))
+          .getPosts('vote:3:$login order:vote', page, limit: 100),
+    _ => null,
+  };
+
+  // Favorites are votes here, which the shared favorite code doesn't know.
+  @override
+  Future<bool> canAddToFavorites(Ref ref, BooruConfigAuth config) async =>
+      ref.read(moebooruLoginDetailsProvider(config)).hasLogin();
+
+  @override
+  Future<void> favoriteOrThrow(
+    Ref ref,
+    BooruConfigAuth config,
+    Post post,
+  ) async {
+    if (!await canAddToFavorites(ref, config)) {
+      throw ServerError(httpStatusCode: 401, message: 'Not logged in');
+    }
+
+    await ref
+        .read(moebooruClientProvider(config))
+        .favoritePost(postId: post.id);
+    _markFavorite(ref, config, post, favorite: true);
+  }
+
+  @override
+  Future<bool?> addToFavorites(
+    Ref ref,
+    BooruConfigAuth config,
+    Post post,
+  ) async {
+    if (!await canAddToFavorites(ref, config)) return null;
+
+    await favoriteOrThrow(ref, config, post);
+    return true;
+  }
+
+  @override
+  Future<bool?> removeFromFavorites(
+    Ref ref,
+    BooruConfigAuth config,
+    Post post,
+  ) async {
+    if (!await canAddToFavorites(ref, config)) return null;
+
+    await ref
+        .read(moebooruClientProvider(config))
+        .unfavoritePost(postId: post.id);
+    _markFavorite(ref, config, post, favorite: false);
+    return true;
+  }
+
+  void _markFavorite(
+    Ref ref,
+    BooruConfigAuth config,
+    Post post, {
+    required bool favorite,
+  }) => ref.read(favoritesProvider(config).notifier).preloadInternal([
+    post,
+  ], selfFavorited: (_) => favorite);
 
   @override
   AutocompleteRepository autocomplete(BooruConfigAuth config) {

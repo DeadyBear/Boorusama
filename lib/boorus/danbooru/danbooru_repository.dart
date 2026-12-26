@@ -12,6 +12,8 @@ import 'package:foundation/foundation.dart';
 import 'package:rich_text_controller/rich_text_controller.dart';
 
 // Project imports:
+import 'posts/favorites/types.dart';
+import '../../core/posts/favorites/providers.dart';
 import '../../core/blacklists/types.dart';
 import '../../core/boorus/defaults/types.dart';
 import '../../core/boorus/engine/types.dart';
@@ -84,6 +86,42 @@ class DanbooruRepository extends BooruRepositoryDefault {
   @override
   PostRepository<Post> post(BooruConfigSearch config) {
     return ref.read(danbooruPostRepoProvider(config));
+  }
+
+  @override
+  PostsOrError<Post>? favoritePosts(
+    Ref ref,
+    BooruConfigSearch config,
+    int page,
+  ) => switch (config.auth.login) {
+    final login? when login.isNotEmpty =>
+      ref
+          .read(danbooruPostRepoProvider(config))
+          .getPosts(
+            buildFavoriteQuery(login),
+            page,
+            limit: 200,
+            options: PostFetchOptions.raw,
+          ),
+    _ => null,
+  };
+
+  @override
+  Future<void> favoriteOrThrow(
+    Ref ref,
+    BooruConfigAuth config,
+    Post post,
+  ) async {
+    if (!await canAddToFavorites(ref, config)) {
+      throw ServerError(httpStatusCode: 401, message: 'Not logged in');
+    }
+
+    await ref
+        .read(danbooruClientProvider(config))
+        .addToFavoritesOrThrow(postId: post.id);
+    ref.read(favoritesProvider(config).notifier).preloadInternal([
+      post,
+    ], selfFavorited: (_) => true);
   }
 
   @override
@@ -281,7 +319,7 @@ class DanbooruRepository extends BooruRepositoryDefault {
           ),
           () => false,
         ),
-        onToggleFavorite: () => ref.toggleFavorite(post.id),
+        onToggleFavorite: () => ref.toggleFavorite(post),
         onUpvote: () => ref.danbooruUpvote(post.id),
         onDownvote: () => ref.danbooruDownvote(post.id),
         onEdit: () => castOrNull<DanbooruPost>(post).toOption().fold(

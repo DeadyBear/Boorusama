@@ -71,7 +71,7 @@ final _downloadProvider =
               logger: ref.watch(loggerProvider),
             )).notifier,
           )
-          .download(post);
+          .download(post, savePost: false);
     });
 
 class DownloadAndShareDialog extends ConsumerWidget {

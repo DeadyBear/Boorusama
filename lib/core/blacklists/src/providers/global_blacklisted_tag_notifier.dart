@@ -12,6 +12,7 @@ import 'package:kurumi/material.dart';
 import '../data/providers.dart';
 import '../types/blacklisted_tag.dart';
 import '../types/blacklisted_tag_repository.dart';
+import 'disabled_blacklist_tags_notifier.dart';
 
 final globalBlacklistedTagsProvider =
     AsyncNotifierProvider<GlobalBlacklistedTagsNotifier, IList<BlacklistedTag>>(
@@ -28,6 +29,9 @@ class GlobalBlacklistedTagsNotifier
     return tags.lock;
   }
 
+  Future<void> _enable(Iterable<String> tags) =>
+      ref.read(disabledBlacklistTagsProvider.notifier).enable(tags);
+
   Future<GlobalBlacklistedTagRepository> get futureRepo =>
       ref.read(globalBlacklistedTagRepoProvider.future);
 
@@ -37,6 +41,8 @@ class GlobalBlacklistedTagsNotifier
     void Function()? onError,
   }) async {
     try {
+      // Blacklisting a tag again means it should hide posts.
+      await _enable([tag]);
       final repo = await futureRepo;
       final newTag = await repo.addTag(tag);
 
@@ -64,6 +70,7 @@ class GlobalBlacklistedTagsNotifier
         return;
       }
 
+      await _enable(tags);
       final newTags = <BlacklistedTag>[];
 
       final repo = await futureRepo;

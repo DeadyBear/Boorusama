@@ -36,6 +36,34 @@ abstract class BooruRepository {
   TagRepository tag(BooruConfigAuth config);
   DownloadFileUrlExtractor downloadFileUrlExtractor(BooruConfigAuth config);
   FavoriteRepository favorite(BooruConfigAuth config);
+
+  /// Whether the post is now a favorite, or null if the profile can't favorite.
+  ///
+  /// Takes the caller's [ref], since the providers it reads depend on the
+  /// registry that owns this repository.
+  Future<bool?> addToFavorites(Ref ref, BooruConfigAuth config, Post post);
+
+  /// Like [addToFavorites], but throws the reason if it doesn't work.
+  Future<void> favoriteOrThrow(Ref ref, BooruConfigAuth config, Post post);
+
+  /// The account's own favorites, or null if the site can't list them.
+  PostsOrError<Post>? favoritePosts(
+    Ref ref,
+    BooruConfigSearch config,
+    int page,
+  );
+
+  /// Whether the post was removed, or null if the profile can't favorite.
+  Future<bool?> removeFromFavorites(
+    Ref ref,
+    BooruConfigAuth config,
+    Post post,
+  );
+
+  Future<bool> canAddToFavorites(Ref ref, BooruConfigAuth config);
+
+  /// Watches whether the post is a favorite. Null while that isn't known.
+  bool? favoriteStatus(Ref ref, BooruConfigAuth config, Post post);
   BlacklistTagRefRepository blacklistTagRef(BooruConfigAuth config);
   BooruSiteValidator? siteValidator(BooruConfigAuth config);
   TagQueryComposer tagComposer(BooruConfigSearch config);

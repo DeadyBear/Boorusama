@@ -15,6 +15,8 @@ import '../../../../downloads/downloader/providers.dart';
 import '../../../../router.dart';
 import '../../../../tags/show/routes.dart';
 import '../../../favorites/widgets.dart';
+import '../../../../save_everywhere/widgets.dart';
+import '../../../hidden/widgets.dart';
 import '../../../post/providers.dart';
 import '../../../post/types.dart';
 import 'post_grid_controller.dart';
@@ -104,6 +106,18 @@ class GeneralPostContextMenu extends ConsumerWidget {
                       },
               ),
             FavoriteContextMenuTile(
+              post: post,
+              feedbackContext: feedbackContext,
+            ),
+            SaveEverywhereContextMenuTile(
+              post: post,
+              feedbackContext: feedbackContext,
+            ),
+            HidePostContextMenuTile(
+              post: post,
+              feedbackContext: feedbackContext,
+            ),
+            HideArtistContextMenuTile(
               post: post,
               feedbackContext: feedbackContext,
             ),

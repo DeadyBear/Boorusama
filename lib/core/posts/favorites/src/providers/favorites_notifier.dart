@@ -4,6 +4,7 @@ import 'package:foundation/foundation.dart';
 
 // Project imports:
 import '../../../../configs/config/types.dart';
+import '../../../../save_everywhere/providers.dart';
 import '../../../post/types.dart';
 import '../data/providers.dart';
 import '../types/types.dart';
@@ -86,12 +87,29 @@ class FavoritesNotifier
     state = cache.lock;
   }
 
+  /// Adds a post the user liked, and saves it on their other sites if that is
+  /// turned on.
+  Future<AddFavoriteStatus> addPost(Post post) async {
+    final status = await add(post.id);
+    if (status == AddFavoriteStatus.success) {
+      ref.read(saveEverywhereProvider).onSaved(arg, [post]);
+    }
+
+    return status;
+  }
+
   Future<AddFavoriteStatus> add(int postId) async {
     if (state[postId] ?? false) return AddFavoriteStatus.alreadyExists;
 
     state = state.add(postId, true);
 
-    final status = await repo.addToFavorites(postId);
+    final AddFavoriteStatus status;
+    try {
+      status = await repo.addToFavorites(postId);
+    } catch (_) {
+      state = state.add(postId, false);
+      rethrow;
+    }
     if (status != AddFavoriteStatus.success &&
         status != AddFavoriteStatus.alreadyExists) {
       state = state.add(postId, false);
@@ -105,7 +123,13 @@ class FavoritesNotifier
 
     state = state.add(postId, false);
 
-    final success = await repo.removeFromFavorites(postId);
+    final bool success;
+    try {
+      success = await repo.removeFromFavorites(postId);
+    } catch (_) {
+      state = state.add(postId, true);
+      rethrow;
+    }
     if (!success) {
       state = state.add(postId, true);
     }

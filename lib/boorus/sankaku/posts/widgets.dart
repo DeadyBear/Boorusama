@@ -39,7 +39,7 @@ class SankakuQuickFavoriteButton extends ConsumerWidget {
       isFaved: isFaved,
       onFavToggle: (isFaved) {
         if (isFaved) {
-          unawaited(notifier.add(post));
+          unawaited(notifier.addPost(post));
         } else {
           unawaited(notifier.remove(post));
         }
@@ -72,7 +72,7 @@ class SankakuPostActionToolbar extends ConsumerWidget {
             ? FavoritePostButton(
                 isFaved: isFaved,
                 isAuthorized: canFavorite,
-                addFavorite: () => notifier.add(post),
+                addFavorite: () => notifier.addPost(post),
                 removeFavorite: () => notifier.remove(post),
               )
             : null,

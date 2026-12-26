@@ -53,7 +53,7 @@ class FavoriteContextMenuTile extends ConsumerWidget {
                   feedbackContext ?? context,
                   notifier,
                   isFavorited: isFavorited,
-                  postId: post.id,
+                  post: post,
                 ),
               );
             }
@@ -65,11 +65,11 @@ class FavoriteContextMenuTile extends ConsumerWidget {
     BuildContext context,
     FavoritesNotifier notifier, {
     required bool isFavorited,
-    required int postId,
+    required Post post,
   }) async {
     final success = isFavorited
-        ? await notifier.remove(postId)
-        : switch (await notifier.add(postId)) {
+        ? await notifier.remove(post.id)
+        : switch (await notifier.addPost(post)) {
             AddFavoriteStatus.success ||
             AddFavoriteStatus.alreadyExists => true,
             _ => false,

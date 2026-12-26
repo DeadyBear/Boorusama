@@ -6,6 +6,7 @@ import 'package:kurumi/material.dart';
 import 'package:reorderables/reorderables.dart';
 
 // Project imports:
+import '../../../../multi_search/widgets.dart';
 import '../../../../router.dart';
 import '../../../../settings/providers.dart';
 import '../../../config/providers.dart';
@@ -65,6 +66,7 @@ class _BooruSelectorVerticalState extends ConsumerState<BooruSelectorVertical>
                 data: (configs) => CustomScrollView(
                   reverse: reverseScroll,
                   slivers: [
+                    const SliverToBoxAdapter(child: MultiSearchButton()),
                     ReorderableSliverList(
                       onReorderStarted: (index) => show(configs[index]),
                       onDragStart: onDragStarted,
@@ -151,6 +153,7 @@ class _BooruSelectorHorizontalState
                   scrollDirection: Axis.horizontal,
                   reverse: reverseScroll,
                   slivers: [
+                    const SliverToBoxAdapter(child: MultiSearchButton()),
                     ReorderableSliverList(
                       axis: Axis.horizontal,
                       onReorderStarted: (index) => show(configs[index]),

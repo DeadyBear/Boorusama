@@ -17,6 +17,10 @@ import 'post_duplicate_checker.dart';
 const _kFirstPage = 1;
 const _kJumpStep = 1;
 
+/// Lists manually hidden posts next to blacklisted tags, so they can be
+/// revealed the same way.
+const kHiddenPostsFilter = 'Hidden posts';
+
 typedef ItemFetcher<T extends Post> = Future<PostResult<T>> Function(int page);
 typedef ItemRefresher<T extends Post> = Future<PostResult<T>> Function();
 
@@ -41,6 +45,9 @@ class PostGridController<T extends Post> extends ChangeNotifier
     this.debounceDuration = const Duration(milliseconds: 500),
     PageMode pageMode = PageMode.infinite,
     this.blacklistedUrlsFetcher,
+    this.hiddenPostIdsFetcher,
+    this.disabledTagsFetcher,
+    this.onTagsToggled,
     this.forcedPageMode = false,
     this.initialPage,
   }) : _pageMode = pageMode,
@@ -59,11 +66,18 @@ class PostGridController<T extends Post> extends ChangeNotifier
   PageMode _pageMode;
 
   final Future<Set<String>> Function()? blacklistedUrlsFetcher;
+  final Iterable<int> Function()? hiddenPostIdsFetcher;
 
   Set<String>? blacklistedTags;
   List<List<TagExpression>> _cachedParsedTags = [];
   final Future<Set<String>> Function() blacklistedTagsFetcher;
   final void Function(String message) onError;
+
+  /// Blacklisted tags that start turned off.
+  final Set<String> Function()? disabledTagsFetcher;
+
+  /// Called when the user turns blacklisted tags on or off.
+  final void Function(Set<String> tags, {required bool enabled})? onTagsToggled;
 
   // Terrible hack to check if the widget is mounted, should have a better way to do this
   final bool Function() mountedChecker;
@@ -196,14 +210,14 @@ class PostGridController<T extends Post> extends ChangeNotifier
         .map((tag) => tag.split(' ').map(TagExpression.parse).toList())
         .toList();
 
-    tagCounts.value = await _count(_items, _cachedParsedTags);
+    tagCounts.value = await _countHidden(_cachedParsedTags);
 
     if (!mountedChecker()) return;
 
     hasBlacklist.value = tagCounts.value.values.any((e) => e.isNotEmpty);
     activeFilters.value = {
       ...activeFilters.value,
-      ...Map.fromIterable(tags, value: (_) => true),
+      for (final tag in tags) tag: _isEnabled(tag),
     };
     await _filter();
 
@@ -212,7 +226,74 @@ class PostGridController<T extends Post> extends ChangeNotifier
     notifyListeners();
   }
 
+  /// Applies the current hidden post IDs to the loaded posts.
+  Future<void> refreshHiddenPosts() async {
+    final counts = await _countHidden(_cachedParsedTags);
+    if (!mountedChecker()) return;
+
+    tagCounts.value = counts;
+    hasBlacklist.value = counts.values.any((e) => e.isNotEmpty);
+    activeFilters.value = {
+      ...activeFilters.value,
+      if (counts.containsKey(kHiddenPostsFilter))
+        kHiddenPostsFilter: activeFilters.value[kHiddenPostsFilter] ?? true,
+    };
+    if (!counts.containsKey(kHiddenPostsFilter)) {
+      activeFilters.value = {...activeFilters.value}
+        ..remove(kHiddenPostsFilter);
+    }
+
+    await _filter();
+    if (!mountedChecker()) return;
+
+    notifyListeners();
+  }
+
+  Future<Map<String, Set<int>>> _countHidden(
+    List<List<TagExpression>> parsedTags,
+  ) async {
+    final counts = await _count(_items, parsedTags);
+    final hiddenIds = hiddenPostIdsFetcher?.call().toSet() ?? const <int>{};
+    if (hiddenIds.isEmpty) return counts;
+
+    final hidden = {
+      for (final item in _items)
+        if (hiddenIds.contains(item.id)) item.id,
+    };
+
+    return hidden.isEmpty ? counts : {...counts, kHiddenPostsFilter: hidden};
+  }
+
+  bool _isEnabled(String tag) =>
+      tag == kHiddenPostsFilter ||
+      !(disabledTagsFetcher?.call().contains(tag) ?? false);
+
+  /// Applies tags turned on or off in another listing.
+  Future<void> refreshDisabledTags() async {
+    final filters = {
+      for (final MapEntry(:key, :value) in activeFilters.value.entries)
+        // Hidden posts are only revealed for now.
+        key: key == kHiddenPostsFilter ? value : _isEnabled(key),
+    };
+    if (mapEquals(filters, activeFilters.value)) return;
+
+    activeFilters.value = filters;
+    await _filter();
+    if (!mountedChecker()) return;
+
+    notifyListeners();
+  }
+
+  void _onToggled(Iterable<String> tags, {required bool enabled}) {
+    final toggled = {
+      for (final tag in tags)
+        if (tag != kHiddenPostsFilter) tag,
+    };
+    if (toggled.isNotEmpty) onTagsToggled?.call(toggled, enabled: enabled);
+  }
+
   Future<void> enableTag(String tag) async {
+    _onToggled([tag], enabled: true);
     final data = {...activeFilters.value};
     data[tag] = true;
     activeFilters.value = data;
@@ -222,6 +303,7 @@ class PostGridController<T extends Post> extends ChangeNotifier
   }
 
   Future<void> disableTag(String tag) async {
+    _onToggled([tag], enabled: false);
     final data = {...activeFilters.value};
     data[tag] = false;
     activeFilters.value = data;
@@ -231,6 +313,7 @@ class PostGridController<T extends Post> extends ChangeNotifier
   }
 
   Future<void> enableAllTags() async {
+    _onToggled(activeFilters.value.keys, enabled: true);
     activeFilters.value = activeFilters.value.map(
       (key, value) => MapEntry(key, true),
     );
@@ -240,6 +323,8 @@ class PostGridController<T extends Post> extends ChangeNotifier
   }
 
   Future<void> disableAllTags() async {
+    // Only the ones shown, so no unseen tag stays off unnoticed.
+    _onToggled(visibleHiddenTags.value.map((e) => e.name), enabled: false);
     activeFilters.value = activeFilters.value.map(
       (key, value) => MapEntry(key, false),
     );
@@ -487,7 +572,7 @@ class PostGridController<T extends Post> extends ChangeNotifier
 
     final bt = await _getBlacklistedTags();
 
-    tagCounts.value = await _count(_items, bt);
+    tagCounts.value = await _countHidden(bt);
     hasBlacklist.value = tagCounts.value.values.any((e) => e.isNotEmpty);
 
     // add unseen tags to activeFilters
@@ -496,7 +581,7 @@ class PostGridController<T extends Post> extends ChangeNotifier
     );
     activeFilters.value = {
       ...activeFilters.value,
-      ...Map.fromIterable(unseenTags, value: (_) => true),
+      for (final tag in unseenTags) tag: _isEnabled(tag),
     };
 
     await _filter();

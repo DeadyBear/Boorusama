@@ -2,6 +2,7 @@
 import 'dart:async';
 
 // Flutter imports:
+import 'package:booru_clients/core.dart';
 import 'package:flutter/services.dart';
 
 // Package imports:
@@ -57,6 +58,33 @@ class GelbooruV2Repository extends BooruRepositoryDefault {
   @override
   PostRepository<Post> post(BooruConfigSearch config) {
     return ref.read(gelbooruV2PostRepoProvider(config));
+  }
+
+  @override
+  PostsOrError<Post>? favoritePosts(
+    Ref ref,
+    BooruConfigSearch config,
+    int page,
+  ) {
+    final login = config.auth.login;
+    if (login == null || login.isEmpty) return null;
+
+    final endpoint = ref
+        .read(gelbooruV2Provider)
+        .getCapabilitiesForSite(config.auth.url)
+        ?.favorites
+        ?.endpointType;
+
+    return switch (endpoint) {
+      EndpointType.html =>
+        ref
+            .read(gelbooruV2FavoritesPostRepoProvider((config, login)))
+            .getPosts('', page),
+      _ =>
+        ref
+            .read(gelbooruV2PostRepoProvider(config))
+            .getPosts('fav:$login', page, limit: 100),
+    };
   }
 
   @override
@@ -160,7 +188,7 @@ class GelbooruV2Repository extends BooruRepositoryDefault {
       handleGelbooruV2GestureAction(
         action,
         hapticLevel: ref.read(hapticFeedbackLevelProvider),
-        onToggleFavorite: () => ref.toggleFavorite(post.id),
+        onToggleFavorite: () => ref.toggleFavorite(post),
         defaultHandler: () =>
             const PostGestureHandler().handle(ref, action, post),
       );

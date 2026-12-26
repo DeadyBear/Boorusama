@@ -28,6 +28,7 @@ import '../../../http/client/providers.dart';
 import '../../../posts/post/providers.dart';
 import '../../../posts/post/types.dart';
 import '../../../router.dart';
+import '../../../save_everywhere/providers.dart';
 import '../../../settings/providers.dart';
 import '../data/bookmark_convert.dart';
 import '../data/providers.dart';
@@ -110,9 +111,10 @@ class BookmarkNotifier extends AsyncNotifier<BookmarkState> {
           .map((p) => BookmarkUniqueId.fromPost(p, booruId))
           .toISet();
 
+      final latestState = await future;
       state = AsyncValue.data(
-        currentState.copyWith(
-          bookmarks: currentState.bookmarks.addAll(ids),
+        latestState.copyWith(
+          bookmarks: latestState.bookmarks.addAll(ids),
         ),
       );
     } catch (e) {
@@ -144,9 +146,10 @@ class BookmarkNotifier extends AsyncNotifier<BookmarkState> {
             ref.read(postLinkGeneratorProvider(config)),
       );
       onSuccess?.call();
+      final latestState = await future;
       state = AsyncValue.data(
-        currentState.copyWith(
-          bookmarks: currentState.bookmarks.add(bookmark.uniqueId),
+        latestState.copyWith(
+          bookmarks: latestState.bookmarks.add(bookmark.uniqueId),
         ),
       );
     } catch (e) {
@@ -353,8 +356,10 @@ extension BookmarkCubitToastX on BookmarkNotifier {
     await addBookmark(
       config,
       post,
-      onSuccess: () =>
-          Kurumi.showSuccessToast(context, context.t.bookmark.added),
+      onSuccess: () {
+        ref.read(saveEverywhereProvider).onSaved(config, [post]);
+        Kurumi.showSuccessToast(context, context.t.bookmark.added);
+      },
       onError: () =>
           Kurumi.showErrorToast(context, context.t.bookmark.failed_to_add),
     );
@@ -374,10 +379,15 @@ extension BookmarkCubitToastX on BookmarkNotifier {
     await addBookmarks(
       config,
       posts,
-      onSuccess: (count) => Kurumi.showSuccessToast(
-        context,
-        context.t.bookmark.many_added.replaceAll('{0}', '$count'),
-      ),
+      onSuccess: (count) {
+        if (count > 0) {
+          ref.read(saveEverywhereProvider).onSaved(config, posts.toList());
+        }
+        Kurumi.showSuccessToast(
+          context,
+          context.t.bookmark.many_added.replaceAll('{0}', '$count'),
+        );
+      },
       onError: () =>
           Kurumi.showErrorToast(context, context.t.bookmark.failed_to_add_many),
     );

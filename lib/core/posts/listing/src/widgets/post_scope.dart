@@ -1,3 +1,6 @@
+// Dart imports:
+import 'dart:async';
+
 // Package imports:
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kurumi/material.dart';
@@ -8,10 +11,15 @@ import '../../../../blacklists/providers.dart';
 import '../../../../bookmarks/providers.dart';
 import '../../../../configs/config/providers.dart';
 import '../../../../settings/providers.dart';
+import '../../../hidden/providers.dart';
 import '../../../post/types.dart';
 import '../types/page_mode.dart';
 import 'post_duplicate_checker.dart';
 import 'post_grid_controller.dart';
+
+/// Enough posts to fill a tall screen with a small grid.
+const _kMinShownPosts = 20;
+const _kMaxExtraPages = 5;
 
 class PostScope<T extends Post> extends ConsumerStatefulWidget {
   const PostScope({
@@ -21,6 +29,9 @@ class PostScope<T extends Post> extends ConsumerStatefulWidget {
     this.duplicateCheckMode = DuplicateCheckMode.id,
     this.pageMode,
     this.initialPage,
+    this.hiddenPostIdsFetcher,
+    this.blacklistedTagsFetcher,
+    this.bookmarkedUrlsResolver,
   });
 
   final PostGridFetcher<T> fetcher;
@@ -29,6 +40,14 @@ class PostScope<T extends Post> extends ConsumerStatefulWidget {
     PostGridController<T> controller,
   )
   builder;
+
+  /// Replace the current profile's hidden posts and blacklist.
+  final Iterable<int> Function()? hiddenPostIdsFetcher;
+  final Future<Set<String>> Function()? blacklistedTagsFetcher;
+
+  /// Turns the URLs of all bookmarks into those of the posts to hide with
+  /// them, for posts with more than one image URL.
+  final Set<String> Function(Set<String> urls)? bookmarkedUrlsResolver;
   final PageMode? pageMode;
   final int? initialPage;
   final DuplicateCheckMode duplicateCheckMode;
@@ -57,6 +76,32 @@ class PostScope<T extends Post> extends ConsumerStatefulWidget {
 
 class _PostScopeState<T extends Post> extends ConsumerState<PostScope<T>> {
   late final PostGridController<T> _controller;
+  var _extraPages = 0;
+
+  bool get _hidesBookmarks =>
+      ref.read(settingsProvider).bookmarkFilterType.shouldFilterBookmarks;
+
+  /// Loads a few more pages when hiding bookmarks leaves too few posts to
+  /// scroll, as nothing else would load them.
+  void _fillShortList() {
+    if (!mounted || !_hidesBookmarks) return;
+    if (_controller.refreshing) {
+      _extraPages = 0;
+      return;
+    }
+
+    final loaded = _controller.allItems.length;
+    final shown = _controller.items.length;
+    if (_controller.loadState != PostFeedLoadState.idle ||
+        shown >= _kMinShownPosts ||
+        shown == loaded ||
+        _extraPages >= _kMaxExtraPages) {
+      return;
+    }
+
+    _extraPages++;
+    _controller.loadMore();
+  }
 
   @override
   void initState() {
@@ -69,6 +114,7 @@ class _PostScopeState<T extends Post> extends ConsumerState<PostScope<T>> {
       ),
       blacklistedTagsFetcher: () {
         if (!mounted) return Future.value({});
+        if (widget.blacklistedTagsFetcher case final fetch?) return fetch();
 
         return ref.read(blacklistTagsProvider(ref.readConfigFilter).future);
       },
@@ -87,10 +133,27 @@ class _PostScopeState<T extends Post> extends ConsumerState<PostScope<T>> {
 
           final bookmarkState = await ref.read(bookmarkProvider.future);
 
-          return bookmarkState.bookmarks.map((e) => e.url).toSet();
+          final urls = bookmarkState.bookmarks.map((e) => e.url).toSet();
+
+          return widget.bookmarkedUrlsResolver?.call(urls) ?? urls;
         } catch (_) {
           return const {};
         }
+      },
+      hiddenPostIdsFetcher: () {
+        if (!mounted) return const [];
+        if (widget.hiddenPostIdsFetcher case final fetch?) return fetch();
+
+        return ref.read(
+          hiddenPostsProvider(ref.readConfigAuth.hiddenPostsSite),
+        );
+      },
+      disabledTagsFetcher: () =>
+          mounted ? ref.read(disabledBlacklistTagsProvider) : const {},
+      onTagsToggled: (tags, {required enabled}) {
+        if (!mounted) return;
+        final notifier = ref.read(disabledBlacklistTagsProvider.notifier);
+        unawaited(enabled ? notifier.enable(tags) : notifier.disable(tags));
       },
       mountedChecker: () => mounted,
       forcedPageMode: widget.pageMode != null,
@@ -98,7 +161,7 @@ class _PostScopeState<T extends Post> extends ConsumerState<PostScope<T>> {
       onError: (message) {
         ref.read(loggerProvider).error('Posts', message);
       },
-    );
+    )..addListener(_fillShortList);
   }
 
   @override
@@ -122,8 +185,37 @@ class _PostScopeState<T extends Post> extends ConsumerState<PostScope<T>> {
         },
       )
       ..listen(
+        settingsProvider.select((value) => value.bookmarkFilterType),
+        (previous, next) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _extraPages = 0;
+            _controller.refreshHiddenPosts();
+          });
+        },
+      )
+      ..listen(
+        disabledBlacklistTagsProvider,
+        (previous, next) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _controller.refreshDisabledTags();
+          });
+        },
+      )
+      ..listen(
+        hiddenPostsProvider(ref.watchConfigAuth.hiddenPostsSite),
+        (previous, next) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _controller.refreshHiddenPosts();
+          });
+        },
+      )
+      ..listen(
         blacklistTagsProvider(ref.watchConfigFilter),
         (previous, next) {
+          if (widget.blacklistedTagsFetcher != null) return;
           if (previous != next) {
             next.when(
               data: (tags) {

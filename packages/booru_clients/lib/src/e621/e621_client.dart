@@ -83,18 +83,22 @@ class E621Client {
     required int postId,
   }) async {
     try {
-      final _ = await _dio.post(
-        '/favorites.json',
-        queryParameters: {
-          'post_id': postId,
-        },
-      );
+      await addToFavoritesOrThrow(postId: postId);
 
       return true;
     } catch (e) {
       return false;
     }
   }
+
+  Future<void> addToFavoritesOrThrow({
+    required int postId,
+  }) => _dio.post(
+    '/favorites.json',
+    queryParameters: {
+      'post_id': postId,
+    },
+  );
 
   Future<bool> removeFromFavorites({
     required int postId,

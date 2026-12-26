@@ -1,3 +1,6 @@
+// Dart imports:
+import 'dart:async';
+
 // Package imports:
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:i18n/i18n.dart';
@@ -27,6 +30,7 @@ import '../types/download_network_policy.dart';
 import '../types/metadata.dart';
 import '../types/observer.dart';
 import 'download_network_policy_provider.dart';
+import 'downloaded_post_saver.dart';
 import 'pending_downloads_provider.dart';
 
 final downloadNotifierProvider =
@@ -63,9 +67,11 @@ class DownloadNotifier extends FamilyNotifier<void, DownloadNotifierParams> {
         : null;
   }
 
+  /// Also bookmarks and favorites the post unless [savePost] is false.
   Future<DownloadTaskInfo?> download(
     Post post, {
     DownloadSource? source,
+    bool savePost = true,
   }) async {
     final perm = await _getPermissionStatus();
     final observer = arg.observer;
@@ -81,8 +87,13 @@ class DownloadNotifier extends FamilyNotifier<void, DownloadNotifierParams> {
       },
     );
 
+    if (savePost && info != null) _savePosts([post]);
+
     return info;
   }
+
+  void _savePosts(List<Post> posts) =>
+      unawaited(ref.read(downloadedPostSaverProvider(arg.auth)).save(posts));
 
   Future<void> bulkDownload(
     List<Post> posts, {
@@ -112,9 +123,11 @@ class DownloadNotifier extends FamilyNotifier<void, DownloadNotifierParams> {
       total: posts.length,
     );
 
+    final downloaded = <Post>[];
+
     for (var i = 0; i < posts.length; i++) {
       final post = posts[i];
-      await _download(
+      final info = await _download(
         ref,
         post,
         params: arg,
@@ -127,7 +140,10 @@ class DownloadNotifier extends FamilyNotifier<void, DownloadNotifierParams> {
         },
         networkConstraint: networkConstraint,
       );
+      if (info != null) downloaded.add(post);
     }
+
+    _savePosts(downloaded);
   }
 }
 

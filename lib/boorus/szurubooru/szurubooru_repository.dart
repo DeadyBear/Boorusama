@@ -38,6 +38,19 @@ class SzurubooruRepository extends BooruRepositoryDefault {
   }
 
   @override
+  PostsOrError<Post>? favoritePosts(
+    Ref ref,
+    BooruConfigSearch config,
+    int page,
+  ) => switch (config.auth.login) {
+    final login? when login.isNotEmpty =>
+      ref
+          .read(szurubooruPostRepoProvider(config))
+          .getPosts('fav:${login.replaceAll(' ', '_')}', page, limit: 100),
+    _ => null,
+  };
+
+  @override
   AutocompleteRepository autocomplete(BooruConfigAuth config) {
     return ref.watch(szurubooruAutocompleteRepoProvider(config));
   }

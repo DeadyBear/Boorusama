@@ -74,7 +74,7 @@ class HydrusFavoritePostButton extends ConsumerWidget {
     return FavoritePostButton(
       isFaved: isFaved,
       isAuthorized: config.apiKey?.isNotEmpty ?? false,
-      addFavorite: () => favNotifier.add(post.id),
+      addFavorite: () => favNotifier.addPost(post),
       removeFavorite: () => favNotifier.remove(post.id),
     );
   }
@@ -101,7 +101,7 @@ class HydrusQuickFavoriteButton extends ConsumerWidget {
                   isFaved: ref.watch(favoriteProvider((config, post.id))),
                   onFavToggle: (isFaved) async {
                     if (isFaved) {
-                      await notifier.add(post.id);
+                      await notifier.addPost(post);
                     } else {
                       await notifier.remove(post.id);
                     }

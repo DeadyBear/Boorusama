@@ -12,6 +12,8 @@ import '../../../../widgets/booru_menu_button_row.dart';
 import '../../../details/types.dart';
 import '../../../favorites/providers.dart';
 import '../../../favorites/widgets.dart';
+import '../../../../save_everywhere/widgets.dart';
+import '../../../hidden/widgets.dart';
 import '../../../post/types.dart';
 import '../../../shares/widgets.dart';
 import '../common_post_buttons.dart';
@@ -86,6 +88,9 @@ class SimplePostActionToolbar extends ConsumerWidget {
                 title: context.t.comment.comments,
                 onTap: () => goToCommentPage(context, ref, post),
               ),
+            saveEverywhereButtonData(context, post: post, config: auth),
+            hidePostButtonData(context, ref, post: post, config: auth),
+            hideArtistButtonData(context, ref, post: post, config: auth),
             ...buttons,
           ],
         );
@@ -128,12 +133,12 @@ class DefaultPostActionToolbar<T extends Post> extends ConsumerWidget {
     final notifier = ref.watch(favoritesProvider(config).notifier);
     final canFavorite = ref.watch(canFavoriteProvider(config));
     final isAuthorized = loginDetails.hasLogin();
-    final addFavorite = canFavorite ? () => notifier.add(post.id) : null;
+    final addFavorite = canFavorite ? () => notifier.addPost(post) : null;
     final removeFavorite = canFavorite ? () => notifier.remove(post.id) : null;
 
     return SimplePostActionToolbar(
       post: post,
-      maxVisibleButtons: 5,
+      maxVisibleButtons: 8,
       onStartSlideshow: PostDetailsPageViewScope.of(context).startSlideshow,
       favoriteButton:
           (!forceHideFav &&

@@ -59,6 +59,19 @@ class GelbooruRepository extends BooruRepositoryDefault {
   }
 
   @override
+  PostsOrError<Post>? favoritePosts(
+    Ref ref,
+    BooruConfigSearch config,
+    int page,
+  ) => switch (config.auth.login) {
+    final login? when login.isNotEmpty =>
+      ref
+          .read(gelbooruPostRepoProvider(config))
+          .getPosts('fav:$login', page, limit: 100),
+    _ => null,
+  };
+
+  @override
   AutocompleteRepository autocomplete(BooruConfigAuth config) {
     return ref.read(gelbooruAutocompleteRepoProvider(config));
   }
@@ -172,7 +185,7 @@ class GelbooruRepository extends BooruRepositoryDefault {
       handleGelbooruGestureAction(
         action,
         hapticLevel: ref.read(hapticFeedbackLevelProvider),
-        onToggleFavorite: () => ref.toggleFavorite(post.id),
+        onToggleFavorite: () => ref.toggleFavorite(post),
         defaultHandler: () =>
             const PostGestureHandler().handle(ref, action, post),
       );

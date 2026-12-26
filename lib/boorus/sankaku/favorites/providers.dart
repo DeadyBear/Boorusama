@@ -5,6 +5,7 @@ import 'package:foundation/foundation.dart';
 
 // Project imports:
 import '../../../core/configs/config/types.dart';
+import '../../../core/save_everywhere/providers.dart';
 import '../client_provider.dart';
 import '../posts/types.dart';
 
@@ -62,6 +63,16 @@ class SankakuFavoritesNotifier
     }
 
     state = cache.lock;
+  }
+
+  /// Adds a post the user liked, and saves it on their other sites if that is
+  /// turned on.
+  Future<void> addPost(SankakuPost post) async {
+    await add(post);
+    final id = post.sankakuId;
+    if (id != null && (state[id] ?? false)) {
+      ref.read(saveEverywhereProvider).onSaved(arg, [post]);
+    }
   }
 
   Future<void> add(SankakuPost post) async {

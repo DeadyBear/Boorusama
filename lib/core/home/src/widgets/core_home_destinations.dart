@@ -15,6 +15,10 @@ import '../../../bulk_downloads/widgets.dart';
 import '../../../donate/routes.dart';
 import '../../../download_manager/routes.dart';
 import '../../../download_manager/widgets.dart';
+import '../../../account_sync/routes.dart';
+import '../../../account_sync/widgets.dart';
+import '../../../multi_search/routes.dart';
+import '../../../multi_search/widgets.dart';
 import '../../../premiums/providers.dart';
 import '../../../premiums/routes.dart';
 import '../../../premiums/types.dart';
@@ -38,6 +42,20 @@ final homeLibraryDestinationsProvider = Provider<List<HomeDestination>>((ref) {
         page: (_) => const SearchPage(),
         open: (_, ref) => goToSearchPage(ref),
       ),
+    HomeDestination(
+      id: 'multi_search',
+      icon: KurumiIcons.searchWeb,
+      label: (context) => context.t.multi_search.title,
+      page: (_) => const MultiSearchPage(),
+      open: (_, ref) => goToMultiSearchPage(ref),
+    ),
+    HomeDestination(
+      id: 'account_sync',
+      icon: KurumiIcons.swap,
+      label: (context) => context.t.account_sync.title,
+      page: (_) => const SyncPage(),
+      open: (_, ref) => goToSyncPage(ref),
+    ),
     HomeDestination(
       id: 'bookmarks',
       icon: KurumiIcons.bookmark,

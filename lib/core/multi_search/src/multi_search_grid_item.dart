@@ -1,0 +1,140 @@
+// Package imports:
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kurumi/kurumi.dart';
+import 'package:kurumi/material.dart';
+import 'package:scroll_to_index/scroll_to_index.dart';
+
+// Project imports:
+import '../../config_widgets/website_logo.dart';
+import '../../configs/config/types.dart';
+import '../../images/booru_image.dart';
+import '../../posts/listing/providers.dart';
+import '../../posts/listing/types.dart';
+import '../../posts/post/widgets.dart';
+import '../../settings/providers.dart';
+import '../../themes/theme/types.dart';
+import 'multi_search_post.dart';
+import 'multi_search_post_actions.dart';
+import 'routes.dart';
+
+class MultiSearchGridItem extends ConsumerWidget {
+  const MultiSearchGridItem({
+    required this.index,
+    required this.controller,
+    required this.scrollController,
+    super.key,
+  });
+
+  final int index;
+  final PostGridController<MultiSearchPost> controller;
+  final AutoScrollController scrollController;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final post = controller.posts[index];
+    final auth = post.primary.site.auth;
+    final media = ref
+        .watch(gridThumbnailUrlGeneratorProvider(auth))
+        .resolve(
+          post.primary.post,
+          settings: ref.watch(gridThumbnailSettingsProvider(auth)),
+        );
+    final (radius, listType) = ref.watch(
+      imageListingSettingsProvider.select(
+        (value) => (value.imageBorderRadius, value.imageListType),
+      ),
+    );
+
+    return MultiSearchPostContextMenu(
+      post: post,
+      child: ExplicitContentBlockOverlay(
+        rating: post.rating,
+        child: ImageGridItem(
+          borderRadius: BorderRadius.circular(radius),
+          isGif: post.isGif,
+          isAI: post.isAI,
+          isAnimated: post.isAnimated,
+          hasSound: post.hasSound,
+          duration: post.duration,
+          autoScrollOptions: AutoScrollOptions(
+            controller: scrollController,
+            index: index,
+          ),
+          onTap: () => goToMultiSearchDetailsPage(
+            ref,
+            controller: controller,
+            index: index,
+            thumbnailUrl: media.url,
+          ),
+          quickActionButton: _SiteBadges(post: post),
+          image: BooruImage(
+            config: auth,
+            aspectRatio: media.aspectRatio,
+            imageUrl: media.url,
+            borderRadius: BorderRadius.circular(radius),
+            forceCover: listType == ImageListType.standard,
+            fit: listType == ImageListType.classic ? BoxFit.contain : null,
+            placeholderUrl: media.placeholderUrl,
+            placeholderAspectRatio: media.placeholderAspectRatio,
+            placeholderFit: media.placeholderFit,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows which sites have the image, and whether it's liked or bookmarked.
+class _SiteBadges extends StatelessWidget {
+  const _SiteBadges({required this.post});
+
+  final MultiSearchPost post;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: post.copies,
+    builder: (context, _) => Consumer(
+      builder: (context, ref, _) {
+        final marks = ref.watchMarks(post);
+        final sites = {
+          for (final copy in post.copies.all) copy.site.url: copy.site,
+        }.values;
+
+        return IgnorePointer(
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: context.extendedColorScheme.surfaceContainerOverlayDim,
+              borderRadius: const BorderRadius.all(Radius.circular(6)),
+            ),
+            child: Wrap(
+              spacing: 3,
+              children: [
+                if (marks.favorite)
+                  KurumiIcon(
+                    KurumiIcons.favorite,
+                    filled: true,
+                    size: 14,
+                    color: context.colors.upvoteColor,
+                  ),
+                if (marks.bookmarked)
+                  KurumiIcon(
+                    KurumiIcons.bookmark,
+                    filled: true,
+                    size: 14,
+                    color: context.colors.upvoteColor,
+                  ),
+                for (final site in sites)
+                  ConfigAwareWebsiteLogo.fromConfig(
+                    site.auth,
+                    width: 14,
+                    height: 14,
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}

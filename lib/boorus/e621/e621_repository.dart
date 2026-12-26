@@ -5,6 +5,8 @@ import 'package:rich_text_controller/rich_text_controller.dart';
 
 // Project imports:
 import 'tags/metatags.dart';
+import '../../core/errors/types.dart';
+import '../../core/posts/favorites/providers.dart';
 import '../../core/boorus/defaults/types.dart';
 import '../../core/comments/types.dart';
 import '../../core/configs/config/types.dart';
@@ -26,6 +28,7 @@ import '../../core/tags/tag/types.dart';
 import 'comments/providers.dart';
 import 'configs/providers.dart';
 import 'downloads/providers.dart';
+import 'client_provider.dart';
 import 'favorites/providers.dart';
 import 'notes/providers.dart';
 import 'posts/providers.dart';
@@ -41,6 +44,37 @@ class E621Repository extends BooruRepositoryDefault {
   @override
   PostRepository<Post> post(BooruConfigSearch config) {
     return ref.read(e621PostRepoProvider(config));
+  }
+
+  @override
+  PostsOrError<Post>? favoritePosts(
+    Ref ref,
+    BooruConfigSearch config,
+    int page,
+  ) => switch (config.auth.login) {
+    final login? when login.isNotEmpty =>
+      ref
+          .read(e621PostRepoProvider(config))
+          .getPosts('fav:${login.replaceAll(' ', '_')}', page, limit: 200),
+    _ => null,
+  };
+
+  @override
+  Future<void> favoriteOrThrow(
+    Ref ref,
+    BooruConfigAuth config,
+    Post post,
+  ) async {
+    if (!await canAddToFavorites(ref, config)) {
+      throw ServerError(httpStatusCode: 401, message: 'Not logged in');
+    }
+
+    await ref
+        .read(e621ClientProvider(config))
+        .addToFavoritesOrThrow(postId: post.id);
+    ref.read(favoritesProvider(config).notifier).preloadInternal([
+      post,
+    ], selfFavorited: (_) => true);
   }
 
   @override

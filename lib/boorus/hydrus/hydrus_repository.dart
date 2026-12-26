@@ -49,6 +49,10 @@ class HydrusRepository extends BooruRepositoryDefault {
   }
 
   @override
+  Future<bool> canAddToFavorites(Ref ref, BooruConfigAuth config) =>
+      ref.read(hydrusCanFavoriteProvider(config).future);
+
+  @override
   BooruSiteValidator? siteValidator(BooruConfigAuth config) {
     final dio = ref.watch(defaultDioProvider(config));
 

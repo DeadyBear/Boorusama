@@ -4,6 +4,7 @@ import 'package:kurumi/material.dart';
 
 // Project imports:
 import '../../../../../core/configs/config/providers.dart';
+import '../../../../../core/save_everywhere/providers.dart';
 import '../../../../../core/posts/details/types.dart';
 import '../../../../../core/posts/details_parts/widgets.dart';
 import '../../../../../core/posts/favorites/widgets.dart';
@@ -51,9 +52,11 @@ class _Toolbar<T extends Post> extends ConsumerWidget {
     final forceHideFav = !loginDetails.hasLogin();
     final isAuthorized = loginDetails.hasLogin();
     final client = ref.watch(moebooruClientProvider(config));
+    final saver = ref.watch(saveEverywhereProvider);
     Future<void> addFavorite() =>
         client.favoritePost(postId: post.id).then((value) {
           notifier.clear();
+          saver.onSaved(config, [post]);
         });
     Future<void> removeFavorite() =>
         client.unfavoritePost(postId: post.id).then((value) {
