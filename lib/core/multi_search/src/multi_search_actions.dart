@@ -198,24 +198,36 @@ class MultiSearchActions {
     return (done: done.toList(), failed: failed.toList());
   }
 
+  /// Looks for the image on the searched sites without a known copy.
+  Future<void> findCopies(MultiSearchPost post) async {
+    final found = await Future.wait([
+      for (final site in post.copies.sitesWithoutCopy.toList())
+        _findCopy(post, site),
+    ]);
+    found.nonNulls.forEach(post.copies.add);
+  }
+
   /// Looks the image up by MD5 on a site whose results didn't include it.
   Future<PostCopy?> _findCopy(MultiSearchPost post, BooruConfig site) async {
     final md5 = md5KeyOf(post);
     if (md5 == null) return null;
 
+    final match = await findByMd5(site, md5);
+
+    return match != null ? (site: site, post: match) : null;
+  }
+
+  Future<Post?> findByMd5(BooruConfig site, String md5) async {
     final key = (site.id, md5);
     final lookup = _lookups[key] ??= _lookUp(site, md5);
-    final Post? match;
     try {
-      match = await lookup;
+      return await lookup;
     } catch (e) {
       // The site may be down or not support MD5 searches. Try again next time.
       _lookups.remove(key)?.ignore();
       _logError('MD5 lookup failed on ${site.name}', e);
       return null;
     }
-
-    return match != null ? (site: site, post: match) : null;
   }
 
   Future<Post?> _lookUp(BooruConfig site, String md5) async {

@@ -11,6 +11,7 @@ import '../../../../../../core/posts/details_parts/widgets.dart';
 import '../../../../../../core/posts/favorites/providers.dart';
 import '../../../../../../core/posts/favorites/widgets.dart';
 import '../../../../../../core/posts/hidden/widgets.dart';
+import '../../../../../../core/image_search/widgets.dart';
 import '../../../../../../core/save_everywhere/widgets.dart';
 import '../../../../../../core/posts/shares/widgets.dart';
 import '../../../../../../core/posts/votes/types.dart';
@@ -141,6 +142,7 @@ class DanbooruPostActionToolbar extends ConsumerWidget {
               saveEverywhereButtonData(context, post: post, config: config),
               hidePostButtonData(context, ref, post: post, config: config),
               hideArtistButtonData(context, ref, post: post, config: config),
+              imageSearchButtonData(context, ref, post: post, config: config),
               if (hasLogin)
                 SimpleButtonData(
                   icon: KurumiIcons.favoriteFolderLegacy.data,

@@ -12,6 +12,7 @@ import '../../../../widgets/booru_menu_button_row.dart';
 import '../../../details/types.dart';
 import '../../../favorites/providers.dart';
 import '../../../favorites/widgets.dart';
+import '../../../../image_search/widgets.dart';
 import '../../../../save_everywhere/widgets.dart';
 import '../../../hidden/widgets.dart';
 import '../../../post/types.dart';
@@ -91,6 +92,7 @@ class SimplePostActionToolbar extends ConsumerWidget {
             saveEverywhereButtonData(context, post: post, config: auth),
             hidePostButtonData(context, ref, post: post, config: auth),
             hideArtistButtonData(context, ref, post: post, config: auth),
+            imageSearchButtonData(context, ref, post: post, config: auth),
             ...buttons,
           ],
         );

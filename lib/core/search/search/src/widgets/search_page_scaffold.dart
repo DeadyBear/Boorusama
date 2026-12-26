@@ -14,6 +14,7 @@ import '../../../../boorus/engine/providers.dart';
 import '../../../../configs/config/providers.dart';
 import '../../../queries/providers.dart';
 import '../../../../configs/config/types.dart';
+import '../../../../image_search/widgets.dart';
 import '../../../../multi_search/widgets.dart';
 import '../../../../posts/count/widgets.dart';
 import '../../../../posts/listing/providers.dart';
@@ -300,7 +301,13 @@ class DefaultMobileQueryActionSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return DefaultQueryActionsSection(
       onTagAdded: controller.tagsController.addText,
-      titleTrailing: () => MultiSearchButton(tags: controller.tagsController),
+      titleTrailing: () => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const ImageSearchButton(),
+          MultiSearchButton(tags: controller.tagsController),
+        ],
+      ),
     );
   }
 }

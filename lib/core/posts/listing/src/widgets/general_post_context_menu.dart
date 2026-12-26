@@ -15,6 +15,7 @@ import '../../../../downloads/downloader/providers.dart';
 import '../../../../router.dart';
 import '../../../../tags/show/routes.dart';
 import '../../../favorites/widgets.dart';
+import '../../../../image_search/widgets.dart';
 import '../../../../save_everywhere/widgets.dart';
 import '../../../hidden/widgets.dart';
 import '../../../post/providers.dart';
@@ -113,6 +114,7 @@ class GeneralPostContextMenu extends ConsumerWidget {
               post: post,
               feedbackContext: feedbackContext,
             ),
+            ImageSearchContextMenuTile(post: post),
             HidePostContextMenuTile(
               post: post,
               feedbackContext: feedbackContext,

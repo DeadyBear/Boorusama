@@ -1,9 +1,13 @@
+// Dart imports:
+import 'dart:typed_data';
+
 // Package imports:
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rich_text_controller/rich_text_controller.dart';
 
 // Project imports:
+import '../../../image_search/types.dart';
 import '../../../../foundation/url_launcher.dart';
 import '../../../blacklists/providers.dart';
 import '../../../blacklists/types.dart';
@@ -53,6 +57,16 @@ abstract class BooruRepositoryDefault implements BooruRepository {
 
   @override
   AutocompleteRepository autocomplete(BooruConfigAuth config);
+
+  @override
+  bool? canSearchByImage(BooruConfigAuth config) => null;
+
+  @override
+  Future<List<ImageMatch>> searchByImage(
+    Ref ref,
+    BooruConfigAuth config,
+    Uint8List image,
+  ) async => const [];
 
   @override
   BlacklistTagRefRepository blacklistTagRef(BooruConfigAuth config) {

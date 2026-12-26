@@ -1,9 +1,13 @@
+// Dart imports:
+import 'dart:typed_data';
+
 // Package imports:
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rich_text_controller/rich_text_controller.dart';
 
 // Project imports:
+import '../../../image_search/types.dart';
 import '../../../blacklists/types.dart';
 import '../../../comments/types.dart';
 import '../../../configs/config/types.dart';
@@ -64,6 +68,16 @@ abstract class BooruRepository {
 
   /// Watches whether the post is a favorite. Null while that isn't known.
   bool? favoriteStatus(Ref ref, BooruConfigAuth config, Post post);
+
+  /// Whether the profile can use the site's own search by image, or null if
+  /// the site has none.
+  bool? canSearchByImage(BooruConfigAuth config);
+
+  Future<List<ImageMatch>> searchByImage(
+    Ref ref,
+    BooruConfigAuth config,
+    Uint8List image,
+  );
   BlacklistTagRefRepository blacklistTagRef(BooruConfigAuth config);
   BooruSiteValidator? siteValidator(BooruConfigAuth config);
   TagQueryComposer tagComposer(BooruConfigSearch config);

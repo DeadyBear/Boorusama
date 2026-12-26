@@ -11,6 +11,7 @@ import 'package:kurumi/material.dart';
 import '../../config_widgets/website_logo.dart';
 import '../../configs/config/types.dart';
 import '../../configs/manage/providers.dart';
+import '../../image_search/routes.dart';
 import 'multi_search_blacklist_sheet.dart';
 import 'multi_search_session.dart';
 import 'multi_search_sites.dart';
@@ -37,6 +38,14 @@ class MultiSearchSiteChips extends ConsumerWidget {
             avatar: const KurumiIcon(KurumiIcons.blacklist),
             label: Text(context.t.multi_search.blacklists.title),
             onPressed: () => unawaited(showMultiSearchBlacklistSheet(context)),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: ActionChip(
+            avatar: const KurumiIcon(KurumiIcons.imageSearch),
+            label: Text(context.t.image_search.short_title),
+            onPressed: () => goToImageSearchPage(ref),
           ),
         ),
         for (final site in sites)

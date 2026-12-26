@@ -1,4 +1,5 @@
 // Dart imports:
+import 'dart:typed_data';
 import 'dart:async';
 
 // Flutter imports:
@@ -12,6 +13,7 @@ import 'package:foundation/foundation.dart';
 import 'package:rich_text_controller/rich_text_controller.dart';
 
 // Project imports:
+import '../../core/image_search/types.dart';
 import 'posts/favorites/types.dart';
 import '../../core/posts/favorites/providers.dart';
 import '../../core/blacklists/types.dart';
@@ -142,6 +144,37 @@ class DanbooruRepository extends BooruRepositoryDefault {
   @override
   FavoriteRepository favorite(BooruConfigAuth config) {
     return ref.watch(danbooruFavoriteRepoProvider(config));
+  }
+
+  // The site refuses searches from anyone who isn't logged in.
+  @override
+  bool? canSearchByImage(BooruConfigAuth config) =>
+      (config.login?.isNotEmpty ?? false) &&
+      (config.apiKey?.isNotEmpty ?? false);
+
+  @override
+  Future<List<ImageMatch>> searchByImage(
+    Ref ref,
+    BooruConfigAuth config,
+    Uint8List image,
+  ) async {
+    final List<IqdbResultDto> results;
+    try {
+      results = await ref
+          .read(danbooruClientProvider(config))
+          .searchByImage(image);
+    } on DioException catch (e) {
+      throw ServerError(
+        httpStatusCode: e.response?.statusCode,
+        message: e.message ?? '',
+      );
+    }
+
+    return [
+      for (final result in results)
+        if ((result.post, result.score) case (final post?, final score?))
+          (post: postDtoToPostNoMetadata(post), similarity: score),
+    ];
   }
 
   @override

@@ -143,6 +143,33 @@ class DanbooruClient
     return SourceDto.fromJson(response.data);
   }
 
+  /// Finds posts that look like [image]. Needs a login.
+  ///
+  /// The site scales scores down: 70% similar becomes a score of 49.
+  Future<List<IqdbResultDto>> searchByImage(
+    List<int> image, {
+    double similarity = 40,
+    int limit = 20,
+  }) async {
+    final response = await dio.post(
+      '/iqdb_queries.json',
+      queryParameters: {'similarity': similarity},
+      data: FormData.fromMap({
+        'search[file]': MultipartFile.fromBytes(image, filename: 'image.png'),
+        'search[limit]': limit,
+      }),
+    );
+
+    return switch (response.data) {
+      final List results =>
+        results
+            .whereType<Map<String, dynamic>>()
+            .map(IqdbResultDto.fromJson)
+            .toList(),
+      _ => const [],
+    };
+  }
+
   Future<List<IqdbResultDto>> iqdb({
     required int mediaAssetId,
     double? similarity = 50,

@@ -12,6 +12,7 @@ import '../../../foundation/url_launcher.dart';
 import '../../bookmarks/providers.dart';
 import '../../configs/config/providers.dart';
 import '../../configs/config/types.dart';
+import '../../image_search/widgets.dart';
 import '../../posts/favorites/providers.dart';
 import '../../posts/hidden/providers.dart';
 import '../../posts/hidden/widgets.dart';
@@ -231,6 +232,10 @@ class _MarkTiles extends ConsumerWidget {
           post: post.primary.post,
           config: post.primary.site.auth,
           feedbackContext: commands.context,
+        ),
+        ImageSearchContextMenuTile(
+          post: post.primary.post,
+          config: post.primary.site.auth,
         ),
       ],
     );

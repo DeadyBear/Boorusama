@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 // Project imports:
 import 'package:boorusama/core/blacklists/providers.dart';
-import 'package:boorusama/core/posts/listing/providers.dart';
 
 import '../support/boorusama_test_runtime.dart';
 import 'support/app_flow_finders.dart';

@@ -1,4 +1,5 @@
 // Dart imports:
+import 'dart:typed_data';
 import 'dart:async';
 import 'dart:collection';
 
@@ -36,6 +37,7 @@ import 'package:boorusama/core/posts/details_parts/types.dart';
 import 'package:boorusama/core/posts/details_parts/widgets.dart';
 import 'package:boorusama/core/posts/favorites/widgets.dart';
 import 'package:boorusama/core/posts/post/providers.dart';
+import 'package:boorusama/core/image_search/types.dart';
 import 'package:boorusama/core/posts/post/types.dart';
 import 'package:boorusama/core/posts/sources/types.dart';
 import 'package:boorusama/core/search/histories/src/types/search_history_repository.dart';
@@ -290,6 +292,10 @@ final class FakeBooruBackend {
 
   /// Tags offered as search suggestions when they start with the typed text.
   final autocompleteTags = <String>[];
+
+  /// Results of the site's own search by image. Null if it has none.
+  List<ImageMatch>? imageMatches;
+  final searchedImages = <Uint8List>[];
 
   /// Comments shown on the comments page, by post ID.
   final comments = <int, List<Comment>>{};
@@ -675,6 +681,22 @@ final class _FakeBooruRepository extends BooruRepositoryDefault {
               AutocompleteData(label: tag, value: tag),
         ],
       );
+
+  @override
+  bool? canSearchByImage(BooruConfigAuth config) =>
+      backend.imageMatches != null && config.url == FakeBooruBackend.siteUrl
+      ? true
+      : null;
+
+  @override
+  Future<List<ImageMatch>> searchByImage(
+    Ref ref,
+    BooruConfigAuth config,
+    Uint8List image,
+  ) async {
+    backend.searchedImages.add(image);
+    return backend.imageMatches ?? const [];
+  }
 
   @override
   CommentRepository comment(BooruConfigAuth config) => CommentRepositoryBuilder(

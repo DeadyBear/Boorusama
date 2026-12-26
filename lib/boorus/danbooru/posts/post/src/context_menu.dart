@@ -12,6 +12,7 @@ import '../../../../../core/configs/config/providers.dart';
 import '../../../../../core/downloads/downloader/providers.dart';
 import '../../../../../core/posts/favorites/widgets.dart';
 import '../../../../../core/posts/hidden/widgets.dart';
+import '../../../../../core/image_search/widgets.dart';
 import '../../../../../core/save_everywhere/widgets.dart';
 import '../../../../../core/posts/post/providers.dart';
 import '../../../../../core/router.dart';
@@ -118,6 +119,7 @@ class DanbooruPostContextMenu extends ConsumerWidget {
           post: post,
           feedbackContext: feedbackContext,
         ),
+        ImageSearchContextMenuTile(post: post),
         HidePostContextMenuTile(
           post: post,
           feedbackContext: feedbackContext,

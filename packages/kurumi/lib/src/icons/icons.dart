@@ -63,6 +63,7 @@ abstract final class KurumiIcons {
   static const clearAll = _Symbol(Symbols.clear_all);
   static const check = _Symbol(Symbols.check);
   static const search = _Symbol(Symbols.search);
+  static const imageSearch = _Symbol(Symbols.image_search);
   static const searchWeb = _Symbol(Symbols.travel_explore);
   static const savedSearch = _Symbol(Symbols.saved_search);
   static const edit = _Symbol(Symbols.edit);

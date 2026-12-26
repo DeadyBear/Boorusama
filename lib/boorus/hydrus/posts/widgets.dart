@@ -9,6 +9,7 @@ import '../../../core/posts/details/types.dart';
 import '../../../core/posts/details_parts/types.dart';
 import '../../../core/posts/details_parts/widgets.dart';
 import '../../../core/posts/hidden/widgets.dart';
+import '../../../core/image_search/widgets.dart';
 import '../../../core/save_everywhere/widgets.dart';
 import '../../../core/widgets/adaptive_button_row.dart';
 import '../../../core/widgets/booru_menu_button_row.dart';
@@ -65,6 +66,7 @@ class HydrusPostActionToolbar extends ConsumerWidget {
               saveEverywhereButtonData(context, post: post, config: config),
               hidePostButtonData(context, ref, post: post, config: config),
               hideArtistButtonData(context, ref, post: post, config: config),
+              imageSearchButtonData(context, ref, post: post, config: config),
               ...buttons,
             ],
           ),

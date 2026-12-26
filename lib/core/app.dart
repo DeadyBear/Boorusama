@@ -10,6 +10,7 @@ import 'package:kurumi/material.dart';
 import 'package:oktoast/oktoast.dart';
 
 // Project imports:
+import 'image_search/widgets.dart';
 import '../foundation/info/app_info.dart';
 import '../foundation/platform.dart';
 import 'router.dart';
@@ -122,7 +123,9 @@ class BoorusamaCoreApp extends ConsumerWidget {
                                     const NetworkUnavailableIndicatorWithState(),
                                     Expanded(
                                       child: NetworkUnavailableRemovePadding(
-                                        child: child!,
+                                        child: SharedImageListener(
+                                          child: child!,
+                                        ),
                                       ),
                                     ),
                                   ],
