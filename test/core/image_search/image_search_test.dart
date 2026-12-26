@@ -81,6 +81,21 @@ void main() {
     );
   });
 
+  test('tells videos from images', () {
+    List<int> container(String brand) => [
+      0, 0, 0, 24, //
+      ...'ftyp$brand'.codeUnits,
+    ];
+
+    expect(isVideoFile(container('isom')), isTrue);
+    expect(isVideoFile(container('avif')), isFalse);
+    expect(isVideoFile(container('heic')), isFalse);
+    expect(isVideoFile([0x1A, 0x45, 0xDF, 0xA3, 0]), isTrue);
+    expect(isVideoFile([0xFF, 0xD8, 0xFF, 0xE0]), isFalse);
+    expect(isVideoFile('RIFF0000WEBP'.codeUnits), isFalse);
+    expect(isVideoFile(const []), isFalse);
+  });
+
   test('shrinks big images and refuses other files', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final recorder = ui.PictureRecorder();

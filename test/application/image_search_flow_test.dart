@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 // Package imports:
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,6 +41,7 @@ void main() {
   late StreamController<FileImageSource> shared;
   late _SauceNao sauceNao;
   late File file;
+  var frames = <Uint8List>[];
 
   Future<HeadlessAppHarness> mount(WidgetTester tester) async {
     tester.view
@@ -79,6 +81,7 @@ void main() {
       },
       additionalOverrides: [
         imageShrinkerProvider.overrideWithValue((_) async => _pixel),
+        videoFrameReaderProvider.overrideWithValue((_) async => frames),
         sharedImagesProvider.overrideWith((_) => shared.stream),
         sauceNaoDioProvider.overrideWithValue(
           Dio(BaseOptions(baseUrl: 'https://saucenao.test'))
@@ -123,6 +126,49 @@ void main() {
       tester,
       () => backend.postQueries.contains('md5:$_similarMd5'),
     );
+    await harness.settle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('searches with the frames of a shared video', (tester) async {
+    frames = [_pixel, Uint8List.fromList(_pixel)];
+    final harness = await mount(tester);
+    final video = File('${file.parent.path}/shared.mp4')
+      ..writeAsBytesSync([0, 0, 0, 24, ...'ftypisom'.codeUnits]);
+
+    shared.add(FileImageSource(video.path, isCopy: true));
+    await waitFor(tester, () => backend.searchedImages.length == 2);
+    await waitFor(tester, () => tiles.evaluate().length == 1);
+    expect(find.text('81%'), findsOneWidget);
+    // The copy made for the app doesn't stay around.
+    await waitFor(tester, () => !video.existsSync());
+    await harness.settle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('still finds the same video when its frames are unreadable', (
+    tester,
+  ) async {
+    frames = [];
+    final harness = await mount(tester);
+    final video = File('${file.parent.path}/shared.webm')
+      ..writeAsBytesSync([0x1A, 0x45, 0xDF, 0xA3, 1]);
+    backend.enqueuePostSuccess(
+      siteUrl: FakeBooruBackend.siteUrlB,
+      query: 'md5:${md5.convert(video.readAsBytesSync())}',
+      page: 1,
+      result: testPostResult([
+        _post(30, 'b.test', '${md5.convert(video.readAsBytesSync())}'),
+      ]),
+    );
+
+    shared.add(FileImageSource(video.path));
+    await waitFor(tester, () => tiles.evaluate().length == 1);
+    final t = appStrings(tester).image_search;
+    expect(find.text(t.exact), findsOneWidget);
+    expect(find.textContaining(t.no_frames), findsNWidgets(2));
+    expect(backend.searchedImages, isEmpty);
+    expect(video.existsSync(), isTrue);
     await harness.settle();
     expect(tester.takeException(), isNull);
   });

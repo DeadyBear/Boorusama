@@ -13,6 +13,7 @@ import '../../configs/config/types.dart';
 import '../../http/client/providers.dart';
 import '../../multi_search/types.dart';
 import '../../posts/post/types.dart';
+import 'video_frames.dart';
 
 /// Search engines shrink images far below this anyway.
 const _kMaxSize = 640;
@@ -23,9 +24,13 @@ sealed class ImageSource {
 }
 
 class FileImageSource extends ImageSource {
-  const FileImageSource(this.path);
+  const FileImageSource(this.path, {this.isCopy = false});
 
+  /// An image or a video.
   final String path;
+
+  /// Whether the file was only copied for the app, and can go once it's read.
+  final bool isCopy;
 }
 
 class PostImageSource extends ImageSource {
@@ -35,8 +40,11 @@ class PostImageSource extends ImageSource {
   final BooruConfigAuth auth;
 }
 
-/// A small copy to upload, and the MD5 of the original.
-typedef ImageQuery = ({Uint8List image, String? md5});
+/// Small copies to upload, and the MD5 of the original.
+///
+/// Images have one, videos a few frames, the best one first. There are none if
+/// a video can't be decoded, which leaves the search by MD5.
+typedef ImageQuery = ({List<Uint8List> images, String? md5});
 
 class NotAnImageException implements Exception {
   const NotAnImageException();
@@ -81,9 +89,18 @@ final imageQueryProvider = FutureProvider.autoDispose
 
       switch (source) {
         case FileImageSource(:final path):
-          final bytes = await File(path).readAsBytes();
-          final image = await shrink(bytes);
-          return (image: image, md5: md5.convert(bytes).toString());
+          final file = File(path);
+          try {
+            // Videos can be too big to read at once.
+            final hash = await md5.bind(file.openRead()).first;
+            final head = await file.openRead(0, 16).expand((e) => e).toList();
+            final images = isVideoFile(head)
+                ? await ref.read(videoFrameReaderProvider)(path)
+                : [await shrink(await file.readAsBytes())];
+            return (images: images, md5: hash.toString());
+          } finally {
+            if (source.isCopy) file.delete().ignore();
+          }
 
         case PostImageSource(:final post, :final auth):
           final url = post.isVideo || post.sampleImageUrl.isEmpty
@@ -101,6 +118,6 @@ final imageQueryProvider = FutureProvider.autoDispose
           final image = await shrink(
             Uint8List.fromList(response.data ?? const []),
           );
-          return (image: image, md5: md5KeyOf(post));
+          return (images: [image], md5: md5KeyOf(post));
       }
     });

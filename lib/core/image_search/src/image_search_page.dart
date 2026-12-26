@@ -203,14 +203,21 @@ class _Header extends ConsumerWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: Image.memory(
-                  session.query.image,
-                  width: 96,
-                  height: 96,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) =>
-                      const SizedBox(width: 96, height: 96),
-                ),
+                child: switch (session.query.images) {
+                  [final image, ...] => Image.memory(
+                    image,
+                    width: 96,
+                    height: 96,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        const SizedBox(width: 96, height: 96),
+                  ),
+                  [] => const SizedBox(
+                    width: 96,
+                    height: 96,
+                    child: KurumiIcon(KurumiIcons.video, size: 40),
+                  ),
+                },
               ),
               Expanded(
                 child: ValueListenableBuilder(
@@ -296,6 +303,7 @@ class _Header extends ConsumerWidget {
       ImageSearchStatus.notSetUp => isSauceNao ? t.needs_key : t.needs_login,
       ImageSearchStatus.refused => isSauceNao ? t.wrong_key : t.wrong_login,
       ImageSearchStatus.limitReached => t.limit_reached,
+      ImageSearchStatus.unreadable => t.no_frames,
       ImageSearchStatus.failed => t.failed,
     };
   }

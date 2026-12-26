@@ -39,6 +39,9 @@ enum ImageSearchStatus {
   /// The login or the key was refused.
   refused,
   limitReached,
+
+  /// No frame of the video could be read.
+  unreadable,
   failed,
 }
 
@@ -136,15 +139,29 @@ class ImageSearchSession {
   Future<void> _searchSite(BooruConfig site) => _run(site.name, () async {
     if (!_canSearch(site)) return null;
 
-    final matches = await _ref
+    final repo = _ref
         .read(booruEngineRegistryProvider)
-        .getRepository(site.auth.booruType)
-        ?.searchByImage(_ref, site.auth, query.image);
-    for (final match in matches ?? const <ImageMatch>[]) {
-      _add((site: site, post: match.post), similarity: match.similarity);
+        .getRepository(site.auth.booruType);
+    if (repo == null) return null;
+
+    final found = <int>{};
+    for (final (i, image) in query.images.indexed) {
+      final List<ImageMatch> matches;
+      try {
+        matches = await repo.searchByImage(_ref, site.auth, image);
+      } catch (e) {
+        // Keep what the earlier frames of a video found.
+        if (i == 0) rethrow;
+        _logError('A frame failed on ${site.name}', e);
+        break;
+      }
+      for (final match in matches) {
+        found.add(match.post.id);
+        _add((site: site, post: match.post), similarity: match.similarity);
+      }
     }
 
-    return matches?.length;
+    return found.length;
   });
 
   Future<void> _searchSauceNao() => _run(kSauceNaoName, () async {
@@ -154,7 +171,8 @@ class ImageSearchSession {
     final results = await searchSauceNao(
       _ref.read(sauceNaoDioProvider),
       apiKey: key,
-      image: query.image,
+      // Searches are limited, so a video only uses one.
+      image: query.images.first,
     );
     final others = <ImageSourceLink>[];
 
@@ -204,6 +222,11 @@ class ImageSearchSession {
 
   /// Runs a search engine. A count of null means it isn't set up.
   Future<void> _run(String name, Future<int?> Function() search) async {
+    if (query.images.isEmpty) {
+      _report(name, ImageSearchStatus.unreadable);
+      return;
+    }
+
     _report(name, ImageSearchStatus.searching);
     try {
       final count = await search().timeout(_kTimeout);
