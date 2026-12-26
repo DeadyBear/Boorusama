@@ -241,6 +241,7 @@ void main() {
           'settings',
           'favorite_tags',
           'blacklisted_tags',
+          'hidden_posts',
           'bookmarks',
           'search_histories',
           'downloads',

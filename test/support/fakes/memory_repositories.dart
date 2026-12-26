@@ -491,6 +491,9 @@ final class MemoryMiscDataStore implements MiscDataStore {
   final _values = <String, String>{};
 
   @override
+  Iterable<String> get keys => _values.keys;
+
+  @override
   String? get(String key) => _values[key];
 
   @override

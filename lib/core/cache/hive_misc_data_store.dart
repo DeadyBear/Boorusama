@@ -10,6 +10,9 @@ final class HiveMiscDataStore implements MiscDataStore {
   final Box<String> box;
 
   @override
+  Iterable<String> get keys => box.keys.whereType<String>();
+
+  @override
   String? get(String key) => box.get(key);
 
   @override

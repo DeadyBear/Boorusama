@@ -9,6 +9,14 @@ import 'package:foundation/foundation.dart';
 import '../../../cache/providers.dart';
 import '../../../configs/config/types.dart';
 
+const _kKeyPrefix = 'hidden_posts_';
+
+/// Every site with hidden posts, even ones without a profile now.
+Iterable<String> hiddenPostsSitesOf(MiscDataStore store) => [
+  for (final key in store.keys)
+    if (key.startsWith(_kKeyPrefix)) key.substring(_kKeyPrefix.length),
+];
+
 /// Hidden post IDs, keyed by site so profiles of the same site share them.
 final hiddenPostsProvider =
     NotifierProvider.family<HiddenPostsNotifier, ISet<int>, String>(
@@ -23,7 +31,7 @@ extension HiddenPostsSiteX on BooruConfigAuth {
 }
 
 class HiddenPostsNotifier extends FamilyNotifier<ISet<int>, String> {
-  String get _key => 'hidden_posts_$arg';
+  String get _key => '$_kKeyPrefix$arg';
 
   @override
   ISet<int> build(String arg) =>

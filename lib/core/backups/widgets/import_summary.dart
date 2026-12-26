@@ -28,7 +28,10 @@ String importEffect(BuildContext context, String id) {
   final t = context.t.settings.backup_and_restore;
   return switch (id) {
     'profiles' || 'settings' || 'search_histories' || 'downloads' => t.replace,
-    'bookmarks' || 'favorite_tags' || 'blacklisted_tags' => t.merge,
+    'bookmarks' ||
+    'favorite_tags' ||
+    'blacklisted_tags' ||
+    'hidden_posts' => t.merge,
     _ => '',
   };
 }
