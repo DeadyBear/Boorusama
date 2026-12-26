@@ -220,6 +220,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('reads sensitive posts another way', (tester) async {
+    await mount(tester);
+    web
+      ..sensitive = true
+      ..photos = ['https://pbs.twimg.com/media/a.jpg'];
+
+    shared.add(LinkImageSource(Uri.parse('https://x.com/someone/status/12')));
+    await waitFor(tester, () => tiles.evaluate().length == 2);
+    expect(web.requests, [
+      'https://api.fxtwitter.com/2/status/12',
+      'https://api.vxtwitter.com/Twitter/status/12',
+      'https://pbs.twimg.com/media/a.jpg?name=orig',
+    ]);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('asks a site with a login when nothing else can read a post', (
+    tester,
+  ) async {
+    await mount(tester);
+    backend.linkedImages = ['https://pbs.twimg.com/media/c.jpg?name=orig'];
+
+    shared.add(LinkImageSource(Uri.parse('https://x.com/someone/status/12')));
+    await waitFor(tester, () => tiles.evaluate().length == 2);
+    expect(web.requests.last, 'https://pbs.twimg.com/media/c.jpg?name=orig');
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('says so when a link has no picture', (tester) async {
     await mount(tester);
     shared.add(LinkImageSource(Uri.parse('https://x.com/someone/status/12')));
@@ -319,6 +347,9 @@ class _SauceNao implements HttpClientAdapter {
 /// Posts with [photos], and files with the bytes [1, 2, 3].
 class _Web implements HttpClientAdapter {
   var photos = <String>[];
+
+  /// Whether only the fallback can read the posts.
+  var sensitive = false;
   final requests = <String>[];
 
   @override
@@ -328,8 +359,31 @@ class _Web implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options.uri.toString());
-    if (options.uri.host != 'api.fxtwitter.com') {
-      return ResponseBody.fromBytes([1, 2, 3], 200);
+    final json = {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    };
+    switch (options.uri.host) {
+      case 'api.fxtwitter.com' when sensitive:
+        return ResponseBody.fromString(
+          jsonEncode({'code': 404, 'message': 'NOT_FOUND'}),
+          404,
+          headers: json,
+        );
+      case 'api.fxtwitter.com':
+        break;
+      case 'api.vxtwitter.com':
+        return ResponseBody.fromString(
+          jsonEncode({
+            'media_extended': [
+              for (final url in photos)
+                {'type': 'image', 'url': url, 'thumbnail_url': url},
+            ],
+          }),
+          200,
+          headers: json,
+        );
+      default:
+        return ResponseBody.fromBytes([1, 2, 3], 200);
     }
 
     return ResponseBody.fromString(

@@ -78,6 +78,14 @@ abstract class BooruRepository {
     BooruConfigAuth config,
     Uint8List image,
   );
+
+  /// Addresses of the pictures behind a [link] to another site, for sites that
+  /// can read others. Empty if there are none.
+  Future<List<String>> imagesBehind(
+    Ref ref,
+    BooruConfigAuth config,
+    Uri link,
+  );
   BlacklistTagRefRepository blacklistTagRef(BooruConfigAuth config);
   BooruSiteValidator? siteValidator(BooruConfigAuth config);
   TagQueryComposer tagComposer(BooruConfigSearch config);

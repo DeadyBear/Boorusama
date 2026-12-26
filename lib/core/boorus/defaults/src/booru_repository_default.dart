@@ -69,6 +69,13 @@ abstract class BooruRepositoryDefault implements BooruRepository {
   ) async => const [];
 
   @override
+  Future<List<String>> imagesBehind(
+    Ref ref,
+    BooruConfigAuth config,
+    Uri link,
+  ) async => const [];
+
+  @override
   BlacklistTagRefRepository blacklistTagRef(BooruConfigAuth config) {
     return EmptyBooruSpecificBlacklistTagRefRepository(ref);
   }

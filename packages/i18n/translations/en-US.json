@@ -1171,7 +1171,7 @@
     "not_loaded": "The image couldn't be loaded.",
     "choose_picture": "This link has several pictures. Which one do you want to find?",
     "other_pictures": "Pick another picture from the link",
-    "no_linked_media": "The app couldn't find a picture behind that link. The post may be private, deleted, or text only. You can save the picture and share the file instead.",
+    "no_linked_media": "The app couldn't find a picture behind that link. The post may be private, deleted, sensitive, or text only. You can save the picture and share the file instead.",
     "link_failed": "The link couldn't be opened. Check your connection and try again.",
     "upload": "Upload to Danbooru",
     "key_title": "SauceNAO key",

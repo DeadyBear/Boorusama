@@ -178,6 +178,19 @@ class DanbooruRepository extends BooruRepositoryDefault {
   }
 
   @override
+  Future<List<String>> imagesBehind(
+    Ref ref,
+    BooruConfigAuth config,
+    Uri link,
+  ) async {
+    final source = await ref
+        .read(danbooruClientProvider(config))
+        .getSource(link.toString());
+
+    return source.imageUrls ?? const [];
+  }
+
+  @override
   BlacklistTagRefRepository blacklistTagRef(BooruConfigAuth config) {
     return DanbooruBlacklistTagRepository(
       ref,

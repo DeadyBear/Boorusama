@@ -136,6 +136,34 @@ void main() {
     expect(parsePost('<html>'), isEmpty);
   });
 
+  test('reads the answer of the fallback', () {
+    final media = parseFallbackPost({
+      'media_extended': [
+        {
+          'type': 'image',
+          'url': 'https://pbs.twimg.com/media/a.jpg',
+          'thumbnail_url': 'https://pbs.twimg.com/media/a.jpg',
+        },
+        {'type': 'gif', 'url': 'https://video.twimg.com/b.mp4'},
+      ],
+    });
+    expect(media.map((e) => (e.url, e.isVideo)), [
+      ('https://pbs.twimg.com/media/a.jpg?name=orig', false),
+      ('https://video.twimg.com/b.mp4', true),
+    ]);
+
+    final quoted = parseFallbackPost({
+      'media_extended': <dynamic>[],
+      'qrt': {
+        'media_extended': [
+          {'type': 'image', 'url': 'https://pbs.twimg.com/media/c.jpg'},
+        ],
+      },
+    });
+    expect(quoted, hasLength(1));
+    expect(parseFallbackPost('Failed to scan your link!'), isEmpty);
+  });
+
   test('finds the preview picture of a page', () {
     final page = Uri.parse('https://site.test/post/1');
     final found = findPreview(

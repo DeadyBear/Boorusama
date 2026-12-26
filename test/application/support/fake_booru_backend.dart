@@ -297,6 +297,9 @@ final class FakeBooruBackend {
   List<ImageMatch>? imageMatches;
   final searchedImages = <Uint8List>[];
 
+  /// Pictures the site finds behind links to other sites.
+  var linkedImages = <String>[];
+
   /// Comments shown on the comments page, by post ID.
   final comments = <int, List<Comment>>{};
   final postCompletions = <int>[];
@@ -697,6 +700,13 @@ final class _FakeBooruRepository extends BooruRepositoryDefault {
     backend.searchedImages.add(image);
     return backend.imageMatches ?? const [];
   }
+
+  @override
+  Future<List<String>> imagesBehind(
+    Ref ref,
+    BooruConfigAuth config,
+    Uri link,
+  ) async => backend.linkedImages;
 
   @override
   CommentRepository comment(BooruConfigAuth config) => CommentRepositoryBuilder(
