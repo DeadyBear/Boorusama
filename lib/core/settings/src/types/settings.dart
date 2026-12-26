@@ -48,6 +48,7 @@ class Settings extends Equatable {
     required this.appLockTimeoutSeconds,
     required this.hideAppPreviewWhenBackgrounded,
     required this.bookmarkFilterType,
+    required this.favoriteOnBookmark,
     required this.booruConfigSelectorPosition,
     required this.booruConfigSelectorScrollDirection,
     required this.swipeAreaToOpenSidebarPercentage,
@@ -97,6 +98,7 @@ class Settings extends Equatable {
       hideAppPreviewWhenBackgrounded =
           json['hideAppPreviewWhenBackgrounded'] ?? false,
       bookmarkFilterType = BookmarkFilterType.parse(json['bookmarkFilterType']),
+      favoriteOnBookmark = json['favoriteOnBookmark'] ?? false,
       booruConfigSelectorPosition = BooruConfigSelectorPosition.parse(
         json['booruConfigSelectorPosition'],
       ),
@@ -189,6 +191,7 @@ class Settings extends Equatable {
     appLockTimeoutSeconds: 30,
     hideAppPreviewWhenBackgrounded: false,
     bookmarkFilterType: BookmarkFilterType.defaultValue,
+    favoriteOnBookmark: false,
     booruConfigSelectorPosition: BooruConfigSelectorPosition.defaultValue,
     booruConfigSelectorScrollDirection: BooruConfigScrollDirection.defaultValue,
     swipeAreaToOpenSidebarPercentage: 5,
@@ -241,6 +244,9 @@ class Settings extends Equatable {
 
   final BookmarkFilterType bookmarkFilterType;
 
+  /// Whether bookmarking a post also adds it to the account's favorites.
+  final bool favoriteOnBookmark;
+
   final BooruConfigSelectorPosition booruConfigSelectorPosition;
 
   final BooruConfigScrollDirection booruConfigSelectorScrollDirection;
@@ -291,6 +297,7 @@ class Settings extends Equatable {
     int? appLockTimeoutSeconds,
     bool? hideAppPreviewWhenBackgrounded,
     BookmarkFilterType? bookmarkFilterType,
+    bool? favoriteOnBookmark,
     PostGestureConfig? postGestures,
     BooruConfigSelectorPosition? booruConfigSelectorPosition,
     BooruConfigScrollDirection? booruConfigSelectorScrollDirection,
@@ -335,6 +342,7 @@ class Settings extends Equatable {
     hideAppPreviewWhenBackgrounded:
         hideAppPreviewWhenBackgrounded ?? this.hideAppPreviewWhenBackgrounded,
     bookmarkFilterType: bookmarkFilterType ?? this.bookmarkFilterType,
+    favoriteOnBookmark: favoriteOnBookmark ?? this.favoriteOnBookmark,
     booruConfigSelectorPosition:
         booruConfigSelectorPosition ?? this.booruConfigSelectorPosition,
     booruConfigSelectorScrollDirection:
@@ -388,6 +396,7 @@ class Settings extends Equatable {
       'appLockTimeoutSeconds': appLockTimeoutSeconds,
       'hideAppPreviewWhenBackgrounded': hideAppPreviewWhenBackgrounded,
       'bookmarkFilterType': bookmarkFilterType.toData(),
+      'favoriteOnBookmark': favoriteOnBookmark,
       'booruConfigSelectorPosition': booruConfigSelectorPosition.toData(),
       'booruConfigSelectorScrollDirection': booruConfigSelectorScrollDirection
           .toData(),
@@ -430,6 +439,7 @@ class Settings extends Equatable {
     appLockTimeoutSeconds,
     hideAppPreviewWhenBackgrounded,
     bookmarkFilterType,
+    favoriteOnBookmark,
     booruConfigSelectorPosition,
     booruConfigSelectorScrollDirection,
     swipeAreaToOpenSidebarPercentage,

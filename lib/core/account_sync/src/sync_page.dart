@@ -14,6 +14,7 @@ import '../../config_widgets/website_logo.dart';
 import '../../configs/config/types.dart';
 import '../../configs/manage/providers.dart';
 import '../../save_everywhere/widgets.dart';
+import '../../settings/widgets.dart';
 import 'sync_job.dart';
 import 'sync_notifier.dart';
 
@@ -60,11 +61,16 @@ class _SyncPageState extends ConsumerState<SyncPage> {
         children: [
           Card(
             margin: const EdgeInsets.only(bottom: 16),
-            child: ListTile(
-              leading: const KurumiIcon(KurumiIcons.saveEverywhereLegacy),
-              title: Text(context.t.save_everywhere.title),
-              subtitle: Text(context.t.save_everywhere.entry),
-              onTap: () => unawaited(showSaveEverywhereSheet(context)),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const KurumiIcon(KurumiIcons.saveEverywhereLegacy),
+                  title: Text(context.t.save_everywhere.title),
+                  subtitle: Text(context.t.save_everywhere.entry),
+                  onTap: () => unawaited(showSaveEverywhereSheet(context)),
+                ),
+                const FavoriteOnBookmarkTile(),
+              ],
             ),
           ),
           if (job != null) ...[

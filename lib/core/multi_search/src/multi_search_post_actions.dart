@@ -98,7 +98,7 @@ class MultiSearchCommands {
       return;
     }
 
-    final outcome = await _actions.bookmark(post);
+    final outcome = await _actions.saveBookmark(post);
     if (!context.mounted) return;
     _report(outcome, success: context.t.multi_search.bookmarked);
   }

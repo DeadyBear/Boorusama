@@ -14,6 +14,7 @@ import '../../posts/hidden/providers.dart';
 import '../../posts/post/providers.dart';
 import '../../posts/post/types.dart';
 import '../../search/queries/providers.dart';
+import '../../settings/providers.dart';
 import 'multi_search_post.dart';
 import 'multi_search_query.dart';
 
@@ -128,6 +129,12 @@ class MultiSearchActions {
         .download(copy.post, savePost: false);
     return info != null ? save(post) : null;
   }
+
+  /// Bookmarks the image, and likes it too if the user turned that on.
+  Future<MultiSearchOutcome> saveBookmark(MultiSearchPost post) =>
+      likesOnBookmark ? save(post) : bookmark(post);
+
+  bool get likesOnBookmark => _ref.read(settingsProvider).favoriteOnBookmark;
 
   /// Bookmarks and likes the image everywhere.
   Future<MultiSearchOutcome> save(MultiSearchPost post) async {

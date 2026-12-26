@@ -75,8 +75,8 @@ class MultiSearchBulkActions {
 
     final result = await _onEach(
       posts,
-      _actions.bookmark,
-      pace: _kBookmarkPace,
+      _actions.saveBookmark,
+      pace: _actions.likesOnBookmark ? kLikePace : _kBookmarkPace,
     );
     if (result.failedSites.isNotEmpty) {
       _showFailed(result.failedSites);

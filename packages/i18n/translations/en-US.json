@@ -439,6 +439,10 @@
   "settings": {
     "settings": "Settings",
     "app_settings": "App Settings",
+    "favorite_on_bookmark": {
+      "title": "Favorite posts when bookmarking",
+      "description": "Also adds them to your account's favorites, if you're logged in to the site"
+    },
     "appearance": {
       "appearance": "Appearance",
       "customize": "Customize",

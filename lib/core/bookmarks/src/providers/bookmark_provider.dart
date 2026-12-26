@@ -27,6 +27,7 @@ import '../../../downloads/urls/types.dart';
 import '../../../http/client/providers.dart';
 import '../../../posts/post/providers.dart';
 import '../../../posts/post/types.dart';
+import '../../../posts/selection/providers.dart';
 import '../../../router.dart';
 import '../../../save_everywhere/providers.dart';
 import '../../../settings/providers.dart';
@@ -358,6 +359,9 @@ extension BookmarkCubitToastX on BookmarkNotifier {
       post,
       onSuccess: () {
         ref.read(saveEverywhereProvider).onSaved(config, [post]);
+        unawaited(
+          ref.read(bulkPostActionsProvider).onBookmarked(config, [post]),
+        );
         Kurumi.showSuccessToast(context, context.t.bookmark.added);
       },
       onError: () =>
@@ -381,7 +385,11 @@ extension BookmarkCubitToastX on BookmarkNotifier {
       posts,
       onSuccess: (count) {
         if (count > 0) {
-          ref.read(saveEverywhereProvider).onSaved(config, posts.toList());
+          final saved = posts.toList();
+          ref.read(saveEverywhereProvider).onSaved(config, saved);
+          unawaited(
+            ref.read(bulkPostActionsProvider).onBookmarked(config, saved),
+          );
         }
         Kurumi.showSuccessToast(
           context,

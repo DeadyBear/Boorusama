@@ -11,6 +11,7 @@ import '../../../bookmarks/types.dart';
 import '../../../boorus/engine/providers.dart';
 import '../../../configs/config/types.dart';
 import '../../../save_everywhere/providers.dart';
+import '../../../settings/providers.dart';
 import '../../hidden/providers.dart';
 import '../../post/types.dart';
 import 'bulk_feedback.dart';
@@ -32,7 +33,33 @@ class BulkPostActions {
 
   BulkFeedback get _feedback => _ref.read(bulkFeedbackProvider);
 
-  Future<void> like(BooruConfigAuth auth, List<Post> posts) async {
+  /// Called after the user bookmarked [posts] of a site, which also likes them
+  /// there if that is turned on.
+  Future<void> onBookmarked(BooruConfigAuth auth, List<Post> posts) async {
+    if (!_ref.read(settingsProvider).favoriteOnBookmark || posts.isEmpty) {
+      return;
+    }
+
+    final repo = _ref
+        .read(booruEngineRegistryProvider)
+        .getRepository(auth.booruType);
+    // Bookmarks work without an account.
+    if (!(await repo?.canAddToFavorites(_ref, auth) ?? false)) return;
+
+    if (posts.length > 1) return like(auth, posts, saveElsewhere: false);
+
+    if (!await _like(auth, posts.single)) {
+      _feedback.show((t) => t.favorites.update.failure);
+    }
+  }
+
+  /// Also saves the posts on other sites, if that is turned on and
+  /// [saveElsewhere] is true.
+  Future<void> like(
+    BooruConfigAuth auth,
+    List<Post> posts, {
+    bool saveElsewhere = true,
+  }) async {
     _feedback.show((t) => t.post.bulk.liking(n: posts.length));
 
     final liked = <Post>[];
@@ -40,21 +67,7 @@ class BulkPostActions {
     for (final (i, post) in posts.indexed) {
       if (i > 0) await Future<void>.delayed(kLikePace);
 
-      var success = false;
-      try {
-        success =
-            await _ref
-                .read(booruEngineRegistryProvider)
-                .getRepository(auth.booruType)
-                ?.addToFavorites(_ref, auth, post) ??
-            false;
-      } catch (e) {
-        _ref
-            .read(loggerProvider)
-            .error('BulkActions', 'Like failed: ${e.runtimeType}');
-      }
-
-      if (success) {
+      if (await _like(auth, post)) {
         liked.add(post);
         failures = 0;
       } else if (++failures >= kMaxLikeFailures) {
@@ -67,7 +80,22 @@ class BulkPostActions {
           ? t.post.bulk.liked(n: liked.length)
           : t.post.bulk.partly_liked(n: liked.length, total: posts.length),
     );
-    _ref.read(saveEverywhereProvider).onSaved(auth, liked);
+    if (saveElsewhere) _ref.read(saveEverywhereProvider).onSaved(auth, liked);
+  }
+
+  Future<bool> _like(BooruConfigAuth auth, Post post) async {
+    try {
+      return await _ref
+              .read(booruEngineRegistryProvider)
+              .getRepository(auth.booruType)
+              ?.addToFavorites(_ref, auth, post) ??
+          false;
+    } catch (e) {
+      _ref
+          .read(loggerProvider)
+          .error('BulkActions', 'Like failed: ${e.runtimeType}');
+      return false;
+    }
   }
 
   Future<void> removeBookmarks(BooruConfigAuth auth, List<Post> posts) async {

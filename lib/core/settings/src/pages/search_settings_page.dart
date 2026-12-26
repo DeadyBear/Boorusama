@@ -10,6 +10,7 @@ import '../../../posts/listing/types.dart';
 import '../../../search/search/types.dart';
 import '../providers/settings_notifier.dart';
 import '../providers/settings_provider.dart';
+import '../widgets/favorite_on_bookmark_tile.dart';
 import '../widgets/settings_page_scaffold.dart';
 
 class SearchSettingsPage extends ConsumerStatefulWidget {
@@ -94,6 +95,7 @@ class _SearchSettingsPageState extends ConsumerState<SearchSettingsPage> {
             );
           },
         ),
+        const FavoriteOnBookmarkTile(),
         const BooruConfigMoreSettingsRedirectCard.search(),
       ],
     );
