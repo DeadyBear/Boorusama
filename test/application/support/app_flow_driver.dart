@@ -96,12 +96,14 @@ final class AppFlowDriver {
   }
 
   Future<void> choosePostMenuAction(String label) async {
-    await tester.tap(
-      find.descendant(
-        of: find.byType(KurumiContextMenuTile),
-        matching: find.text(label),
-      ),
+    final action = find.descendant(
+      of: find.byType(KurumiContextMenuTile),
+      matching: find.text(label),
     );
+    // Long menus scroll.
+    await tester.ensureVisible(action);
+    await tester.pump();
+    await tester.tap(action);
     await tester.pump();
     await harness.settle();
   }

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:anchor_ui/anchor_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +10,9 @@ import '../foundation/platform.dart';
 import '../theme/theme.dart';
 import 'focus_ring.dart';
 import 'back_handler.dart';
+
+/// Space between a menu and the edges of the screen.
+const _kMargin = 8.0;
 
 /// Opens [menuItemsBuilder] on right-click or long-press anywhere in
 /// [child], or from the keyboard with the menu key or Shift+F10 while focus is
@@ -52,6 +57,11 @@ class _KurumiContextMenuState extends State<KurumiContextMenu> {
   FocusNode? _returnFocus;
   var _openedByKeyboard = false;
 
+  /// Hidden for the first frame, which tells how tall the menu is.
+  final _placed = ValueNotifier(false);
+  final _menuKey = GlobalKey();
+  var _position = Offset.zero;
+
   @override
   void initState() {
     super.initState();
@@ -74,6 +84,7 @@ class _KurumiContextMenuState extends State<KurumiContextMenu> {
     if (_open == this) _open = null;
     _controller.dispose();
     _menuScope.dispose();
+    _placed.dispose();
     super.dispose();
   }
 
@@ -82,7 +93,28 @@ class _KurumiContextMenuState extends State<KurumiContextMenu> {
     _open = this;
     _returnFocus = FocusManager.instance.primaryFocus;
     _openedByKeyboard = byKeyboard;
+    _position = position;
+    _placed.value = false;
     _controller.show(position);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _keepOnScreen());
+  }
+
+  // The menu opens below the pointer, or above it when there's more room. When
+  // neither fits, it moves up until it does.
+  void _keepOnScreen() {
+    if (!mounted) return;
+    if (_menuKey.currentContext?.findRenderObject() case final RenderBox box
+        when box.hasSize && _controller.isShowing) {
+      final media = MediaQuery.of(context);
+      final top = media.viewPadding.top + _kMargin;
+      final bottom = media.size.height - media.viewPadding.bottom - _kMargin;
+      final height = box.size.height;
+
+      if (_position.dy + height > bottom && _position.dy - height < top) {
+        _controller.show(Offset(_position.dx, max(top, bottom - height)));
+      }
+    }
+    _placed.value = true;
   }
 
   // The open menu's backdrop takes the right-click, so the menu under the
@@ -144,7 +176,7 @@ class _KurumiContextMenuState extends State<KurumiContextMenu> {
 
     return AnchorContextMenu(
       controller: _controller,
-      viewPadding: const EdgeInsets.all(8),
+      viewPadding: const EdgeInsets.all(_kMargin),
       backdropBuilder: (context) => Listener(
         onPointerDown: (event) {
           if (event.buttons & kSecondaryButton != 0) _switchTo(event.position);
@@ -162,25 +194,41 @@ class _KurumiContextMenuState extends State<KurumiContextMenu> {
         onDismiss: _controller.hide,
         child: FocusScope(
           node: _menuScope,
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              vertical: 8,
-              horizontal: 4,
-            ),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(8),
-              boxShadow: kElevationToShadow[4],
-              border: Border.all(
-                color: colorScheme.outlineVariant,
+          child: ValueListenableBuilder(
+            valueListenable: _placed,
+            builder: (context, placed, child) =>
+                Opacity(opacity: placed ? 1 : 0, child: child),
+            child: Container(
+              key: _menuKey,
+              padding: const EdgeInsets.symmetric(
+                vertical: 8,
+                horizontal: 4,
               ),
-            ),
-            constraints: const BoxConstraints(
-              maxWidth: 200,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: widget.menuItemsBuilder(context),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: kElevationToShadow[4],
+                border: Border.all(
+                  color: colorScheme.outlineVariant,
+                ),
+              ),
+              constraints: BoxConstraints(
+                maxWidth: 200,
+                // Long menus scroll on small screens, such as phones on their
+                // side.
+                maxHeight: max(
+                  120,
+                  MediaQuery.sizeOf(context).height -
+                      MediaQuery.viewPaddingOf(context).vertical -
+                      2 * _kMargin,
+                ),
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: widget.menuItemsBuilder(context),
+                ),
+              ),
             ),
           ),
         ),

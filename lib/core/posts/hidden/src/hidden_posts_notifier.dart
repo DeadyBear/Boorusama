@@ -33,6 +33,12 @@ class HiddenPostsNotifier extends FamilyNotifier<ISet<int>, String> {
 
   Future<void> unhide(int postId) => _save(state.remove(postId));
 
+  bool isHidden(int postId) => state.contains(postId);
+
+  Future<void> hideAll(Iterable<int> ids) => _save(state.addAll(ids));
+
+  Future<void> unhideAll(Iterable<int> ids) => _save(state.removeAll(ids));
+
   Future<void> _save(ISet<int> ids) {
     state = ids;
     return ref.read(miscDataStoreProvider).put(_key, jsonEncode(ids.toList()));

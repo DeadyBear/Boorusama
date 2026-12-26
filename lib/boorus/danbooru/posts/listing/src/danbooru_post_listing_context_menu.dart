@@ -28,6 +28,7 @@ class DanbooruPostListingContextMenu extends ConsumerWidget {
         return DanbooruPostContextMenu(
           post: post,
           index: index,
+          posts: () => controller.items,
           child: child,
         );
       },

@@ -20,6 +20,7 @@ import '../../../../save_everywhere/widgets.dart';
 import '../../../hidden/widgets.dart';
 import '../../../post/providers.dart';
 import '../../../post/types.dart';
+import '../../../selection/widgets.dart';
 import 'post_grid_controller.dart';
 
 class GeneralPostContextMenu extends ConsumerWidget {
@@ -70,7 +71,9 @@ class GeneralPostContextMenu extends ConsumerWidget {
             ) ??
             false;
 
-        return KurumiContextMenu(
+        return PostListingContextMenu<Post>(
+          post: post,
+          posts: () => controller.items,
           menuItemsBuilder: (context) => [
             KurumiContextMenuTile(
               title: context.t.download.download,

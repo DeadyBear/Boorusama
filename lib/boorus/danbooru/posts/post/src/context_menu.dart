@@ -15,6 +15,7 @@ import '../../../../../core/posts/hidden/widgets.dart';
 import '../../../../../core/image_search/widgets.dart';
 import '../../../../../core/save_everywhere/widgets.dart';
 import '../../../../../core/posts/post/providers.dart';
+import '../../../../../core/posts/selection/widgets.dart';
 import '../../../../../core/router.dart';
 import '../../../../../core/tags/show/routes.dart';
 import '../../../../../foundation/url_launcher.dart';
@@ -30,11 +31,15 @@ class DanbooruPostContextMenu extends ConsumerWidget {
     required this.child,
     required this.post,
     required this.index,
+    required this.posts,
   });
 
   final Widget child;
   final DanbooruPost post;
   final int index;
+
+  /// The listed posts.
+  final Iterable<DanbooruPost> Function() posts;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,7 +58,23 @@ class DanbooruPostContextMenu extends ConsumerWidget {
     final selectionModeController = SelectionMode.maybeOf(context);
     final feedbackContext = context;
 
-    return KurumiContextMenu(
+    return PostListingContextMenu<DanbooruPost>(
+      post: post,
+      posts: posts,
+      extraActions: hasAccount
+          ? (selected) => [
+              KurumiContextMenuTile(
+                title: context.t.post.action.add_to_favorite_group,
+                onTap: () async {
+                  final done = await goToAddToFavoriteGroupSelectionPage(
+                    feedbackContext,
+                    selected,
+                  );
+                  if (done ?? false) selectionModeController?.disable();
+                },
+              ),
+            ]
+          : null,
       menuItemsBuilder: (context) => [
         KurumiContextMenuTile(
           title: context.t.download.download,

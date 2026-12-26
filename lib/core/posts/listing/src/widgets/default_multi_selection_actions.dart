@@ -14,6 +14,7 @@ import '../../../../bookmarks/providers.dart';
 import '../../../../configs/config/providers.dart';
 import '../../../../downloads/downloader/providers.dart';
 import '../../../post/types.dart';
+import '../../../selection/providers.dart';
 import 'post_grid_controller.dart';
 
 class DefaultMultiSelectionActions<T extends Post> extends ConsumerWidget {
@@ -86,6 +87,18 @@ class DefaultMultiSelectionActions<T extends Post> extends ConsumerWidget {
                     : null,
                 icon: const KurumiIcon(KurumiIcons.bookmarkAdd),
               ),
+            MultiSelectButton(
+              name: context.t.post.bulk.hide,
+              onPressed: selectedPosts.isNotEmpty
+                  ? () {
+                      ref
+                          .read(bulkPostActionsProvider)
+                          .setHidden(booruConfig, selectedPosts, hidden: true);
+                      controller.disable();
+                    }
+                  : null,
+              icon: const KurumiIcon(KurumiIcons.hiddenLegacy),
+            ),
             if (extraActions != null) ...extraActions!(selectedPosts),
           ],
         );

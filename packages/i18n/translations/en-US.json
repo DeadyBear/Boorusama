@@ -117,6 +117,15 @@
     }
   },
   "post": {
+    "bulk": {
+      "selected": "Selected: ${n}",
+      "hide": "Hide posts",
+      "unhide": "Unhide posts",
+      "hidden": "Posts hidden: ${n}",
+      "liking": "Liking ${n} post(s)…",
+      "liked": "Posts liked: ${n}",
+      "partly_liked": "Liked ${n} of ${total}. The site refused the others, so try them again later."
+    },
     "hidden": "Post hidden",
     "artist_hidden": "Hiding all posts by ${artist}",
     "artist_not_hidden": "Couldn't hide the artist",

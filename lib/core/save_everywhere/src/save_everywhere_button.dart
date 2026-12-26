@@ -56,6 +56,12 @@ Future<void> saveEverywhere(
   BuildContext context,
   Post post,
   BooruConfigAuth config,
+) => saveAllEverywhere(context, [post], config);
+
+Future<void> saveAllEverywhere(
+  BuildContext context,
+  List<Post> posts,
+  BooruConfigAuth config,
 ) async {
   if (!context.mounted) return;
 
@@ -70,5 +76,5 @@ Future<void> saveEverywhere(
 
   feedback
     ..showStarted()
-    ..showOutcome(await saver.save(config, [post], includeSource: true));
+    ..showOutcome(await saver.save(config, posts, includeSource: true));
 }
