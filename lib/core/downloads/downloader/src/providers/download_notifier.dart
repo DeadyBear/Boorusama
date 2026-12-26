@@ -95,8 +95,11 @@ class DownloadNotifier extends FamilyNotifier<void, DownloadNotifierParams> {
   void _savePosts(List<Post> posts) =>
       unawaited(ref.read(downloadedPostSaverProvider(arg.auth)).save(posts));
 
-  Future<void> bulkDownload(
+  /// Returns the posts whose download started. Also bookmarks and favorites
+  /// them unless [savePosts] is false.
+  Future<List<Post>> bulkDownload(
     List<Post> posts, {
+    bool savePosts = true,
     String? group,
     String? downloadPath,
   }) async {
@@ -109,7 +112,7 @@ class DownloadNotifier extends FamilyNotifier<void, DownloadNotifierParams> {
           ?.context;
 
       showBulkDownloadUnsupportErrorToast(context);
-      return;
+      return const [];
     }
 
     final perm = await _getPermissionStatus();
@@ -117,7 +120,7 @@ class DownloadNotifier extends FamilyNotifier<void, DownloadNotifierParams> {
       ref,
       arg.settings.downloadNetworkPolicy,
     );
-    if (networkConstraint == null) return;
+    if (networkConstraint == null) return const [];
 
     arg.observer?.onBulkDownloadStart(
       total: posts.length,
@@ -143,7 +146,9 @@ class DownloadNotifier extends FamilyNotifier<void, DownloadNotifierParams> {
       if (info != null) downloaded.add(post);
     }
 
-    _savePosts(downloaded);
+    if (savePosts) _savePosts(downloaded);
+
+    return downloaded;
   }
 }
 

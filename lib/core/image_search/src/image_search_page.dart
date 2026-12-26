@@ -255,7 +255,7 @@ class _Results extends StatelessWidget {
     bookmarkedUrlsResolver: (_) => const {},
     builder: (context, controller) => PostGrid<MultiSearchPost>(
       controller: controller,
-      multiSelectActions: const SizedBox.shrink(),
+      multiSelectActions: MultiSearchSelectionActions(controller: controller),
       header: _Header(session: session),
       itemBuilder: (context, index, scrollController, _) => Stack(
         fit: StackFit.passthrough,

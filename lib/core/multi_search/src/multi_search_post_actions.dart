@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:i18n/i18n.dart';
 import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
+import 'package:selection_mode/selection_mode.dart';
 
 // Project imports:
 import '../../../foundation/url_launcher.dart';
@@ -16,8 +17,12 @@ import '../../image_search/widgets.dart';
 import '../../posts/favorites/providers.dart';
 import '../../posts/hidden/providers.dart';
 import '../../posts/hidden/widgets.dart';
+import '../../posts/listing/providers.dart';
 import '../../posts/post/providers.dart';
+import '../../posts/selection/widgets.dart';
+import '../../widgets/widgets.dart';
 import 'multi_search_actions.dart';
+import 'multi_search_bulk_actions.dart';
 import 'multi_search_post.dart';
 
 /// Marked if any copy is marked, so the image looks the same from every site.
@@ -87,7 +92,7 @@ class MultiSearchCommands {
     required bool bookmarked,
   }) async {
     if (bookmarked) {
-      final saved = await _actions.bookmarksOf(post);
+      final saved = await _actions.bookmarksOf([post]);
       if (!context.mounted || saved.isEmpty) return;
       await _bookmarks.removeWithUndo(context, saved);
       return;
@@ -170,18 +175,30 @@ List<({String site, String url})> multiSearchLinks(
 class MultiSearchPostContextMenu extends ConsumerWidget {
   const MultiSearchPostContextMenu({
     required this.post,
+    required this.index,
+    required this.posts,
     required this.child,
     super.key,
   });
 
   final MultiSearchPost post;
+  final int index;
+
+  /// The listed posts, in the order they are selected by.
+  final Iterable<MultiSearchPost> Function() posts;
   final Widget child;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final commands = MultiSearchCommands(context, ref);
+    final selection = SelectionMode.maybeOf(context);
 
-    return KurumiContextMenu(
+    return PostListingContextMenu<MultiSearchPost>(
+      post: post,
+      posts: posts,
+      selectionItemsBuilder: (selected, selection) => [
+        _SelectionMenuItems(posts: selected, selection: selection),
+      ],
       menuItemsBuilder: (context) => [
         KurumiContextMenuTile(
           title: context.t.download.download,
@@ -190,8 +207,127 @@ class MultiSearchPostContextMenu extends ConsumerWidget {
         _MarkTiles(post: post, commands: commands),
         const KurumiContextMenuDivider(),
         _LinkTiles(post: post, commands: commands),
+        if (selection != null) ...[
+          const KurumiContextMenuDivider(),
+          KurumiContextMenuTile(
+            title: context.t.generic.action.select,
+            onTap: () => selection.enable(initialSelected: [index]),
+          ),
+        ],
       ],
       child: child,
+    );
+  }
+}
+
+class _SelectionMenuItems extends ConsumerWidget {
+  const _SelectionMenuItems({required this.posts, required this.selection});
+
+  final List<MultiSearchPost> posts;
+  final SelectionModeController selection;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t.post;
+    final actions = ref.watch(multiSearchBulkActionsProvider);
+    final marks = [for (final post in posts) ref.watchMarks(post)];
+    final bookmarked = [
+      for (final (i, post) in posts.indexed)
+        if (marks[i].bookmarked) post,
+    ];
+    final allHidden = marks.every((e) => e.hidden);
+
+    Widget tile(String title, VoidCallback onTap) => KurumiContextMenuTile(
+      title: title,
+      onTap: () {
+        onTap();
+        selection.disable();
+      },
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        KurumiContextMenuTile(
+          title: t.bulk.selected(n: posts.length),
+          enabled: false,
+        ),
+        const KurumiContextMenuDivider(),
+        tile(
+          context.t.download.download,
+          () => unawaited(actions.download(posts)),
+        ),
+        if (bookmarked.length < posts.length)
+          tile(
+            t.detail.add_to_bookmark,
+            () => unawaited(actions.bookmark(posts)),
+          ),
+        if (bookmarked.isNotEmpty)
+          tile(
+            t.detail.remove_from_bookmark,
+            () => unawaited(actions.removeBookmarks(bookmarked)),
+          ),
+        tile(t.action.favorite, () => unawaited(actions.like(posts))),
+        tile(
+          allHidden ? t.bulk.unhide : t.bulk.hide,
+          () => actions.setHidden(posts, hidden: !allHidden),
+        ),
+      ],
+    );
+  }
+}
+
+/// The toolbar shown while images are being selected.
+class MultiSearchSelectionActions extends ConsumerWidget {
+  const MultiSearchSelectionActions({required this.controller, super.key});
+
+  final PostGridController<MultiSearchPost> controller;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selection = SelectionMode.of(context);
+    final actions = ref.watch(multiSearchBulkActionsProvider);
+
+    return ListenableBuilder(
+      listenable: selection,
+      builder: (context, _) {
+        final posts = selection.selectedFrom(controller.posts).toList();
+
+        Widget button(
+          String name,
+          KurumiIconGlyph icon,
+          VoidCallback onPressed,
+        ) => MultiSelectButton(
+          name: name,
+          icon: KurumiIcon(icon),
+          onPressed: posts.isEmpty
+              ? null
+              : () {
+                  onPressed();
+                  selection.disable();
+                },
+        );
+
+        return MultiSelectionActionBar(
+          children: [
+            button(
+              context.t.download.download,
+              KurumiIcons.download,
+              () => unawaited(actions.download(posts)),
+            ),
+            button(
+              context.t.post.action.bookmark,
+              KurumiIcons.bookmarkAdd,
+              () => unawaited(actions.bookmark(posts)),
+            ),
+            button(
+              context.t.post.bulk.hide,
+              KurumiIcons.hiddenLegacy,
+              () => actions.setHidden(posts, hidden: true),
+            ),
+          ],
+        );
+      },
     );
   }
 }

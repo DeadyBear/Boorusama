@@ -4,12 +4,13 @@ import 'package:flutter/widgets.dart';
 // Package imports:
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kurumi/kurumi.dart';
+import 'package:material_ui/material_ui.dart' show SnackBarAction;
 
 // Project imports:
 import 'package:boorusama/core/configs/config/providers.dart';
 import 'package:boorusama/core/configs/config/types.dart';
-import 'package:boorusama/core/multi_search/src/multi_search_grid_item.dart';
 import 'package:boorusama/core/multi_search/widgets.dart';
+import 'package:boorusama/core/widgets/widgets.dart';
 import 'package:boorusama/core/posts/favorites/src/data/providers.dart';
 import 'package:boorusama/core/posts/favorites/src/data/repository.dart';
 import 'package:boorusama/core/posts/favorites/types.dart';
@@ -194,6 +195,69 @@ void main() {
     await harness.settle();
     await choose(tester, harness, 0, appStrings(tester).post.action.hide);
     await harness.pumpUntil(() => _tiles.evaluate().length == 2);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('likes, bookmarks and hides several images at once', (
+    tester,
+  ) async {
+    final harness = await openSearch(tester);
+    final t = appStrings(tester);
+
+    Future<void> selectTwo() async {
+      await choose(tester, harness, 0, t.generic.action.select);
+      await tester.tap(_tiles.at(2));
+      await harness.settle();
+    }
+
+    await selectTwo();
+    // Tapping selects instead of opening the image.
+    expect(find.byType(MultiSearchPostToolbar), findsNothing);
+    await choose(tester, harness, 2, t.post.action.favorite);
+    await tester.pump(const Duration(seconds: 2));
+    await harness.pumpUntil(() => liked.length == 4);
+    expect(find.byType(MultiSelectionActionBar), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+
+    await selectTwo();
+    await choose(tester, harness, 2, t.post.detail.add_to_bookmark);
+    await tester.pump(const Duration(seconds: 1));
+    await harness.pumpUntil(() => bookmarks.bookmarks.length == 4);
+    await tester.pump(const Duration(seconds: 6));
+
+    // The test font is too wide for the hidden posts header on a phone.
+    tester.view.reset();
+    await harness.settle();
+    await selectTwo();
+    await tester.tap(
+      find.widgetWithText(MultiSelectButton, t.post.bulk.hide),
+    );
+    await harness.pumpUntil(() => _tiles.evaluate().length == 1);
+    await harness.pumpUntilFound(find.byType(SnackBarAction));
+    await harness.settle();
+    tester.widget<SnackBarAction>(find.byType(SnackBarAction)).onPressed();
+    await harness.pumpUntil(() => _tiles.evaluate().length == 3);
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('downloads one copy of each selected image', (tester) async {
+    final harness = await openSearch(tester);
+    final t = appStrings(tester);
+
+    await choose(tester, harness, 0, t.generic.action.select);
+    await tester.tap(_tiles.at(1));
+    await harness.settle();
+    await tester.tap(
+      find.widgetWithText(MultiSelectButton, t.download.download),
+    );
+    await harness.pumpUntil(() => downloads.requests.length == 2);
+    await tester.pump(const Duration(seconds: 2));
+    await harness.pumpUntil(() => bookmarks.bookmarks.length == 3);
+    expect(downloads.requests.map((e) => e.url), {
+      '${FakeBooruBackend.siteUrl}posts/1.jpg',
+      '${FakeBooruBackend.siteUrlB}posts/1.jpg',
+    });
     await tester.pump(const Duration(seconds: 6));
   });
 }

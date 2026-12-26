@@ -32,6 +32,7 @@ import 'multi_search_grid_item.dart';
 import 'multi_search_landing.dart';
 import 'multi_search_metatags.dart';
 import 'multi_search_post.dart';
+import 'multi_search_post_actions.dart';
 import 'multi_search_query.dart';
 import 'multi_search_session.dart';
 import 'multi_search_site_chips.dart';
@@ -371,7 +372,9 @@ class _Results extends ConsumerWidget {
         controller: controller,
         child: PostGrid<MultiSearchPost>(
           controller: controller,
-          multiSelectActions: const SizedBox.shrink(),
+          multiSelectActions: MultiSearchSelectionActions(
+            controller: controller,
+          ),
           itemBuilder: (context, index, scrollController, _) =>
               MultiSearchGridItem(
                 index: index,

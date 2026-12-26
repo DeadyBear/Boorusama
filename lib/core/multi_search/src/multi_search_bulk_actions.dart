@@ -1,0 +1,159 @@
+// Dart imports:
+import 'dart:async';
+
+// Package imports:
+import 'package:collection/collection.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+// Project imports:
+import '../../bookmarks/providers.dart';
+import '../../configs/config/types.dart';
+import '../../downloads/downloader/providers.dart';
+import '../../posts/hidden/providers.dart';
+import '../../posts/selection/providers.dart';
+import 'multi_search_actions.dart';
+import 'multi_search_post.dart';
+
+/// Finding the other copies takes requests too.
+const _kBookmarkPace = Duration(milliseconds: 400);
+
+final multiSearchBulkActionsProvider = Provider<MultiSearchBulkActions>(
+  MultiSearchBulkActions.new,
+);
+
+/// Actions on every copy of several images.
+class MultiSearchBulkActions {
+  MultiSearchBulkActions(this._ref);
+
+  final Ref _ref;
+
+  MultiSearchActions get _actions => _ref.read(multiSearchActionsProvider);
+  BulkFeedback get _feedback => _ref.read(bulkFeedbackProvider);
+
+  /// Downloads the shown copies, then bookmarks and likes the images
+  /// everywhere.
+  Future<void> download(List<MultiSearchPost> posts) async {
+    final downloaded = <MultiSearchPost>[];
+
+    for (final group in posts.groupListsBy((e) => e.primary.site.id).values) {
+      final site = group.first.primary.site;
+      final started = await _ref
+          .read(
+            downloadNotifierProvider(
+              _ref.read(
+                downloadNotifierParamsProvider((site.auth, site.download)),
+              ),
+            ).notifier,
+          )
+          .bulkDownload(
+            [for (final post in group) post.primary.post],
+            savePosts: false,
+          );
+      final ids = {for (final post in started) post.id};
+      downloaded.addAll(group.where((e) => ids.contains(e.primary.post.id)));
+    }
+
+    final result = await _onEach(downloaded, _actions.save, pace: kLikePace);
+    if (result.failedSites.isNotEmpty) _showFailed(result.failedSites);
+  }
+
+  Future<void> like(List<MultiSearchPost> posts) async {
+    _feedback.show((t) => t.post.bulk.liking(n: posts.length));
+
+    final result = await _onEach(posts, _actions.favorite, pace: kLikePace);
+    if (result.done == 0 && result.failedSites.isEmpty) {
+      _feedback.show((t) => t.multi_search.login_to_like);
+    } else if (result.failedSites.isNotEmpty) {
+      _showFailed(result.failedSites);
+    } else {
+      _feedback.show((t) => t.post.bulk.liked(n: result.done));
+    }
+  }
+
+  Future<void> bookmark(List<MultiSearchPost> posts) async {
+    _feedback.show((t) => t.post.bulk.bookmarking(n: posts.length));
+
+    final result = await _onEach(
+      posts,
+      _actions.bookmark,
+      pace: _kBookmarkPace,
+    );
+    if (result.failedSites.isNotEmpty) {
+      _showFailed(result.failedSites);
+    } else {
+      _feedback.show((t) => t.post.bulk.bookmarked(n: result.done));
+    }
+  }
+
+  Future<void> removeBookmarks(List<MultiSearchPost> posts) async {
+    final saved = await _actions.bookmarksOf(posts);
+    final context = _feedback.context;
+    if (context == null || !context.mounted || saved.isEmpty) return;
+
+    await _ref.read(bookmarkProvider.notifier).removeWithUndo(context, saved);
+  }
+
+  void setHidden(List<MultiSearchPost> posts, {required bool hidden}) {
+    final ids = <String, Set<int>>{};
+    for (final post in posts) {
+      for (final copy in post.copies.all) {
+        (ids[copy.site.auth.hiddenPostsSite] ??= {}).add(copy.post.id);
+      }
+    }
+    // Posts that were hidden before stay that way after an undo.
+    final added = {
+      for (final MapEntry(key: site, value: posts) in ids.entries)
+        site: posts.where((id) => !_hiddenOn(site).isHidden(id)).toSet(),
+    };
+
+    for (final MapEntry(key: site, value: posts) in ids.entries) {
+      unawaited(
+        hidden
+            ? _hiddenOn(site).hideAll(posts)
+            : _hiddenOn(site).unhideAll(posts),
+      );
+    }
+    if (!hidden) return;
+
+    _feedback.show(
+      (t) => t.post.bulk.hidden(n: posts.length),
+      onUndo: () {
+        for (final MapEntry(key: site, value: posts) in added.entries) {
+          unawaited(_hiddenOn(site).unhideAll(posts));
+        }
+      },
+    );
+  }
+
+  HiddenPostsNotifier _hiddenOn(String site) =>
+      _ref.read(hiddenPostsProvider(site).notifier);
+
+  Future<({int done, Set<String> failedSites})> _onEach(
+    List<MultiSearchPost> posts,
+    Future<MultiSearchOutcome> Function(MultiSearchPost post) action, {
+    required Duration pace,
+  }) async {
+    final failedSites = <String>{};
+    var done = 0;
+    var failures = 0;
+
+    for (final (i, post) in posts.indexed) {
+      if (i > 0) await Future<void>.delayed(pace);
+
+      final outcome = await action(post);
+      failedSites.addAll(outcome.failed.map((e) => e.name));
+      if (outcome.done.isNotEmpty) {
+        done++;
+        failures = 0;
+      } else if (++failures >= kMaxLikeFailures) {
+        break;
+      }
+    }
+
+    return (done: done, failedSites: failedSites);
+  }
+
+  void _showFailed(Set<String> sites) => _feedback.show(
+    (t) => t.multi_search.failed_on(sites: sites.join(', ')),
+  );
+}

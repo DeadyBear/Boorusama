@@ -122,7 +122,9 @@
       "hide": "Hide posts",
       "unhide": "Unhide posts",
       "hidden": "Posts hidden: ${n}",
-      "liking": "Liking ${n} post(s)…",
+      "bookmarking": "Bookmarking ${n} post(s)…",
+        "bookmarked": "Posts bookmarked: ${n}",
+        "liking": "Liking ${n} post(s)…",
       "liked": "Posts liked: ${n}",
       "partly_liked": "Liked ${n} of ${total}. The site refused the others, so try them again later."
     },

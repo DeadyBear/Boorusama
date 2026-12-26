@@ -29,6 +29,7 @@ class PostListingContextMenu<T extends Post> extends StatefulWidget {
     required this.child,
     super.key,
     this.extraActions,
+    this.selectionItemsBuilder,
   });
 
   final T post;
@@ -41,6 +42,13 @@ class PostListingContextMenu<T extends Post> extends StatefulWidget {
 
   /// More items for the selected posts.
   final List<Widget> Function(List<T> selected)? extraActions;
+
+  /// Replaces the items for the selected posts.
+  final List<Widget> Function(
+    List<T> selected,
+    SelectionModeController selection,
+  )?
+  selectionItemsBuilder;
   final Widget child;
 
   @override
@@ -126,6 +134,10 @@ class _PostListingContextMenuState<T extends Post>
         .selectedFrom<T>(widget.posts().toList())
         .toList();
     final posts = selected.isEmpty ? [widget.post] : selected;
+
+    if (widget.selectionItemsBuilder case final builder?) {
+      return builder(posts, selection);
+    }
 
     return [
       _SelectionMenuItems(

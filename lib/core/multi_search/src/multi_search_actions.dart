@@ -83,10 +83,11 @@ class MultiSearchActions {
   );
 
   /// The saved bookmarks of every copy.
-  Future<List<Bookmark>> bookmarksOf(MultiSearchPost post) async {
+  Future<List<Bookmark>> bookmarksOf(List<MultiSearchPost> posts) async {
     final ids = {
-      for (final copy in post.copies.all)
-        BookmarkUniqueId.fromPost(copy.post, copy.site.auth.booruIdHint),
+      for (final post in posts)
+        for (final copy in post.copies.all)
+          BookmarkUniqueId.fromPost(copy.post, copy.site.auth.booruIdHint),
     };
     final repo = await _ref.read(bookmarkRepoProvider.future);
     final all = await repo.getAllBookmarksOrEmpty(
@@ -125,8 +126,11 @@ class MultiSearchActions {
     final info = await _ref
         .read(downloadNotifierProvider(params).notifier)
         .download(copy.post, savePost: false);
-    if (info == null) return null;
+    return info != null ? save(post) : null;
+  }
 
+  /// Bookmarks and likes the image everywhere.
+  Future<MultiSearchOutcome> save(MultiSearchPost post) async {
     final bookmarked = await bookmark(post);
     final favorited = await favorite(post);
 

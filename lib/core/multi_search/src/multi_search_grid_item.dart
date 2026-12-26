@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
+import 'package:selection_mode/selection_mode.dart';
 
 // Project imports:
 import '../../config_widgets/website_logo.dart';
@@ -10,6 +11,7 @@ import '../../configs/config/types.dart';
 import '../../images/booru_image.dart';
 import '../../posts/listing/providers.dart';
 import '../../posts/listing/types.dart';
+import '../../posts/listing/widgets.dart';
 import '../../posts/post/widgets.dart';
 import '../../settings/providers.dart';
 import '../../themes/theme/types.dart';
@@ -45,38 +47,55 @@ class MultiSearchGridItem extends ConsumerWidget {
       ),
     );
 
+    final selection = SelectionMode.of(context);
+
     return MultiSearchPostContextMenu(
       post: post,
+      index: index,
+      posts: () => controller.posts,
       child: ExplicitContentBlockOverlay(
         rating: post.rating,
-        child: ImageGridItem(
-          borderRadius: BorderRadius.circular(radius),
-          isGif: post.isGif,
-          isAI: post.isAI,
-          isAnimated: post.isAnimated,
-          hasSound: post.hasSound,
-          duration: post.duration,
-          autoScrollOptions: AutoScrollOptions(
-            controller: scrollController,
+        child: ListenableBuilder(
+          listenable: selection,
+          builder: (context, _) => DefaultSelectableItem(
             index: index,
-          ),
-          onTap: () => goToMultiSearchDetailsPage(
-            ref,
-            controller: controller,
-            index: index,
-            thumbnailUrl: media.url,
-          ),
-          quickActionButton: _SiteBadges(post: post),
-          image: BooruImage(
+            post: post,
             config: auth,
-            aspectRatio: media.aspectRatio,
-            imageUrl: media.url,
-            borderRadius: BorderRadius.circular(radius),
-            forceCover: listType == ImageListType.standard,
-            fit: listType == ImageListType.classic ? BoxFit.contain : null,
-            placeholderUrl: media.placeholderUrl,
-            placeholderAspectRatio: media.placeholderAspectRatio,
-            placeholderFit: media.placeholderFit,
+            indicatorSize: ref.watch(selectionIndicatorSizeProvider),
+            item: ImageGridItem(
+              borderRadius: BorderRadius.circular(radius),
+              isGif: post.isGif,
+              isAI: post.isAI,
+              isAnimated: post.isAnimated,
+              hasSound: post.hasSound,
+              duration: post.duration,
+              autoScrollOptions: AutoScrollOptions(
+                controller: scrollController,
+                index: index,
+              ),
+              hideOverlay: selection.isActive,
+              splashColor: selection.isActive ? Colors.transparent : null,
+              onTap: selection.isActive
+                  ? () => selection.toggleItem(index)
+                  : () => goToMultiSearchDetailsPage(
+                      ref,
+                      controller: controller,
+                      index: index,
+                      thumbnailUrl: media.url,
+                    ),
+              quickActionButton: _SiteBadges(post: post),
+              image: BooruImage(
+                config: auth,
+                aspectRatio: media.aspectRatio,
+                imageUrl: media.url,
+                borderRadius: BorderRadius.circular(radius),
+                forceCover: listType == ImageListType.standard,
+                fit: listType == ImageListType.classic ? BoxFit.contain : null,
+                placeholderUrl: media.placeholderUrl,
+                placeholderAspectRatio: media.placeholderAspectRatio,
+                placeholderFit: media.placeholderFit,
+              ),
+            ),
           ),
         ),
       ),
