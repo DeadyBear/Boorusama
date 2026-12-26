@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
+import 'package:boorusama/core/http/client/providers.dart';
 import 'package:boorusama/core/image_search/providers.dart';
 import 'package:boorusama/core/image_search/widgets.dart';
 import 'package:boorusama/core/multi_search/widgets.dart';
@@ -38,7 +39,8 @@ TestPost _post(int id, String host, String md5) => TestPost(
 
 void main() {
   late FakeBooruBackend backend;
-  late StreamController<FileImageSource> shared;
+  late StreamController<ImageSource> shared;
+  late _Web web;
   late _SauceNao sauceNao;
   late File file;
   var frames = <Uint8List>[];
@@ -51,6 +53,7 @@ void main() {
     shared = StreamController();
     addTearDown(shared.close);
     sauceNao = _SauceNao();
+    web = _Web();
     final directory = Directory.systemTemp.createTempSync('image_search');
     addTearDown(() => directory.deleteSync(recursive: true));
     file = File('${directory.path}/shared.jpg')..writeAsBytesSync([1, 2, 3]);
@@ -83,6 +86,7 @@ void main() {
         imageShrinkerProvider.overrideWithValue((_) async => _pixel),
         videoFrameReaderProvider.overrideWithValue((_) async => frames),
         sharedImagesProvider.overrideWith((_) => shared.stream),
+        genericDioProvider.overrideWithValue(Dio()..httpClientAdapter = web),
         sauceNaoDioProvider.overrideWithValue(
           Dio(BaseOptions(baseUrl: 'https://saucenao.test'))
             ..httpClientAdapter = sauceNao,
@@ -173,6 +177,63 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('searches for the picture behind a shared link', (tester) async {
+    final harness = await mount(tester);
+    web.photos = ['https://pbs.twimg.com/media/a.jpg'];
+
+    shared.add(LinkImageSource(Uri.parse('https://x.com/someone/status/12')));
+    await waitFor(tester, () => tiles.evaluate().length == 2);
+    expect(web.requests, [
+      'https://api.fxtwitter.com/2/status/12',
+      'https://pbs.twimg.com/media/a.jpg?name=orig',
+    ]);
+    expect(find.text(appStrings(tester).image_search.exact), findsOneWidget);
+    await harness.settle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('lets the user pick when a link has several pictures', (
+    tester,
+  ) async {
+    final harness = await mount(tester);
+    final t = appStrings(tester).image_search;
+    web.photos = [
+      'https://pbs.twimg.com/media/a.jpg',
+      'https://pbs.twimg.com/media/b.jpg',
+    ];
+
+    shared.add(
+      LinkImageSource(Uri.parse('https://mobile.twitter.com/i/status/12')),
+    );
+    await waitFor(
+      tester,
+      () => find.text(t.choose_picture).evaluate().isNotEmpty,
+    );
+    await harness.settle();
+    await tester.tap(find.text('2'));
+    await waitFor(tester, () => tiles.evaluate().length == 2);
+    expect(web.requests.last, 'https://pbs.twimg.com/media/b.jpg?name=orig');
+
+    await harness.settle();
+    await tester.tap(find.byTooltip(t.other_pictures));
+    await harness.pumpUntilFound(find.text(t.choose_picture));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('says so when a link has no picture', (tester) async {
+    await mount(tester);
+    shared.add(LinkImageSource(Uri.parse('https://x.com/someone/status/12')));
+    await waitFor(
+      tester,
+      () => find
+          .text(appStrings(tester).image_search.no_linked_media)
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('also uses SauceNAO once there is a key', (tester) async {
     final harness = await mount(tester);
     final t = appStrings(tester).image_search;
@@ -243,6 +304,44 @@ class _SauceNao implements HttpClientAdapter {
             },
           },
         ],
+      }),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+/// Posts with [photos], and files with the bytes [1, 2, 3].
+class _Web implements HttpClientAdapter {
+  var photos = <String>[];
+  final requests = <String>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options.uri.toString());
+    if (options.uri.host != 'api.fxtwitter.com') {
+      return ResponseBody.fromBytes([1, 2, 3], 200);
+    }
+
+    return ResponseBody.fromString(
+      jsonEncode({
+        'code': 200,
+        'status': {
+          'media': {
+            'photos': [
+              for (final url in photos) {'type': 'photo', 'url': url},
+            ],
+          },
+        },
       }),
       200,
       headers: {

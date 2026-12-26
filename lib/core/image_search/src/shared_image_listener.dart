@@ -11,15 +11,16 @@ import 'package:share_handler/share_handler.dart';
 // Project imports:
 import '../../../foundation/platform.dart';
 import 'image_query.dart';
+import 'linked_media.dart';
 import 'routes.dart';
 
-/// Images and videos shared from other apps. Not just their paths, as the same one can be
-/// shared twice. Replaced in tests.
-final sharedImagesProvider = StreamProvider<FileImageSource>((ref) async* {
+/// Images, videos and links shared from other apps. Not just their addresses, as
+/// the same one can be shared twice. Replaced in tests.
+final sharedImagesProvider = StreamProvider<ImageSource>((ref) async* {
   if (!ref.watch(appPlatformProvider).isAndroid) return;
 
   final cache = '${(await getTemporaryDirectory()).path}/';
-  FileImageSource? imageOf(SharedMedia? media) =>
+  ImageSource? imageOf(SharedMedia? media) =>
       switch (media?.attachments?.nonNulls.firstWhereOrNull(
         (e) =>
             e.type == SharedAttachmentType.image ||
@@ -30,7 +31,11 @@ final sharedImagesProvider = StreamProvider<FileImageSource>((ref) async* {
           path,
           isCopy: path.startsWith(cache),
         ),
-        null => null,
+        // Most apps share a link to a post, not the picture in it.
+        null => switch (findLink(media?.content)) {
+          final link? => LinkImageSource(link),
+          null => null,
+        },
       };
 
   final handler = ShareHandler.instance;
@@ -53,7 +58,7 @@ final sharedImagesProvider = StreamProvider<FileImageSource>((ref) async* {
   }
 });
 
-/// Searches for images and videos shared to the app.
+/// Searches for images, videos and links shared to the app.
 class SharedImageListener extends ConsumerWidget {
   const SharedImageListener({required this.child, super.key});
 

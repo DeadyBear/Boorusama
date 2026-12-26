@@ -21,7 +21,6 @@ import '../../pools/listing/widgets.dart';
 import '../../posts/explores/routes.dart';
 import '../../posts/explores/widgets.dart';
 import '../../posts/favorites/widgets.dart';
-import '../../posts/uploads/widgets.dart';
 import '../../saved_searches/feed/routes.dart';
 import '../../saved_searches/feed/widgets.dart';
 import '../../users/details/routes.dart';
@@ -29,20 +28,7 @@ import '../../users/details/widgets.dart';
 import '../../users/user/providers.dart';
 
 class DanbooruHomePage extends ConsumerWidget {
-  const DanbooruHomePage({
-    super.key,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return const UploadToDanbooru(
-      child: _DanbooruHomePageContent(),
-    );
-  }
-}
-
-class _DanbooruHomePageContent extends ConsumerWidget {
-  const _DanbooruHomePageContent();
+  const DanbooruHomePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

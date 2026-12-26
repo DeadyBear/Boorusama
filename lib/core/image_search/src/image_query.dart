@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
 // Project imports:
 import '../../configs/config/types.dart';
@@ -31,6 +32,30 @@ class FileImageSource extends ImageSource {
 
   /// Whether the file was only copied for the app, and can go once it's read.
   final bool isCopy;
+}
+
+/// A page or a file on the web. See `linkedMediaProvider`.
+class LinkImageSource extends ImageSource {
+  const LinkImageSource(this.link);
+
+  final Uri link;
+}
+
+/// One picture or video on the web.
+class RemoteImageSource extends ImageSource {
+  const RemoteImageSource(
+    this.url, {
+    this.isVideo = false,
+    this.thumbnailUrl,
+    this.page,
+  });
+
+  final String url;
+  final bool isVideo;
+  final String? thumbnailUrl;
+
+  /// The page that shows it, as some sites only serve files to their own.
+  final Uri? page;
 }
 
 class PostImageSource extends ImageSource {
@@ -83,24 +108,79 @@ Future<Uint8List> shrinkImage(Uint8List bytes) async {
   }
 }
 
+/// Where videos are kept while their frames are read. Replaced in tests.
+final videoDownloadDirectoryProvider = Provider<Future<Directory> Function()>(
+  (_) =>
+      () async => (await getTemporaryDirectory()).createTemp('search'),
+);
+
 final imageQueryProvider = FutureProvider.autoDispose
     .family<ImageQuery, ImageSource>((ref, source) async {
       final shrink = ref.watch(imageShrinkerProvider);
 
+      Future<ImageQuery> readFile(File file, {required bool isCopy}) async {
+        try {
+          // Videos can be too big to read at once.
+          final hash = await md5.bind(file.openRead()).first;
+          final head = await file.openRead(0, 16).expand((e) => e).toList();
+          final images = isVideoFile(head)
+              ? await ref.read(videoFrameReaderProvider)(file.path)
+              : [await shrink(await file.readAsBytes())];
+          return (images: images, md5: hash.toString());
+        } finally {
+          if (isCopy) file.delete().ignore();
+        }
+      }
+
+      Future<Uint8List> download(RemoteImageSource source, String url) async {
+        final response = await ref
+            .read(genericDioProvider)
+            .get<List<int>>(
+              url,
+              options: Options(
+                responseType: ResponseType.bytes,
+                headers: {'Referer': ?source.page?.toString()},
+              ),
+            );
+        return Uint8List.fromList(response.data ?? const []);
+      }
+
       switch (source) {
-        case FileImageSource(:final path):
-          final file = File(path);
+        case FileImageSource(:final path, :final isCopy):
+          return readFile(File(path), isCopy: isCopy);
+
+        case LinkImageSource():
+          // One of the things behind the link has to be picked first.
+          throw ArgumentError.value(source, 'source');
+
+        case RemoteImageSource(isVideo: true, :final url, :final thumbnailUrl):
+          final directory = await ref.read(videoDownloadDirectoryProvider)();
+          final file = File('${directory.path}/search_video');
           try {
-            // Videos can be too big to read at once.
-            final hash = await md5.bind(file.openRead()).first;
-            final head = await file.openRead(0, 16).expand((e) => e).toList();
-            final images = isVideoFile(head)
-                ? await ref.read(videoFrameReaderProvider)(path)
-                : [await shrink(await file.readAsBytes())];
-            return (images: images, md5: hash.toString());
+            await ref.read(genericDioProvider).download(url, file.path);
+            final query = await readFile(file, isCopy: false);
+            if (query.images.isNotEmpty || thumbnailUrl == null) return query;
+
+            final thumbnail = await shrink(
+              await download(source, thumbnailUrl),
+            );
+            return (images: [thumbnail], md5: query.md5);
+          } on DioException {
+            if (thumbnailUrl == null) rethrow;
+            final thumbnail = await shrink(
+              await download(source, thumbnailUrl),
+            );
+            return (images: [thumbnail], md5: null);
           } finally {
-            if (source.isCopy) file.delete().ignore();
+            directory.delete(recursive: true).ignore();
           }
+
+        case RemoteImageSource(:final url):
+          final bytes = await download(source, url);
+          return (
+            images: [await shrink(bytes)],
+            md5: md5.convert(bytes).toString(),
+          );
 
         case PostImageSource(:final post, :final auth):
           final url = post.isVideo || post.sampleImageUrl.isEmpty

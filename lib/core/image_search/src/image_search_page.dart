@@ -11,12 +11,14 @@ import 'package:kurumi/material.dart';
 // Project imports:
 import '../../../foundation/picker.dart';
 import '../../../foundation/url_launcher.dart';
+import '../../configs/manage/providers.dart';
 import '../../multi_search/widgets.dart';
 import '../../multi_search/types.dart';
 import '../../posts/listing/types.dart';
 import '../../posts/listing/widgets.dart';
 import 'image_query.dart';
 import 'image_search_session.dart';
+import 'linked_media.dart';
 import 'saucenao_key_dialog.dart';
 
 class ImageSearchPage extends ConsumerStatefulWidget {
@@ -31,23 +33,49 @@ class ImageSearchPage extends ConsumerStatefulWidget {
 class _ImageSearchPageState extends ConsumerState<ImageSearchPage> {
   late var _source = widget.source;
 
+  /// Kept to go back to the other pictures behind the same link.
+  late var _link = switch (widget.source) {
+    final LinkImageSource link => link,
+    _ => null,
+  };
+
   Future<void> _pick() => pickSingleFilePathToastOnError(
     context: context,
     picker: ref.read(appFilePickerProvider),
     onPick: (path) {
-      if (mounted) setState(() => _source = FileImageSource(path));
+      if (!mounted) return;
+      setState(() {
+        _source = FileImageSource(path);
+        _link = null;
+      });
     },
   );
 
   @override
   Widget build(BuildContext context) {
     final t = context.t.image_search;
-    final source = _source;
+    final link = _link;
+    // A link with a single picture needs no choice.
+    final media = link != null
+        ? ref.watch(linkedMediaProvider(link))
+        : const AsyncData(<RemoteImageSource>[]);
+    final source = switch ((_source, media.valueOrNull)) {
+      (LinkImageSource(), [final single]) => single,
+      (final source, _) => source,
+    };
 
     return Scaffold(
       appBar: AppBar(
         title: Text(t.title),
         actions: [
+          if (source is! LinkImageSource &&
+              (media.valueOrNull?.length ?? 0) > 1)
+            IconButton(
+              tooltip: t.other_pictures,
+              onPressed: () => setState(() => _source = link),
+              icon: const KurumiIcon(KurumiIcons.multiImageFa),
+            ),
+          if (link != null) _UploadButton(link: link.link),
           IconButton(
             tooltip: t.pick,
             onPressed: () => unawaited(_pick()),
@@ -65,6 +93,21 @@ class _ImageSearchPageState extends ConsumerState<ImageSearchPage> {
               text: t.intro,
               action: t.pick,
               onPressed: () => unawaited(_pick()),
+            )
+          : source is LinkImageSource
+          ? media.when(
+              data: (media) => _Pictures(
+                media: media,
+                onSelected: (picked) => setState(() => _source = picked),
+              ),
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => _Message(
+                text: error is NoLinkedMediaException
+                    ? t.no_linked_media
+                    : t.link_failed,
+                action: context.t.generic.action.retry,
+                onPressed: () => ref.invalidate(linkedMediaProvider(source)),
+              ),
             )
           : ref
                 .watch(imageSearchSessionProvider(source))
@@ -84,6 +127,88 @@ class _ImageSearchPageState extends ConsumerState<ImageSearchPage> {
                     onPressed: () => unawaited(_pick()),
                   ),
                 ),
+    );
+  }
+}
+
+/// Lets the user pick one of the pictures behind a link.
+class _Pictures extends StatelessWidget {
+  const _Pictures({required this.media, required this.onSelected});
+
+  final List<RemoteImageSource> media;
+  final ValueChanged<RemoteImageSource> onSelected;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(context.t.image_search.choose_picture),
+      ),
+      Expanded(
+        child: GridView.extent(
+          maxCrossAxisExtent: 240,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          children: [
+            for (final (i, picture) in media.indexed)
+              Material(
+                clipBehavior: Clip.antiAlias,
+                borderRadius: BorderRadius.circular(8),
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: InkWell(
+                  onTap: () => onSelected(picture),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Center(child: Text('${i + 1}')),
+                      if (picture.thumbnailUrl case final url?)
+                        Ink.image(
+                          image: NetworkImage(url),
+                          fit: BoxFit.cover,
+                          onImageError: (_, _) {},
+                        ),
+                      if (picture.isVideo)
+                        const Center(
+                          child: KurumiIcon(KurumiIcons.video, size: 40),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// Uploads a shared link to Danbooru, in the browser.
+class _UploadButton extends ConsumerWidget {
+  const _UploadButton({required this.link});
+
+  final Uri link;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hasDanbooru = ref
+        .watch(booruConfigProvider)
+        .any((e) => Uri.tryParse(e.url)?.host == 'danbooru.donmai.us');
+    if (!hasDanbooru) return const SizedBox.shrink();
+
+    return IconButton(
+      tooltip: context.t.image_search.upload,
+      icon: const KurumiIcon(KurumiIcons.upload),
+      onPressed: () => unawaited(
+        launchExternalUrlString(
+          Uri.https('danbooru.donmai.us', '/uploads/new', {
+            'url': link.toString(),
+          }).toString(),
+          launcher: ref.read(externalUrlLauncherProvider),
+        ),
+      ),
     );
   }
 }

@@ -81,6 +81,73 @@ void main() {
     );
   });
 
+  test('finds the link in a shared text', () {
+    final cases = {
+      'https://x.com/a/status/1?s=20': 'https://x.com/a/status/1?s=20',
+      'Look at this (https://x.com/a/status/1).': 'https://x.com/a/status/1',
+      'text https://a.test/b\nmore https://c.test': 'https://a.test/b',
+      'no link here': null,
+      '': null,
+    };
+    for (final MapEntry(key: text, value: link) in cases.entries) {
+      expect(findLink(text)?.toString(), link, reason: text);
+    }
+    expect(findLink(null), isNull);
+  });
+
+  test('reads the pictures and videos of a post', () {
+    final media = parsePost({
+      'code': 200,
+      'status': {
+        'media': {
+          'photos': [
+            {'type': 'photo', 'url': 'https://pbs.twimg.com/media/a.jpg'},
+          ],
+          'videos': [
+            {
+              'type': 'video',
+              'url': 'https://video.twimg.com/b.mp4',
+              'thumbnail_url': 'https://pbs.twimg.com/b.jpg',
+            },
+          ],
+        },
+      },
+    });
+    expect(media.map((e) => (e.url, e.isVideo)), [
+      ('https://pbs.twimg.com/media/a.jpg?name=orig', false),
+      ('https://video.twimg.com/b.mp4', true),
+    ]);
+
+    final quoted = parsePost({
+      'status': {
+        'media': <String, dynamic>{},
+        'quote': {
+          'media': {
+            'photos': [
+              {'url': 'https://cdn.bsky.app/c'},
+            ],
+          },
+        },
+      },
+    });
+    expect(quoted.single.url, 'https://cdn.bsky.app/c');
+
+    expect(parsePost({'code': 404, 'message': 'NOT_FOUND'}), isEmpty);
+    expect(parsePost('<html>'), isEmpty);
+  });
+
+  test('finds the preview picture of a page', () {
+    final page = Uri.parse('https://site.test/post/1');
+    final found = findPreview(
+      '<html><head><meta property="og:image" content="/pic.jpg?a=1&amp;b=2">'
+      '</head></html>',
+      page,
+    );
+    expect(found.single.url, 'https://site.test/pic.jpg?a=1&b=2');
+    expect(found.single.page, page);
+    expect(findPreview('<html></html>', page), isEmpty);
+  });
+
   test('tells videos from images', () {
     List<int> container(String brand) => [
       0, 0, 0, 24, //
