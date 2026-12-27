@@ -1788,6 +1788,8 @@
       "edit_booru_specific_blacklist": "Edit Booru's Specific Blacklist",
       "edit_profile_blacklist": "Edit Profile Blacklist",
       "stats": "Stats",
+      "only_blacklisted": "Show only blacklisted posts",
+      "show_normal": "Back to normal",
       "hide_bookmarked": "Hide bookmarked posts",
       "show_bookmarked": "Show bookmarked posts"
     },

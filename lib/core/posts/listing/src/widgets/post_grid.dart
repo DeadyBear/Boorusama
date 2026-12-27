@@ -28,6 +28,7 @@ import '../types/grid_thumbnail_url_generator.dart';
 import '../types/page_mode.dart';
 import 'hide_bookmarked_button.dart';
 import 'infinite_scroll_listener.dart';
+import 'only_blacklisted_button.dart';
 import 'post_grid_controller.dart';
 
 typedef IndexedSelectableWidgetBuilder<T extends Post> = Widget Function(
@@ -466,6 +467,7 @@ class _GridHeader<T extends Post> extends ConsumerWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           LoadAllImagesButton(posts: () => controller.items),
+                          OnlyBlacklistedButton(controller: controller),
                           const HideBookmarkedButton(),
                           PostGridConfigIconButton(
                             postController: controller,

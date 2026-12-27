@@ -169,6 +169,9 @@ class PostGridController<T extends Post> extends ChangeNotifier
   final activeFilters = ValueNotifier<Map<String, bool>>({});
   final tagCounts = ValueNotifier<Map<String, Set<int>>>({});
   final hasBlacklist = ValueNotifier(false);
+
+  /// Whether only the posts are listed that the blacklist would hide.
+  final onlyBlacklisted = ValueNotifier(false);
   final visibleHiddenTags = ValueNotifier<List<HiddenData>>([]);
 
   final errors = ValueNotifier<BooruError?>(null);
@@ -292,6 +295,16 @@ class PostGridController<T extends Post> extends ChangeNotifier
     if (toggled.isNotEmpty) onTagsToggled?.call(toggled, enabled: enabled);
   }
 
+  Future<void> setOnlyBlacklisted({required bool enabled}) async {
+    if (onlyBlacklisted.value == enabled) return;
+
+    onlyBlacklisted.value = enabled;
+    await _filter();
+    if (!mountedChecker()) return;
+
+    notifyListeners();
+  }
+
   Future<void> enableTag(String tag) async {
     _onToggled([tag], enabled: true);
     final data = {...activeFilters.value};
@@ -360,6 +373,7 @@ class PostGridController<T extends Post> extends ChangeNotifier
       blacklistedUrlsFetcher != null
           ? await blacklistedUrlsFetcher!()
           : const {},
+      onlyBlacklisted: onlyBlacklisted.value,
     );
 
     _setFilteringItems(filteredItems);
@@ -628,6 +642,7 @@ class PostGridController<T extends Post> extends ChangeNotifier
     tagCounts.dispose();
     hasBlacklist.dispose();
     visibleHiddenTags.dispose();
+    onlyBlacklisted.dispose();
     errors.dispose();
     focusedPostId.dispose();
 
@@ -639,19 +654,23 @@ List<T> _filterPosts<T extends Post>(
   List<T> items,
   Map<String, Set<int>> tagCounts,
   Map<String, bool> activeFilters,
-  Set<String> blacklistedUrls,
-) {
+  Set<String> blacklistedUrls, {
+  required bool onlyBlacklisted,
+}) {
   return items.where((e) {
+    var isBlacklisted = false;
     for (final entry in tagCounts.entries) {
       if ((activeFilters[entry.key] ?? false) && entry.value.contains(e.id)) {
-        return false;
+        // Posts that were hidden one by one stay hidden.
+        if (entry.key == kHiddenPostsFilter) return false;
+        isBlacklisted = true;
       }
     }
 
     if (blacklistedUrls.contains(e.originalImageUrl)) {
       return false;
     }
-    return true;
+    return isBlacklisted == onlyBlacklisted;
   }).toList();
 }
 
