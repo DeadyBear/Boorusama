@@ -129,6 +129,11 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
             icon: const KurumiIcon(KurumiIcons.star),
           ),
           IconButton(
+            tooltip: context.t.multi_search.blacklists.title,
+            onPressed: () => unawaited(showMultiSearchBlacklistSheet(context)),
+            icon: const KurumiIcon(KurumiIcons.blacklist),
+          ),
+          IconButton(
             tooltip: t.manage,
             onPressed: () => unawaited(showFollowingSheet(context)),
             icon: const KurumiIcon(KurumiIcons.options),

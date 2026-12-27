@@ -7,12 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
+import 'package:boorusama/core/blacklists/providers.dart';
 import 'package:boorusama/core/boorus/booru/types.dart';
 import 'package:boorusama/core/cache/providers.dart';
 import 'package:boorusama/core/configs/config/types.dart';
 import 'package:boorusama/core/following/providers.dart';
 import 'package:boorusama/core/following/widgets.dart';
 import 'package:boorusama/core/multi_search/widgets.dart';
+import 'package:boorusama/core/posts/listing/widgets.dart';
 import 'package:boorusama/core/router.dart';
 import 'package:boorusama/core/search/queries/types.dart';
 import 'package:boorusama/core/tags/categories/types.dart';
@@ -259,6 +261,60 @@ void main() {
     // The feed has the artist after going back.
     await tester.binding.handlePopRoute();
     await harness.pumpUntil(() => tiles.evaluate().length == 1);
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('has the blacklist bar', (tester) async {
+    final site = Uri.parse(FakeBooruBackend.siteUrlB).authority;
+    final harness = await mount(
+      tester,
+      followed: ['other', 'some_artist'],
+      seen: {site: 30},
+    );
+    final strings = appStrings(tester);
+    await harness.read(globalBlacklistedTagsProvider.notifier).addTag('other');
+
+    // Posts are filtered in an isolate, which needs real time.
+    Future<void> waitFor(bool Function() condition) async {
+      for (var i = 0; i < 100 && !condition(); i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(condition(), isTrue);
+    }
+
+    GoRouter.of(tester.element(postGrid().first)).push('/following').ignore();
+    final bar = find.descendant(
+      of: find.byType(FollowingPage),
+      matching: find.text(strings.blacklisted_tags.blacklisted_header_title),
+    );
+    await waitFor(
+      () => tiles.evaluate().length == 1 && bar.evaluate().isNotEmpty,
+    );
+    // The count of new posts is still there.
+    expect(
+      find.textContaining(strings.following.new_posts(n: 2)),
+      findsOneWidget,
+    );
+
+    // A tag can be turned off from the bar.
+    await tester.tap(bar);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final tag = find.descendant(
+      of: find.byType(BlacklistControls),
+      matching: find.textContaining('other'),
+    );
+    await tester.tap(tag.first);
+    await waitFor(() => tiles.evaluate().length == 2);
+
+    await tester.tap(find.byTooltip(strings.multi_search.blacklists.title));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(strings.multi_search.blacklists.global), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
   });

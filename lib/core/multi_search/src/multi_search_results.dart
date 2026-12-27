@@ -34,6 +34,8 @@ class MultiSearchResults extends ConsumerWidget {
   /// Everything listed so far.
   final Iterable<MultiSearchPost> Function() posts;
   final PostsOrErrorCore<MultiSearchPost> Function(int page) fetcher;
+
+  /// Shown above the grid's own header.
   final Widget? header;
 
   /// Shown on top of an image, unless it's null.
@@ -67,7 +69,9 @@ class MultiSearchResults extends ConsumerWidget {
         controller: controller,
         child: PostGrid<MultiSearchPost>(
           controller: controller,
-          header: header,
+          sliverHeaders: [
+            if (header case final header?) SliverToBoxAdapter(child: header),
+          ],
           multiSelectActions: MultiSearchSelectionActions(
             controller: controller,
           ),
