@@ -125,7 +125,10 @@ class HomeSideMenu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Kurumi.themeOf(context);
     final colorScheme = Kurumi.themeOf(context).colorScheme;
-    final library = ref.watch(homeLibraryDestinationsProvider);
+    final library = [
+      for (final destination in ref.watch(homeLibraryDestinationsProvider))
+        if (destination.inRail) destination,
+    ];
     final footer = ref.watch(homeFooterDestinationsProvider);
 
     return context.isLargeScreen

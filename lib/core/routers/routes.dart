@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kurumi/cupertino.dart';
 
 // Project imports:
+import '../following/routes.dart';
 import '../../foundation/app_rating/app_rating.dart';
 import '../blacklists/routes.dart';
 import '../bookmarks/routes.dart';
@@ -75,6 +76,7 @@ class Routes {
       bookmarkRoutes,
       multiSearchRoutes,
       imageSearchRoutes,
+      followingRoutes,
       accountSyncRoutes,
       globalBlacklistedTagsRoutes,
       downloadManagerRoutes,

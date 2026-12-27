@@ -137,6 +137,7 @@ class TagsTile extends StatelessWidget {
           tags: tags,
           itemBuilder: (context, tag) => GeneralTagContextMenu(
             tag: tag.rawName,
+            isArtist: tag.category.isArtist,
             child: Consumer(
               builder: (_, ref, _) => PostTagListChip(
                 tag: tag,

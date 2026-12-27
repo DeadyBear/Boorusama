@@ -6,6 +6,7 @@ import 'package:kurumi/material.dart';
 import 'package:selection_mode/selection_mode.dart';
 
 // Project imports:
+import '../../../../following/widgets.dart';
 import '../../../../../foundation/url_launcher.dart';
 import '../../../../bookmarks/providers.dart';
 import '../../../../bookmarks/types.dart';
@@ -119,6 +120,10 @@ class GeneralPostContextMenu extends ConsumerWidget {
             ),
             ImageSearchContextMenuTile(post: post),
             HidePostContextMenuTile(
+              post: post,
+              feedbackContext: feedbackContext,
+            ),
+            FollowArtistContextMenuTile(
               post: post,
               feedbackContext: feedbackContext,
             ),

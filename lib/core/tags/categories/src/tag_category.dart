@@ -97,6 +97,9 @@ class TagCategory extends Equatable {
     );
   }
 
+  /// Sites number their categories differently, but agree on this name.
+  bool get isArtist => name == 'artist' || originalName == 'artist';
+
   @override
   List<Object?> get props => [
     id,

@@ -7,6 +7,7 @@ import 'package:kurumi/material.dart';
 // Project imports:
 import '../../../../../foundation/clipboard.dart';
 import '../../../../blacklists/providers.dart';
+import '../../../../following/widgets.dart';
 import '../../../../multi_search/routes.dart';
 import '../../../../search/search/routes.dart';
 
@@ -18,9 +19,13 @@ class GeneralTagContextMenu extends ConsumerWidget
     super.key,
     this.itemBindings = const {},
     this.favoriteItemBuilder,
+    this.isArtist = false,
   });
 
   final String tag;
+
+  /// Offers to follow the artist.
+  final bool isArtist;
   final Widget Function(BuildContext context, WidgetRef ref)?
   favoriteItemBuilder;
   final Widget child;
@@ -40,6 +45,7 @@ class GeneralTagContextMenu extends ConsumerWidget
           onTap: () =>
               goToMultiSearchPage(ref, query: tag.replaceAll(' ', '_')),
         ),
+        if (isArtist) FollowTagContextMenuTile(tag: tag),
         ?favoriteItemBuilder?.call(context, ref),
         KurumiContextMenuTile(
           title: context.t.tags.actions.add_to_blacklist_global,

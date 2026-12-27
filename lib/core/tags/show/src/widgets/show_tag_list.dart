@@ -67,6 +67,7 @@ class ShowTagList extends ConsumerWidget {
                   )
                 : GeneralTagContextMenu(
                     tag: tag.rawName,
+                    isArtist: tag.category.isArtist,
                     child: child,
                   );
           },

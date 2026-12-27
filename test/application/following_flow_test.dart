@@ -1,0 +1,224 @@
+// Dart imports:
+import 'dart:convert';
+
+// Package imports:
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+// Project imports:
+import 'package:boorusama/core/boorus/booru/types.dart';
+import 'package:boorusama/core/cache/providers.dart';
+import 'package:boorusama/core/configs/config/types.dart';
+import 'package:boorusama/core/following/providers.dart';
+import 'package:boorusama/core/following/widgets.dart';
+import 'package:boorusama/core/multi_search/widgets.dart';
+import 'package:boorusama/core/router.dart';
+import 'package:boorusama/core/search/queries/types.dart';
+import 'package:boorusama/core/tags/categories/types.dart';
+import 'package:boorusama/core/tags/tag/providers.dart';
+import 'package:boorusama/core/tags/tag/types.dart';
+
+import '../support/boorusama_test_runtime.dart';
+import 'support/app_flow_finders.dart';
+import 'support/fake_booru_backend.dart';
+import 'support/headless_app_harness.dart';
+
+void main() {
+  late FakeBooruBackend fake;
+  late MemoryMiscDataStore store;
+  final tiles = find.byType(MultiSearchGridItem);
+
+  Future<HeadlessAppHarness> mount(
+    WidgetTester tester, {
+    List<String> followed = const [],
+    Map<String, int> seen = const {},
+  }) async {
+    tester.view
+      ..physicalSize = const Size(1080, 2340)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    store = MemoryMiscDataStore();
+    if (followed.isNotEmpty) {
+      await store.put(
+        'followed_artists',
+        jsonEncode([for (final name in followed) FollowedArtist(name)]),
+      );
+    }
+    if (seen.isNotEmpty) {
+      await store.put(
+        'following_feed',
+        jsonEncode({'sites': <String, bool>{}, 'seen': seen}),
+      );
+    }
+    final harness = await HeadlessAppHarness.mount(
+      tester,
+      booruBackend: FakeBooruBackend(
+        extraLanguages: {BooruType.gelbooruV2: const DefaultQueryLanguage()},
+      ),
+      createRuntime: (backend) {
+        fake = backend
+          ..posts.clear()
+          ..posts.add(
+            TestPost(
+              id: 101,
+              tags: const {'cat', 'some_artist'},
+              originalImageUrl: 'https://a.test/101.jpg',
+            ),
+          );
+        void page(String site, String query, List<(int, String)> posts) =>
+            backend.enqueuePostSuccess(
+              siteUrl: site,
+              query: query,
+              page: 1,
+              result: testPostResult([
+                for (final (id, artist) in posts)
+                  TestPost(
+                    id: id,
+                    tags: {artist},
+                    originalImageUrl: '$site$id.jpg',
+                  ),
+              ]),
+            );
+        const b = FakeBooruBackend.siteUrlB;
+        page(b, 'some_artist', [(31, 'some_artist')]);
+        page(b, '( other ~ some_artist )', [
+          (32, 'other'),
+          (31, 'some_artist'),
+        ]);
+        return backend.createRuntime(
+          configs: [
+            backend.config,
+            BooruConfig.fromJson({
+              ...backend.configB.toJson(),
+              'booruId': BooruType.gelbooruV2.id,
+              'booruIdHint': BooruType.gelbooruV2.id,
+            }),
+          ],
+        );
+      },
+      additionalOverrides: [
+        miscDataStoreProvider.overrideWithValue(store),
+        tagExtractorProvider.overrideWith(
+          (ref, config) => TagExtractorBuilder(
+            siteHost: config.url,
+            tagCache: null,
+            fetcher: (post, options) => [
+              for (final tag in post.tags)
+                Tag.noCount(
+                  name: tag,
+                  category: tag == 'cat'
+                      ? TagCategory.general()
+                      : TagCategory.artist(),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+    await harness.waitForListing(postId: 101);
+    return harness;
+  }
+
+  Future<void> openFeed(WidgetTester tester, HeadlessAppHarness harness) async {
+    fake.requests.clear();
+    GoRouter.of(tester.element(postGrid().first)).push('/following').ignore();
+    await harness.pumpUntilFound(find.byType(FollowingPage));
+    await harness.settle();
+  }
+
+  ProviderContainer containerOf(WidgetTester tester) =>
+      ProviderScope.containerOf(tester.element(find.byType(FollowingPage)));
+
+  testWidgets('follows the artist of a post and lists what they post', (
+    tester,
+  ) async {
+    final harness = await mount(tester);
+    final t = appStrings(tester).following;
+
+    await openFeed(tester, harness);
+    expect(find.text(t.empty), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await harness.settle();
+
+    await harness.driver.openPostMenu(101);
+    await harness.driver.choosePostMenuAction(t.follow);
+    await harness.pumpUntilFound(
+      find.text(t.followed(artist: 'some_artist')),
+    );
+    await tester.pump(const Duration(seconds: 6));
+
+    await openFeed(tester, harness);
+    await harness.pumpUntil(() => tiles.evaluate().length == 1);
+    // Only the site that is quick to search, and nothing is new at first.
+    expect(
+      {for (final e in fake.postRequests) e.siteUrl},
+      {
+        FakeBooruBackend.siteUrlB,
+      },
+    );
+    expect(find.text(t.new_badge), findsNothing);
+    expect(
+      containerOf(tester).read(followingSettingsProvider).seen.values,
+      [31],
+    );
+
+    await tester.binding.handlePopRoute();
+    await harness.settle();
+    await harness.driver.openPostMenu(101);
+    await harness.driver.choosePostMenuAction(t.unfollow);
+    await harness.pumpUntilFound(
+      find.text(t.unfollowed(artist: 'some_artist')),
+    );
+    await tester.pump(const Duration(seconds: 6));
+    expect(jsonDecode(store.get('followed_artists')!), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('asks for several artists at once and marks new posts', (
+    tester,
+  ) async {
+    final site = Uri.parse(FakeBooruBackend.siteUrlB).authority;
+    final harness = await mount(
+      tester,
+      followed: ['other', 'some_artist'],
+      seen: {site: 31},
+    );
+    final t = appStrings(tester).following;
+
+    await openFeed(tester, harness);
+    await harness.pumpUntil(() => tiles.evaluate().length == 2);
+    expect(fake.postQueries.first, '( other ~ some_artist )');
+    expect(find.text(t.new_badge), findsOneWidget);
+    expect(find.text(t.new_posts(n: 1)), findsOneWidget);
+
+    // One artist on their own.
+    final chip = find.widgetWithText(FilterChip, 'some artist');
+    await tester.ensureVisible(chip);
+    await harness.settle();
+    await tester.tap(chip);
+    await harness.pumpUntil(() => tiles.evaluate().length == 1);
+    expect(fake.postQueries, contains('some_artist'));
+
+    // Another site can be added.
+    await tester.tap(find.byTooltip(t.manage));
+    await harness.settle();
+    expect(find.text(t.slow_site), findsOneWidget);
+    fake.requests.clear();
+    await tester.tap(find.byType(CheckboxListTile).first);
+    await harness.pumpUntil(
+      () => fake.postRequests.any((e) => e.siteUrl == FakeBooruBackend.siteUrl),
+    );
+    await harness.settle();
+    await tester.ensureVisible(find.text(t.unfollow_short).first);
+    await harness.settle();
+    await tester.tap(find.text(t.unfollow_short).first);
+    await harness.settle();
+    expect(
+      containerOf(tester).read(followedArtistsProvider).map((e) => e.name),
+      ['some_artist'],
+    );
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+}

@@ -1,3 +1,4 @@
+export 'src/mixins/changed_at.dart';
 export 'src/mixins/media_info_mixin.dart';
 export 'src/mixins/video_info_mixin.dart';
 export 'src/mixins/image_info_mixin.dart';

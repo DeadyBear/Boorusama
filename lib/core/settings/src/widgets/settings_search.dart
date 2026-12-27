@@ -11,6 +11,7 @@ import 'package:kurumi/material.dart';
 import '../../../account_sync/routes.dart';
 import '../../../configs/config/providers.dart';
 import '../../../configs/create/routes.dart';
+import '../../../following/routes.dart';
 import '../../../image_search/routes.dart';
 import '../../../multi_search/widgets.dart';
 import '../../../premiums/providers.dart';
@@ -259,6 +260,12 @@ List<SettingsSearchItem> settingsSearchItems(
       multi.title,
       'action favorite bookmark',
       (context, _) => unawaited(showMultiSearchThumbnailSheet(context)),
+    ),
+    elsewhere(
+      context.t.following.title,
+      t.settings,
+      'follow artist feed subscribe new posts',
+      (_, ref) => goToFollowingPage(ref),
     ),
     elsewhere(
       context.t.image_search.title,

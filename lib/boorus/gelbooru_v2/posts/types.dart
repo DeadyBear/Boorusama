@@ -13,7 +13,7 @@ class GelbooruV2Post extends Equatable
         ImageInfoMixin,
         VideoInfoMixin,
         NoTagDetailsMixin
-    implements Post {
+    implements Post, ChangedAt {
   const GelbooruV2Post({
     required this.format,
     required this.height,
@@ -37,6 +37,7 @@ class GelbooruV2Post extends Equatable
     required this.hasNotes,
     required this.metadata,
     required this.status,
+    this.changedAt,
   }) : _sampleImageUrl = sampleImageUrl;
 
   factory GelbooruV2Post.empty() => GelbooruV2Post(
@@ -65,6 +66,9 @@ class GelbooruV2Post extends Equatable
   );
 
   final String _sampleImageUrl;
+
+  @override
+  final DateTime? changedAt;
 
   @override
   final String format;

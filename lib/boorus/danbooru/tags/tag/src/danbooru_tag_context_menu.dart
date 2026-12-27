@@ -17,9 +17,11 @@ class DanbooruTagContextMenu extends ConsumerWidget {
     required this.tag,
     required this.child,
     super.key,
+    this.isArtist = false,
   });
 
   final String tag;
+  final bool isArtist;
   final Widget child;
 
   @override
@@ -29,6 +31,7 @@ class DanbooruTagContextMenu extends ConsumerWidget {
 
     return GeneralTagContextMenu(
       tag: tag,
+      isArtist: isArtist,
       itemBindings: {
         context.t.post.detail.open_wiki: () => goToDanbooruWikiPage(ref, tag),
         if (loginDetails.hasLogin())

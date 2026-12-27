@@ -17,6 +17,8 @@ import '../../../download_manager/routes.dart';
 import '../../../download_manager/widgets.dart';
 import '../../../account_sync/routes.dart';
 import '../../../account_sync/widgets.dart';
+import '../../../following/routes.dart';
+import '../../../following/widgets.dart';
 import '../../../multi_search/routes.dart';
 import '../../../multi_search/widgets.dart';
 import '../../../premiums/providers.dart';
@@ -48,6 +50,14 @@ final homeLibraryDestinationsProvider = Provider<List<HomeDestination>>((ref) {
       label: (context) => context.t.multi_search.title,
       page: (_) => const MultiSearchPage(),
       open: (_, ref) => goToMultiSearchPage(ref),
+    ),
+    HomeDestination(
+      id: 'following',
+      icon: KurumiIcons.person,
+      label: (context) => context.t.following.title,
+      page: (_) => const FollowingPage(),
+      open: (_, ref) => goToFollowingPage(ref),
+      inRail: false,
     ),
     HomeDestination(
       id: 'account_sync',

@@ -325,6 +325,7 @@ class ArtistNameInfoChip extends ConsumerWidget {
     return Flexible(
       child: GeneralTagContextMenu(
         tag: artist,
+        isArtist: artistTags.contains(artist),
         child: KurumiCompactChip(
           textColor: colors?.foregroundColor,
           label: artist.replaceAll('_', ' '),

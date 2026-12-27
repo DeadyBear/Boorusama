@@ -12,10 +12,7 @@ import 'package:kurumi/material.dart';
 // Project imports:
 import '../../account_sync/routes.dart';
 import '../../configs/config/types.dart';
-import '../../posts/hidden/providers.dart';
-import '../../posts/listing/providers.dart';
-import '../../posts/listing/types.dart';
-import '../../posts/listing/widgets.dart';
+import '../../following/routes.dart';
 import '../../posts/post/providers.dart';
 import '../../search/histories/providers.dart';
 import '../../search/queries/providers.dart';
@@ -26,14 +23,10 @@ import '../../settings/providers.dart';
 import '../../tags/autocompletes/types.dart';
 import '../../tags/metatag/types.dart';
 import '../../tags/metatag/widgets.dart';
-import 'multi_search_actions.dart';
-import 'multi_search_blacklists.dart';
-import 'multi_search_grid_item.dart';
 import 'multi_search_landing.dart';
 import 'multi_search_metatags.dart';
-import 'multi_search_post.dart';
-import 'multi_search_post_actions.dart';
 import 'multi_search_query.dart';
+import 'multi_search_results.dart';
 import 'multi_search_session.dart';
 import 'multi_search_site_chips.dart';
 import 'multi_search_sites.dart';
@@ -253,6 +246,11 @@ class _MultiSearchPageState extends ConsumerState<MultiSearchPage> {
               icon: const KurumiIcon(KurumiIcons.search),
             ),
             IconButton(
+              tooltip: context.t.following.title,
+              onPressed: () => goToFollowingPage(ref),
+              icon: const KurumiIcon(KurumiIcons.person),
+            ),
+            IconButton(
               tooltip: context.t.account_sync.title,
               onPressed: () => goToSyncPage(ref),
               icon: const KurumiIcon(KurumiIcons.swap),
@@ -271,7 +269,12 @@ class _MultiSearchPageState extends ConsumerState<MultiSearchPage> {
               child: Stack(
                 children: [
                   if (session != null)
-                    _Results(key: ObjectKey(session), session: session),
+                    MultiSearchResults(
+                      key: ObjectKey(session),
+                      sites: session.sites,
+                      posts: () => session.posts,
+                      fetcher: session.fetch,
+                    ),
                   if (showLanding)
                     Positioned.fill(
                       child: MultiSearchLanding(
@@ -364,84 +367,5 @@ class _Suggestions extends ConsumerWidget {
       currentQuery: query,
       onItemTap: onSelected,
     );
-  }
-}
-
-class _Results extends ConsumerWidget {
-  const _Results({required this.session, super.key});
-
-  final MultiSearchSession session;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final actions = ref.watch(multiSearchActionsProvider);
-
-    return PostScope<MultiSearchPost>(
-      // Each site keeps its own page, so there is no page to jump to.
-      pageMode: PageMode.infinite,
-      fetcher: session.fetch,
-      hiddenPostIdsFetcher: () => [
-        for (final post in session.posts)
-          if (actions.isHidden(post)) post.id,
-      ],
-      // An image counts as bookmarked if any site's copy is.
-      bookmarkedUrlsResolver: (urls) => {
-        for (final post in session.posts)
-          if (post.copies.all.any(
-            (copy) => urls.contains(copy.post.originalImageUrl),
-          ))
-            post.originalImageUrl,
-      },
-      blacklistedTagsFetcher: () =>
-          ref.read(multiSearchBlacklistedTagsProvider.future),
-      builder: (context, controller) => _HiddenPostsListener(
-        session: session,
-        controller: controller,
-        child: PostGrid<MultiSearchPost>(
-          controller: controller,
-          multiSelectActions: MultiSearchSelectionActions(
-            controller: controller,
-          ),
-          itemBuilder: (context, index, scrollController, _) =>
-              MultiSearchGridItem(
-                index: index,
-                controller: controller,
-                scrollController: scrollController,
-              ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HiddenPostsListener extends ConsumerWidget {
-  const _HiddenPostsListener({
-    required this.session,
-    required this.controller,
-    required this.child,
-  });
-
-  final MultiSearchSession session;
-  final PostGridController<MultiSearchPost> controller;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final sites = {for (final e in session.sites) e.auth.hiddenPostsSite};
-    for (final site in sites) {
-      ref.listen(hiddenPostsProvider(site), (_, _) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) unawaited(controller.refreshHiddenPosts());
-        });
-      });
-    }
-    ref.listen(multiSearchBlacklistedTagsProvider, (_, next) {
-      if (next.isLoading) return;
-      if (next.valueOrNull case final tags?) {
-        unawaited(controller.setBlacklistedTags(tags));
-      }
-    });
-
-    return child;
   }
 }

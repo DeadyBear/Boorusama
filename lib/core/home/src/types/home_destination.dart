@@ -17,6 +17,7 @@ class HomeDestination {
     this.page,
     this.filled = false,
     this.iconColor,
+    this.inRail = true,
   });
 
   final String id;
@@ -27,4 +28,8 @@ class HomeDestination {
 
   final bool filled;
   final Color? iconColor;
+
+  /// Whether it's also in the narrow rail of large screens, which has little
+  /// room.
+  final bool inRail;
 }

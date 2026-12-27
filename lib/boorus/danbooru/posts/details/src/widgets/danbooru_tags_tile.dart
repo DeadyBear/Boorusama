@@ -62,6 +62,7 @@ class _DanbooruTagsTileState extends State<DanbooruTagsTile> {
                         ),
                     itemBuilder: (context, tag) => DanbooruTagContextMenu(
                       tag: tag.rawName,
+                      isArtist: tag.category.isArtist,
                       child: PostTagListChip(
                         tag: tag,
                         auth: config,

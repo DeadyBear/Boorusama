@@ -64,6 +64,50 @@ class HideArtistContextMenuTile extends ConsumerWidget {
   }
 }
 
+/// The artists of [post], picked by the user if there are several. Null if
+/// there are none, which the user is told.
+Future<Set<String>?> pickArtistsOf(
+  BuildContext context,
+  Post post,
+  BooruConfigAuth auth,
+) async {
+  if (!context.mounted) return null;
+
+  // The post may scroll away while the artist is looked up.
+  final container = ProviderScope.containerOf(context, listen: false);
+  final navigator = container.read(appNavigationProvider).navigatorKey;
+  final t = context.t;
+
+  void showError(String message) {
+    final context = navigator.currentContext;
+    if (context != null && context.mounted) {
+      Kurumi.showErrorToast(context, message);
+    }
+  }
+
+  final Set<String> artists;
+  try {
+    artists = await container.read(artistFinderProvider).find(post, auth);
+  } catch (_) {
+    showError(t.post.artist_lookup_failed);
+    return null;
+  }
+  if (artists.isEmpty) {
+    showError(t.post.no_artist);
+    return null;
+  }
+
+  if (artists.length == 1) return artists;
+
+  final navigatorContext = navigator.currentContext;
+  if (navigatorContext == null || !navigatorContext.mounted) return null;
+
+  return showDialog<Set<String>>(
+    context: navigatorContext,
+    builder: (context) => _ArtistPicker(artists: artists),
+  );
+}
+
 /// Hides all posts by the post's artist, or shows them again.
 Future<void> toggleHiddenArtist(
   BuildContext context,
@@ -93,31 +137,8 @@ Future<void> toggleHiddenArtist(
     return;
   }
 
-  final Set<String> artists;
-  try {
-    artists = await container.read(artistFinderProvider).find(post, auth);
-  } catch (_) {
-    showError(t.post.artist_lookup_failed);
-    return;
-  }
-  if (artists.isEmpty) {
-    showError(t.post.no_artist);
-    return;
-  }
-
-  final Set<String> chosen;
-  if (artists.length == 1) {
-    chosen = artists;
-  } else {
-    final context = navigator.currentContext;
-    if (context == null || !context.mounted) return;
-    final picked = await showDialog<Set<String>>(
-      context: context,
-      builder: (context) => _ArtistPicker(artists: artists),
-    );
-    if (picked == null) return;
-    chosen = picked;
-  }
+  final chosen = await pickArtistsOf(context, post, auth);
+  if (chosen == null) return;
 
   if (!await notifier.hide(chosen)) {
     showError(t.post.artist_not_hidden);

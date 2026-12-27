@@ -13,6 +13,7 @@ import '../../../foundation/url_launcher.dart';
 import '../../bookmarks/providers.dart';
 import '../../configs/config/providers.dart';
 import '../../configs/config/types.dart';
+import '../../following/widgets.dart';
 import '../../image_search/widgets.dart';
 import '../../posts/favorites/providers.dart';
 import '../../posts/hidden/providers.dart';
@@ -363,6 +364,11 @@ class _MarkTiles extends ConsumerWidget {
         KurumiContextMenuTile(
           title: marks.hidden ? t.action.unhide : t.action.hide,
           onTap: () => commands.toggleHidden(post, hidden: marks.hidden),
+        ),
+        FollowArtistContextMenuTile(
+          post: post.primary.post,
+          config: post.primary.site.auth,
+          feedbackContext: commands.context,
         ),
         HideArtistContextMenuTile(
           post: post.primary.post,

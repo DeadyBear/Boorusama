@@ -1158,6 +1158,25 @@
     "without_md5": "No MD5 to match: ${n}",
     "failed": "Failed: ${n}"
   },
+  "following": {
+    "title": "Following",
+    "follow": "Follow artist",
+    "unfollow": "Unfollow artist",
+    "unfollow_short": "Unfollow",
+    "followed": "Following ${artist}",
+    "unfollowed": "No longer following ${artist}",
+    "everyone": "Everyone",
+    "manage": "Artists and sites",
+    "artists": "Artists (${n})",
+    "add": "Follow an artist",
+    "empty": "Follow artists to see their new posts here. Hold a post or an artist's tag and tap Follow artist.",
+    "no_sites": "Pick at least one site to see posts here.",
+    "sites": "Sites",
+    "sites_description": "Where to look for posts. Gelbooru also has nearly everything posted on Danbooru.",
+    "slow_site": "Slower, as it takes more searches",
+    "new_posts": "${n} new since your last visit",
+    "new_badge": "New"
+  },
   "image_search": {
     "title": "Search by image",
     "short_title": "Image",

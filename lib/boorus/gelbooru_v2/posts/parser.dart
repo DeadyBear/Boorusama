@@ -46,6 +46,10 @@ GelbooruV2Post gelbooruV2PostDtoToGelbooruPost(
     fileSize: 0,
     score: dto.score ?? 0,
     createdAt: null,
+    changedAt: switch (dto.change) {
+      final change? => DateTime.fromMillisecondsSinceEpoch(change * 1000),
+      null => null,
+    },
     parentId: dto.parentId != 0 ? dto.parentId : null,
     uploaderId: null,
     uploaderName: dto.owner,

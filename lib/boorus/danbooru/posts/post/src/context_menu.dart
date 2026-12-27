@@ -6,6 +6,7 @@ import 'package:kurumi/material.dart';
 import 'package:selection_mode/selection_mode.dart';
 
 // Project imports:
+import '../../../../../core/following/widgets.dart';
 import '../../../../../core/bookmarks/providers.dart';
 import '../../../../../core/bookmarks/types.dart';
 import '../../../../../core/configs/config/providers.dart';
@@ -142,6 +143,10 @@ class DanbooruPostContextMenu extends ConsumerWidget {
         ),
         ImageSearchContextMenuTile(post: post),
         HidePostContextMenuTile(
+          post: post,
+          feedbackContext: feedbackContext,
+        ),
+        FollowArtistContextMenuTile(
           post: post,
           feedbackContext: feedbackContext,
         ),

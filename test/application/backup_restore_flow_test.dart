@@ -242,6 +242,7 @@ void main() {
           'favorite_tags',
           'blacklisted_tags',
           'hidden_posts',
+          'followed_artists',
           'bookmarks',
           'search_histories',
           'downloads',
