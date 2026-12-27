@@ -10,6 +10,7 @@ import '../../../../boorus/hybooru/tags/providers.dart';
 import '../../../../foundation/riverpod/riverpod.dart';
 import '../../../boorus/booru/types.dart';
 import '../../../configs/config/types.dart';
+import '../../../search/local/types.dart';
 import '../../../tags/local/providers.dart';
 import '../../../tags/tag/providers.dart';
 import '../../../tags/tag/types.dart';
@@ -27,22 +28,24 @@ enum BookmarkSortType {
 
 List<Bookmark> filterBookmarks({
   required List<Bookmark> bookmarks,
-  required List<String> selectedTags,
+  required String query,
   required BookmarkSortType sortType,
   String? selectedBooruUrl,
   BookmarkShuffleState? shuffleState,
 }) {
-  final tagsList = selectedTags;
+  final matcher = TagMatcher.parse(
+    query,
+    among: bookmarks.map((e) => e.tags),
+  );
 
   // Filter bookmarks based on URL and tags.
-  final filtered = selectedBooruUrl == null && tagsList.isEmpty
+  final filtered = selectedBooruUrl == null && matcher.isEmpty
       ? bookmarks
       : bookmarks.where(
           (bookmark) =>
               (selectedBooruUrl == null ||
                   bookmark.sourceUrl.contains(selectedBooruUrl)) &&
-              (tagsList.isEmpty ||
-                  tagsList.every((tag) => bookmark.tags.contains(tag))),
+              matcher.matches(bookmark.tags),
         );
 
   final sorted = filtered

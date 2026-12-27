@@ -50,17 +50,6 @@ class BookmarkScrollView extends ConsumerStatefulWidget {
 class _BookmarkScrollViewState extends ConsumerState<BookmarkScrollView> {
   final _selectionModeController = SelectionModeController();
 
-  List<String> _parseTagsFromText(String text) {
-    return text.isEmpty
-        ? <String>[]
-        : text
-              .trim()
-              .replaceAll(RegExp(r'\s+'), ' ')
-              .split(' ')
-              .where((e) => e.isNotEmpty)
-              .toList();
-  }
-
   @override
   void dispose() {
     _selectionModeController.dispose();
@@ -76,12 +65,11 @@ class _BookmarkScrollViewState extends ConsumerState<BookmarkScrollView> {
       },
       fetcher: (page) => TaskEither.Do(
         ($) async {
-          final searchTags = _parseTagsFromText(widget.searchController.text);
           final sortType = ref.read(selectedBookmarkSortTypeProvider);
           final selectedBooruUrl = ref.read(selectedBooruUrlProvider);
           final shuffleState = ref.read(bookmarkShuffleProvider);
           final bookmarks = filterBookmarks(
-            selectedTags: searchTags,
+            query: widget.searchController.text,
             bookmarks: await (await ref.read(bookmarkRepoProvider.future))
                 .getAllBookmarksOrEmpty(
                   imageUrlResolver: (booruId) =>

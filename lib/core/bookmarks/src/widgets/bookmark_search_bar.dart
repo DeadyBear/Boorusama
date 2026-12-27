@@ -1,8 +1,4 @@
-// Dart imports:
-import 'dart:math';
-
 // Package imports:
-import 'package:anchor_ui/anchor_ui.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:i18n/i18n.dart';
@@ -12,14 +8,13 @@ import 'package:kurumi/material.dart';
 // Project imports:
 import '../../../../foundation/display.dart';
 import '../../../../foundation/html.dart';
-import '../../../../foundation/platform.dart';
 import '../../../configs/config/providers.dart';
 import '../../../posts/listing/providers.dart';
-import '../../../search/queries/types.dart';
-import '../../../search/search/widgets.dart';
+import '../../../search/local/types.dart';
+import '../../../search/local/widgets.dart';
 import '../providers/suggestion_provider.dart';
 
-class BookmarkSearchBar extends ConsumerStatefulWidget {
+class BookmarkSearchBar extends StatelessWidget {
   const BookmarkSearchBar({
     required this.controller,
     required this.postController,
@@ -30,110 +25,17 @@ class BookmarkSearchBar extends ConsumerStatefulWidget {
   final PostGridController postController;
 
   @override
-  ConsumerState<BookmarkSearchBar> createState() => _BookmarkSearchBarState();
-}
-
-class _BookmarkSearchBarState extends ConsumerState<BookmarkSearchBar> {
-  final _focusNode = FocusNode();
-
-  @override
-  void dispose() {
-    _focusNode.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Flexible(
-          child: Container(
-            margin: const EdgeInsets.symmetric(
-              vertical: 8,
-              horizontal: 12,
-            ),
-            constraints: const BoxConstraints(
-              maxWidth: 600,
-            ),
-            child: AnchorPopover(
-              triggerMode: AnchorTriggerMode.focus(
-                focusNode: _focusNode,
-              ),
-              spacing: 4,
-              arrowShape: const NoArrow(),
-              backdropBuilder: (context) => isMobilePlatform()
-                  ? Container(
-                      color: Colors.black54,
-                    )
-                  : const SizedBox.shrink(),
-              placement: Placement.bottom,
-              overlayBuilder: (context) => Container(
-                constraints: BoxConstraints(
-                  maxWidth:
-                      AnchorData.of(context).geometry.childBounds?.width ??
-                      double.infinity,
-                  maxHeight: min(
-                    300,
-                    MediaQuery.heightOf(context) * 0.4,
-                  ),
-                ),
-                child: _Overlay(
-                  controller: widget.controller,
-                  onTap: (tag) {
-                    widget.controller.text = replaceOrAppendTag(
-                      widget.controller.text,
-                      tag.tag,
-                    );
-                    _search();
-                  },
-                ),
-              ),
-
-              child: ValueListenableBuilder(
-                valueListenable: widget.controller,
-                builder: (context, controller, child) =>
-                    _buildSearchBar(controller),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _search() {
-    widget.postController.refresh();
-  }
-
-  Widget _buildSearchBar(TextEditingValue controller) {
-    return BooruSearchBar(
-      focus: _focusNode,
-      controller: widget.controller,
-      leading: const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 8),
-        child: KurumiIcon(KurumiIcons.search),
-      ),
-      trailing: controller.text.isNotEmpty
-          ? Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: InkWell(
-                customBorder: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const KurumiIcon(KurumiIcons.clear),
-                onTap: () {
-                  widget.controller.clear();
-                  _search();
-                },
-              ),
-            )
-          : const SizedBox.shrink(),
-      onSubmitted: (value) {
-        _search();
+  Widget build(BuildContext context) => LocalSearchBar(
+    controller: controller,
+    onSearch: postController.refresh,
+    suggestionsBuilder: (context, _) => _Overlay(
+      controller: controller,
+      onTap: (tag) {
+        controller.text = completeLastTag(controller.text, tag.tag);
+        postController.refresh();
       },
-    );
-  }
+    ),
+  );
 }
 
 class _Overlay extends ConsumerStatefulWidget {
@@ -180,41 +82,35 @@ class _OverlayState extends ConsumerState<_Overlay> {
   Widget build(BuildContext context) {
     final colorScheme = Kurumi.themeOf(context).colorScheme;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: switch (ref.watch(tagSuggestionsProvider)) {
-        AsyncData(:final value) when value.suggestions.isNotEmpty =>
-          ListView.builder(
-            shrinkWrap: true,
-            padding: EdgeInsets.zero,
-            itemCount: value.suggestions.length,
-            itemBuilder: (context, index) {
-              final tag = value.suggestions[index];
+    return switch (ref.watch(tagSuggestionsProvider)) {
+      AsyncData(:final value) when value.suggestions.isNotEmpty =>
+        ListView.builder(
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          itemCount: value.suggestions.length,
+          itemBuilder: (context, index) {
+            final tag = value.suggestions[index];
 
-              return _SuggestionItem(
-                tagWithColor: tag,
-                controller: widget.controller,
-                onTap: () {
-                  widget.onTap(tag);
-                },
-              );
-            },
-          ),
-        _ => Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          child: Text(
-            context.t.generic.no_content,
-            style: TextStyle(
-              color: colorScheme.hintColor,
-            ),
+            return _SuggestionItem(
+              tagWithColor: tag,
+              controller: widget.controller,
+              onTap: () {
+                widget.onTap(tag);
+              },
+            );
+          },
+        ),
+      _ => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          context.t.generic.no_content,
+          style: TextStyle(
+            color: colorScheme.hintColor,
           ),
         ),
-      },
-    );
+      ),
+    };
   }
 }
 
@@ -263,8 +159,7 @@ class _SuggestionItem extends ConsumerWidget {
                   child: ValueListenableBuilder(
                     valueListenable: controller,
                     builder: (_, value, _) {
-                      final lastTag =
-                          value.text.split(' ').lastOrNull ?? value.text;
+                      final lastTag = lastTagOf(value.text);
 
                       return AppHtml(
                         style: {
@@ -277,8 +172,9 @@ class _SuggestionItem extends ConsumerWidget {
                             fontWeight: FontWeight.w900,
                           ),
                         },
-                        data:
-                            '<p>${tag.replaceAll(lastTag, '<b>$lastTag</b>')}</p>',
+                        data: lastTag.isEmpty
+                            ? '<p>$tag</p>'
+                            : '<p>${tag.replaceAll(lastTag, '<b>$lastTag</b>')}</p>',
                       );
                     },
                   ),
