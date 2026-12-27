@@ -29,6 +29,8 @@ import '../types/settings_navigation_state.dart';
 import '../widgets/setting_highlight.dart';
 import '../widgets/settings_page_scaffold.dart';
 import '../widgets/settings_search.dart';
+import '../../../upstream_updates/providers.dart';
+import '../../../upstream_updates/routes.dart';
 import 'about_page.dart';
 import 'accessibility_page.dart';
 import 'app_lock_settings_page.dart';
@@ -736,6 +738,12 @@ class SettingsPageOtherSection extends ConsumerWidget {
           ),
           onTap: () => goToChangelogPage(ref),
         ),
+        if (ref.watch(upstreamCommitProvider) != null)
+          SettingTile(
+            title: context.t.upstream_updates.title,
+            leading: const KurumiIcon(KurumiIcons.arrowUpFa),
+            onTap: () => goToUpstreamUpdatesPage(ref),
+          ),
         SettingTile(
           title: context.t.settings.debug_logs.debug_logs,
           leading: const KurumiIcon(

@@ -4,6 +4,7 @@ import 'package:kurumi/cupertino.dart';
 
 // Project imports:
 import '../following/routes.dart';
+import '../upstream_updates/routes.dart';
 import '../../foundation/app_rating/app_rating.dart';
 import '../blacklists/routes.dart';
 import '../bookmarks/routes.dart';
@@ -77,6 +78,7 @@ class Routes {
       multiSearchRoutes,
       imageSearchRoutes,
       followingRoutes,
+      upstreamUpdatesRoutes,
       accountSyncRoutes,
       globalBlacklistedTagsRoutes,
       downloadManagerRoutes,

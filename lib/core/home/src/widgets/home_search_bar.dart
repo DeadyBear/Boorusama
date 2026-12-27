@@ -17,6 +17,7 @@ import '../../../search/search/routes.dart';
 import '../../../search/search/widgets.dart';
 import '../../../search/selected_tags/providers.dart';
 import '../../../settings/providers.dart';
+import '../../../upstream_updates/widgets.dart';
 import '../controllers/home_page_controller.dart';
 
 class HomeSearchBar extends ConsumerWidget {
@@ -34,6 +35,7 @@ class HomeSearchBar extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           AppUpdateButton(),
+          UpstreamUpdatesButton(),
           MultiSearchButton(),
         ],
       ),

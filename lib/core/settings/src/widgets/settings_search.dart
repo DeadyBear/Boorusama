@@ -16,6 +16,8 @@ import '../../../image_search/routes.dart';
 import '../../../multi_search/widgets.dart';
 import '../../../premiums/providers.dart';
 import '../../../save_everywhere/widgets.dart';
+import '../../../upstream_updates/providers.dart';
+import '../../../upstream_updates/routes.dart';
 import 'settings_page_scaffold.dart';
 
 /// Something the settings search can find.
@@ -273,6 +275,13 @@ List<SettingsSearchItem> settingsSearchItems(
       'reverse saucenao similar',
       (_, ref) => goToImageSearchPage(ref),
     ),
+    if (ref.watch(upstreamCommitProvider) != null)
+      elsewhere(
+        context.t.upstream_updates.title,
+        t.settings,
+        'new version changes commits github master',
+        (_, ref) => goToUpstreamUpdatesPage(ref),
+      ),
   ];
 }
 

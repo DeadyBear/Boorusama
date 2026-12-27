@@ -30,6 +30,17 @@ void main() {
 
     expect(info.commit, 'git-commit');
     expect(info.branch, 'git-branch');
+    expect(info.upstreamCommit, 'upstream-commit');
+  });
+
+  test('works without the original project', () async {
+    final info = await GitInfo.read(
+      _tools(_FakeProcessRunner(hasUpstream: false)),
+      environment: const {},
+    );
+
+    expect(info.commit, 'git-commit');
+    expect(info.upstreamCommit, isNull);
   });
 }
 
@@ -52,12 +63,19 @@ ToolRunner _tools(ProcessRunner processRunner) => ToolRunner(
 );
 
 final class _FakeProcessRunner extends ProcessRunner {
-  _FakeProcessRunner() : super(logger: Logger());
+  _FakeProcessRunner({this.hasUpstream = true}) : super(logger: Logger());
+
+  final bool hasUpstream;
 
   @override
   Future<String> output(
     String executable,
     List<String> args, {
     required Directory workingDirectory,
-  }) async => args.contains('--abbrev-ref') ? 'git-branch' : 'git-commit';
+  }) async => switch (args) {
+    ['merge-base', ...] when hasUpstream => 'upstream-commit',
+    ['merge-base', ...] => throw Exception('fatal: not a valid object name'),
+    _ when args.contains('--abbrev-ref') => 'git-branch',
+    _ => 'git-commit',
+  };
 }

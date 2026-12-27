@@ -116,6 +116,8 @@ final class BuildRunner {
         releaseChannel: options.releaseChannel.wireName,
         timestamp: DartDefines.buildTimestamp(),
       ),
+      if (project.git.upstreamCommit case final commit?)
+        'UPSTREAM_COMMIT': commit,
       ...DartDefines.androidFoss(options),
     };
 

@@ -1891,6 +1891,24 @@
       "last_active": "Last active"
     }
   },
+  "upstream_updates": {
+    "title": "Check for updates",
+    "none": "No new changes",
+    "count": {
+      "one": "$n new change",
+      "other": "$n new changes"
+    },
+    "many": "More than ${n} new changes",
+    "description": "The original Boorusama project added these after your app was built. They reach your app when a new version is built with them.",
+    "failed": "Couldn't check for changes. Try again later.",
+    "last_checked": "Last checked: ${time}",
+    "check": "Check now",
+    "checking": "Checking…",
+    "automatic": "Check automatically",
+    "automatic_description": "Twice a day while you use the app. An arrow shows up next to the search bar when there's something new.",
+    "open_github": "View on GitHub",
+    "unknown_base": "This build doesn't say which version of the original project it's based on, so it can't check for changes."
+  },
   "local_network": {
     "allow_title": "Allow local network access",
     "send_description": "To send data, Boorusama connects to your other device over your local network. Your device will ask you to allow this.",
