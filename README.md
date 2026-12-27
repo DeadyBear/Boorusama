@@ -11,6 +11,49 @@
   </a>
 </p>
 
+> [!NOTE]
+> This is a personal fork of [khoadng/Boorusama](https://github.com/khoadng/Boorusama) with extra features. It isn't affiliated with or supported by the original project, and the Google Play badge above leads to the original app. All credit for Boorusama goes to its author and contributors.
+>
+> The changes are on the [`hide-posts-and-save-on-download`](https://github.com/DeadyBear/Boorusama/tree/hide-posts-and-save-on-download) branch.
+
+## What this fork adds
+
+Mostly made for and used with Danbooru, Gelbooru and Rule34.
+
+### Several sites at once
+- **Multi-search:** search all your sites together, with the same image listed once. Likes, bookmarks, downloads and hiding apply to every copy.
+- **Tag translation:** searches are rewritten for each site's syntax, and you can match tags that sites name differently.
+- **Sync:** copy likes and bookmarks from one site to another. It can be paused and continued later.
+- **Save everywhere:** like and bookmark an image on your other sites too, by hand or automatically.
+- **Check bookmarks and likes:** see which of your sites an image is already saved on. Thumbnails also mark images bookmarked on another site.
+- **Remembered likes:** keeps your likes for Gelbooru-based sites on the device, as those sites don't report them.
+
+### Following
+- Follow artists and get one feed of their new posts from several sites.
+- Suggestions of artists to follow, based on your bookmarks.
+- Search the loaded feed on the device, including `-tag` and parts of a tag.
+
+### Search by image
+- Find where an image or video was posted, from a file, a post, a pasted link, or a share from another app.
+- Uses Danbooru's own search, which needs a login and API key, and optionally SauceNAO with your own key.
+
+### Hiding and blacklists
+- Hide single posts or whole artists.
+- Hide or show bookmarked posts right from a listing.
+- Blacklisted tags you turn off in a listing stay off until you turn them on again.
+- Choose which blacklists apply to multi-search.
+
+### Downloads and bookmarks
+- Bookmark and like posts when downloading them.
+- Look for a bigger copy of the same picture before downloading from multi-search or Following.
+- Exclude tags and find parts of tags in bookmark search.
+
+### Everything else
+- Actions for all selected posts from the long-press menu.
+- Search in the settings page.
+- Backups include hidden posts, followed artists, remembered likes and multi-search choices, with a reminder when there is no recent backup.
+- Check whether the original project has changes this build doesn't have.
+
 ## Overview
 
 Boorusama is an unofficial, cross-platform client for major booru imageboards. It covers all core functionality and gives you total control over your experience with extra features like bulk downloads, favorite tags, advanced blacklisting, and more.
@@ -45,7 +88,7 @@ Supported imageboards:
 ### Steps
 1. Clone the repository:
 ```bash
-git clone https://github.com/khoadng/Boorusama.git
+git clone -b hide-posts-and-save-on-download https://github.com/DeadyBear/Boorusama.git
 cd Boorusama
 ```
 2. Install dependencies and generate boilerplate code:
@@ -58,22 +101,30 @@ flutter run --release
 ```
 Or build an APK and install it manually:
 ```bash
-./build.sh apk --flavor prod
+./build.sh apk --flavor dev
+```
+To let the app check the original project for changes, add it before building:
+```bash
+git remote rename origin fork
+git remote add origin https://github.com/khoadng/Boorusama.git
+git fetch origin master
 ```
 
 ## Translation
 
-Translations are managed via [Weblate](https://weblate.org/en/).
+The features this fork adds are only in English. The other translations of the original project are managed via [Weblate](https://weblate.org/en/).
 
 <a href="https://hosted.weblate.org/engage/boorusama/">
 <img src="https://hosted.weblate.org/widget/boorusama/multi-auto.svg" alt="Translation status" />
 </a>
 
 ## Feedback & Issues
-Feel free to send me feedback on [Discord](https://discord.gg/tvyYVxjfBr) or [file an issue](https://github.com/khoadng/Boorusama/issues/new). Feature requests are always welcome.
+For anything about the features listed under [What this fork adds](#what-this-fork-adds), use [this fork](https://github.com/DeadyBear/Boorusama) and please don't report it to the original project.
+
+If something also happens in the original app, report it there: on [Discord](https://discord.gg/tvyYVxjfBr) or by [filing an issue](https://github.com/khoadng/Boorusama/issues/new).
 
 ## Contributing
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
+Improvements to Boorusama itself are best sent to the [original project](https://github.com/khoadng/Boorusama), so everyone gets them.
 
 Linux contributors can use the Nix development environment documented in
 [docs/nix.md](docs/nix.md).
