@@ -42,6 +42,7 @@ import '../bookmarks/src/data/hive/factory.dart';
 import '../boorus/booru/providers.dart';
 import '../cache/hive_misc_data_store.dart';
 import '../cache/hive_persistent_cache_store.dart';
+import '../cache/misc_data_box.dart';
 import '../configs/config/data.dart';
 import '../configs/config/types.dart';
 import '../debug/data.dart';
@@ -146,9 +147,9 @@ final class ProductionBoorusamaBootstrap implements BoorusamaBootstrap {
       final tempPath = await fileSystem.getTemporaryPath();
 
       logger.debugBoot('Initialize misc data box');
-      final miscDataBox = await Hive.openBox<String>(
-        'misc_data_v1',
-        path: tempPath,
+      final miscDataBox = await openMiscDataBox(
+        cachePath: tempPath,
+        logger: logger,
       );
       // Kept out of the OS cache directory, which the system may clear, so
       // dismissals such as What's New survive.
