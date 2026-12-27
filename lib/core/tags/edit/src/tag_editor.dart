@@ -5,6 +5,9 @@ enum TagEditProblem {
   /// The site gives this account no way to edit the post.
   notEditable,
 
+  /// The site wants a person to solve a captcha on its own form.
+  needsCaptcha,
+
   /// The site kept the tags as they were.
   notSaved,
 }
@@ -20,6 +23,9 @@ class TagEditException implements Exception {
 
 /// Changes the tags of posts on a site, for everyone.
 abstract interface class TagEditor {
+  /// The page with the site's own form, for when that has to be used.
+  Uri formUri(int postId);
+
   /// The tags that the post has on the site right now.
   Future<Set<String>> load(int postId);
 

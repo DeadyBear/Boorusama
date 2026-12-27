@@ -11,6 +11,9 @@ enum GelbooruTagEditProblem {
   /// The page has no form to edit the post with, as for a locked post.
   noForm,
 
+  /// The form asks for proof that a person is sending it.
+  captcha,
+
   /// The tags are the same after sending the form.
   unchanged,
 }
@@ -29,7 +32,12 @@ class GelbooruTagEditException implements Exception {
 /// It is sent back the way a browser would, so that the rating, the source and
 /// the site's own tokens stay as they are.
 class GelbooruEditForm {
-  const GelbooruEditForm._(this.action, this.fields, this.tags);
+  const GelbooruEditForm._(
+    this.action,
+    this.fields,
+    this.tags, {
+    required this.hasCaptcha,
+  });
 
   static GelbooruEditForm? parse(String? page, {required Uri pageUri}) {
     final document = html.parse(page);
@@ -99,10 +107,19 @@ class GelbooruEditForm {
     final tags = _split(fields['tags']?.firstOrNull ?? '');
     if (tags.isEmpty) return null;
 
-    return GelbooruEditForm._(action, fields, tags);
+    return GelbooruEditForm._(
+      action,
+      fields,
+      tags,
+      hasCaptcha: form.querySelector(_captcha) != null,
+    );
   }
 
   static const _token = 'csrf-token';
+
+  static const _captcha =
+      '[data-sitekey], [class*="captcha"], [id*="captcha"], '
+      '[name*="captcha"], [src*="captcha"], .cf-turnstile';
 
   static String _actionOf(Element form) => form.attributes['action'] ?? '';
 
@@ -112,6 +129,7 @@ class GelbooruEditForm {
   final Uri action;
   final Map<String, List<String>> fields;
   final Set<String> tags;
+  final bool hasCaptcha;
 
   /// The encoded form, with other tags.
   String encode(Set<String> tags) => Uri(
@@ -127,6 +145,13 @@ mixin GelbooruClientTagEdit {
 
   String? get userId;
   String? get passHash;
+
+  /// The page that has the form to edit the post with.
+  Uri editPageUri({required int postId}) => Uri.parse(dio.options.baseUrl)
+      .resolve('/index.php')
+      .replace(
+        queryParameters: {'page': 'post', 's': 'view', 'id': '$postId'},
+      );
 
   /// The tags as they are on the site right now.
   Future<Set<String>> getEditableTags({required int postId}) async =>
@@ -144,6 +169,9 @@ mixin GelbooruClientTagEdit {
     final tags = {...form.tags.difference(removed), ...added};
     if (tags.isEmpty) throw ArgumentError('A post needs at least one tag.');
     if (_same(tags, form.tags)) return form.tags;
+    if (form.hasCaptcha) {
+      throw const GelbooruTagEditException(GelbooruTagEditProblem.captcha);
+    }
 
     await dio.postUri<String>(
       form.action,
@@ -166,11 +194,7 @@ mixin GelbooruClientTagEdit {
       a.length == b.length && a.containsAll(b);
 
   Future<GelbooruEditForm> _loadForm(int postId) async {
-    final page = Uri.parse(dio.options.baseUrl)
-        .resolve('/index.php')
-        .replace(
-          queryParameters: {'page': 'post', 's': 'view', 'id': '$postId'},
-        );
+    final page = editPageUri(postId: postId);
     final response = await dio.getUri<String>(
       page,
       // Opening the page changes nothing, so a challenge may be solved for it.

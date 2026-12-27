@@ -51,6 +51,7 @@ import 'package:boorusama/core/tags/autocompletes/types.dart';
 import 'package:boorusama/core/tags/edit/types.dart';
 import 'package:boorusama/core/tags/favorites/types.dart';
 import 'package:boorusama/core/tags/tag/types.dart';
+import 'package:boorusama/foundation/browser/types.dart';
 import 'package:boorusama/foundation/filesystem.dart';
 import 'package:boorusama/foundation/permissions/local_network.dart';
 import 'package:boorusama/foundation/platform.dart';
@@ -354,6 +355,7 @@ final class FakeBooruBackend {
     AppFileSystem? fileSystem,
     ExternalUrlLauncher? externalUrlLauncher,
     LocalNetworkAccess? localNetworkAccess,
+    EmbeddedBrowserFactory? embeddedBrowserFactory,
   }) {
     final effectiveConfigs = configs ?? [config];
     final effectiveInitialConfig = initialConfig ?? effectiveConfigs.first;
@@ -366,6 +368,7 @@ final class FakeBooruBackend {
         );
 
     return createTestBoorusamaRuntime(
+      embeddedBrowserFactory: embeddedBrowserFactory,
       platform: platform,
       initialState: BoorusamaInitialState(
         initialConfig: effectiveInitialConfig,

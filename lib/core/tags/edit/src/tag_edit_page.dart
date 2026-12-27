@@ -19,6 +19,7 @@ import '../../show/providers.dart';
 import '../../tag/providers.dart';
 import '../../tag/types.dart';
 import 'providers.dart';
+import 'tag_edit_browser_page.dart';
 import 'tag_editor.dart';
 
 /// Edits the tags of a post on its site.
@@ -133,34 +134,84 @@ class _TagEditPageState extends ConsumerState<TagEditPage> {
       );
       if (!mounted) return;
 
-      final params = (widget.config, widget.post);
-      ref
-          .read(editedTagsProvider.notifier)
-          .put(
-            widget.config,
-            widget.post.id,
-            saved,
-          );
-      ref
-        ..invalidate(tagGroupsProvider(params))
-        ..invalidate(showTagsProvider(params))
-        ..invalidate(
-          artistCharacterGroupProvider((
-            post: widget.post,
-            auth: widget.config,
-          )),
-        );
-      Kurumi.showSuccessToast(context, t.saved);
-      setState(() => _done = true);
-      // The page can only be left once that is built.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) Navigator.of(context).pop();
-      });
+      _finish(saved);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      Kurumi.showErrorToast(context, _describe(e, saving: true));
+      switch (e) {
+        case TagEditException(problem: TagEditProblem.needsCaptcha):
+          await _saveOnSite(editor);
+        // Not every captcha can be told from the form.
+        case TagEditException(problem: TagEditProblem.notSaved):
+          if (await _offerSite() && mounted) await _saveOnSite(editor);
+        default:
+          Kurumi.showErrorToast(context, _describe(e, saving: true));
+      }
     }
+  }
+
+  Future<bool> _offerSite() async {
+    final t = context.t.tag_edit;
+    final site = siteHostOf(widget.config.url);
+
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            content: Text(t.not_saved(site: site)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(t.keep_editing),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(t.finish_on(site: site)),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<void> _saveOnSite(TagEditor editor) async {
+    final saved = await Navigator.of(context).push<Set<String>>(
+      MaterialPageRoute(
+        builder: (_) => TagEditBrowserPage(
+          editor: editor,
+          postId: widget.post.id,
+          site: siteHostOf(widget.config.url),
+          added: {..._added},
+          removed: {..._removed},
+        ),
+      ),
+    );
+    if (mounted && saved != null) _finish(saved);
+  }
+
+  void _finish(Set<String> saved) {
+    final params = (widget.config, widget.post);
+    ref
+        .read(editedTagsProvider.notifier)
+        .put(
+          widget.config,
+          widget.post.id,
+          saved,
+        );
+    ref
+      ..invalidate(tagGroupsProvider(params))
+      ..invalidate(showTagsProvider(params))
+      ..invalidate(
+        artistCharacterGroupProvider((
+          post: widget.post,
+          auth: widget.config,
+        )),
+      );
+    Kurumi.showSuccessToast(context, context.t.tag_edit.saved);
+    setState(() => _done = true);
+    // The page can only be left once that is built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop();
+    });
   }
 
   String _describe(Object error, {bool saving = false}) {

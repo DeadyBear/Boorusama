@@ -12,6 +12,9 @@ class GelbooruTagEditor implements TagEditor {
   final void Function(int postId)? onSaved;
 
   @override
+  Uri formUri(int postId) => _client.editPageUri(postId: postId);
+
+  @override
   Future<Set<String>> load(int postId) =>
       _translated(() => _client.getEditableTags(postId: postId));
 
@@ -36,6 +39,7 @@ class GelbooruTagEditor implements TagEditor {
         switch (e.problem) {
           GelbooruTagEditProblem.notLoggedIn => TagEditProblem.notSignedIn,
           GelbooruTagEditProblem.noForm => TagEditProblem.notEditable,
+          GelbooruTagEditProblem.captcha => TagEditProblem.needsCaptcha,
           GelbooruTagEditProblem.unchanged => TagEditProblem.notSaved,
         },
       );

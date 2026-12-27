@@ -12,7 +12,7 @@
 </p>
 
 > [!NOTE]
-> This is a personal fork of [khoadng/Boorusama](https://github.com/khoadng/Boorusama) with extra features. It isn't affiliated with or supported by the original project, and the Google Play badge above leads to the original app. All credit for Boorusama goes to its author and contributors.
+> This is a personal fork of [khoadng/Boorusama](https://github.com/khoadng/Boorusama) with extra features, made by [DeadyBear](https://github.com/DeadyBear). It isn't affiliated with or supported by the original project, and the Google Play badge above leads to the original app. All credit for Boorusama goes to its author and contributors.
 >
 > The changes are on the [`hide-posts-and-save-on-download`](https://github.com/DeadyBear/Boorusama/tree/hide-posts-and-save-on-download) branch.
 
@@ -42,13 +42,17 @@ Mostly made for and used with Danbooru, Gelbooru and Rule34.
 - Hide or show bookmarked posts right from a listing.
 - Blacklisted tags you turn off in a listing stay off until you turn them on again.
 - Choose which blacklists apply to multi-search.
+- Show only the blacklisted posts of a listing.
 
 ### Downloads and bookmarks
 - Bookmark and like posts when downloading them.
 - Look for a bigger copy of the same picture before downloading from multi-search or Following.
 - Exclude tags and find parts of tags in bookmark search.
+- An image bookmarked on several sites can be listed once.
 
 ### Everything else
+- Edit the tags of posts on Gelbooru and Rule34.
+- Load images only when you ask for them.
 - Actions for all selected posts from the long-press menu.
 - Search in the settings page.
 - Backups include hidden posts, followed artists, remembered likes and multi-search choices, with a reminder when there is no recent backup.

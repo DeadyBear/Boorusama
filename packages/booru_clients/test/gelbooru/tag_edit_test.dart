@@ -69,6 +69,23 @@ void main() {
     expect(signedOut.requests, isEmpty);
   });
 
+  for (final captcha in [
+    '<div class="g-recaptcha" data-sitekey="key"></div>',
+    '<div class="cf-turnstile"></div>',
+    '<img src="/captcha.php"/><input name="code"/>',
+  ]) {
+    test('leaves a form with a captcha to a person: $captcha', () async {
+      final site = _FakeSite()..captcha = captcha;
+      expect(await site.client().getEditableTags(postId: 7), hasLength(3));
+
+      await expectLater(
+        site.client().editTags(postId: 7, added: {'hat'}, removed: {}),
+        _throws(GelbooruTagEditProblem.captcha),
+      );
+      expect(site.edits, isEmpty);
+    });
+  }
+
   test('never sends the session to another site', () async {
     final site = _FakeSite()..action = 'https://elsewhere.test/edit_post.php';
 
@@ -120,6 +137,7 @@ class _FakeSite implements HttpClientAdapter {
   Set<String> tags = {'1girl', 'rock_&_roll', 'solo'};
   var accepts = true;
   var hasForm = true;
+  var captcha = '';
   var action = './public/edit_post.php';
   final requests = <RequestOptions>[];
 
@@ -184,6 +202,7 @@ ${hasForm ? _form : ''}
 <tr><td><input type="hidden" name="uid" value="12" /></td></tr>
 <tr><td><input type="hidden" name="pconf" id="pconf" value="0"/></td></tr>
 <tr><td><input type="hidden" name="lupdated" value="1358175981"/></td></tr>
+<tr><td>$captcha</td></tr>
 <tr><td><input type="submit" name="submit" value="Save changes" /></td></tr>
 </table></form>''';
 
