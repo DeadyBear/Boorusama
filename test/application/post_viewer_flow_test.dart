@@ -12,6 +12,8 @@ import 'package:boorusama/core/blacklists/providers.dart';
 import 'package:boorusama/core/errors/error.dart';
 import 'package:boorusama/core/home/src/pages/entry_page.dart';
 import 'package:boorusama/core/search/search/widgets.dart';
+import 'package:boorusama/core/multi_search/widgets.dart';
+import 'package:boorusama/core/tags/tag/widgets.dart';
 import 'package:boorusama/core/posts/details/src/widgets/page_turn_indicator.dart';
 import 'package:boorusama/core/posts/details/src/widgets/post_feed_load_status.dart';
 import 'package:boorusama/core/posts/details/types.dart';
@@ -1549,6 +1551,54 @@ void main() {
       );
     },
   );
+
+  testWidgets('holding a tag offers to search it in multi-search', (
+    tester,
+  ) async {
+    final flow = await _mount(
+      tester,
+      backend:
+          FakeBooruBackend(
+              strictPostScripts: true,
+              showTagsAndRelatedPosts: true,
+            )
+            ..enqueuePosts(
+              page: 1,
+              posts: [
+                TestPost(id: 101, tags: const {'blue hair'}),
+              ],
+            )
+            ..enqueuePosts(page: 2, posts: const [])
+            ..enqueuePostSuccess(
+              siteUrl: FakeBooruBackend.siteUrl,
+              query: 'blue_hair',
+              page: 1,
+              result: testPostResult([TestPost(id: 101)]),
+            ),
+    );
+    final t = appStrings(tester).tags.actions;
+    await flow.driver.openPost(101);
+    await flow.openTags();
+
+    final tag = find.byWidgetPredicate(
+      (e) => e is GeneralTagContextMenu && e.tag.startsWith('blue'),
+    );
+    await flow.harness.pumpUntilFound(tag);
+    await tester.ensureVisible(tag);
+    await flow.harness.settle();
+    await tester.longPress(tag);
+    await tester.pump();
+    await flow.harness.pumpUntilFound(find.text(t.search_multi));
+    await flow.harness.settle();
+    await tester.tap(find.text(t.search_multi));
+    await flow.harness.pumpUntilFound(find.byType(MultiSearchPage));
+    await flow.harness.settle();
+
+    expect(
+      tester.widget<MultiSearchPage>(find.byType(MultiSearchPage)).initialQuery,
+      'blue_hair',
+    );
+  });
 }
 
 List<TestPost> _tagged(int first, int last) => [

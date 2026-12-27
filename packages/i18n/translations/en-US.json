@@ -1644,6 +1644,7 @@
     "actions": {
       "search": "Search Tags",
       "search_single": "Search",
+      "search_multi": "Search in multi-search",
       "copy": "Copy Tags",
       "copy_single": "Copy",
       "blacklist": "Blacklist",

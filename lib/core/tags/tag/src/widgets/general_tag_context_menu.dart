@@ -7,6 +7,7 @@ import 'package:kurumi/material.dart';
 // Project imports:
 import '../../../../../foundation/clipboard.dart';
 import '../../../../blacklists/providers.dart';
+import '../../../../multi_search/routes.dart';
 import '../../../../search/search/routes.dart';
 
 class GeneralTagContextMenu extends ConsumerWidget
@@ -33,6 +34,12 @@ class GeneralTagContextMenu extends ConsumerWidget
       menuItemsBuilder: (_) => [
         copyButton(context, tag),
         searchButton(ref, tag),
+        KurumiContextMenuTile(
+          title: context.t.tags.actions.search_multi,
+          // Spaces separate tags there.
+          onTap: () =>
+              goToMultiSearchPage(ref, query: tag.replaceAll(' ', '_')),
+        ),
         ?favoriteItemBuilder?.call(context, ref),
         KurumiContextMenuTile(
           title: context.t.tags.actions.add_to_blacklist_global,
