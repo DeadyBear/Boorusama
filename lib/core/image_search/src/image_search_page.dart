@@ -18,6 +18,7 @@ import '../../posts/listing/types.dart';
 import '../../posts/listing/widgets.dart';
 import 'image_query.dart';
 import 'image_search_session.dart';
+import 'link_dialog.dart';
 import 'linked_media.dart';
 import 'saucenao_key_dialog.dart';
 
@@ -51,6 +52,13 @@ class _ImageSearchPageState extends ConsumerState<ImageSearchPage> {
     },
   );
 
+  Future<void> _pasteLink() async {
+    final link = await showImageLinkDialog(context);
+    if (link == null || !mounted) return;
+
+    setState(() => _source = _link = LinkImageSource(link));
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t.image_search;
@@ -77,6 +85,11 @@ class _ImageSearchPageState extends ConsumerState<ImageSearchPage> {
             ),
           if (link != null) _UploadButton(link: link.link),
           IconButton(
+            tooltip: t.paste_link,
+            onPressed: () => unawaited(_pasteLink()),
+            icon: const KurumiIcon(KurumiIcons.link),
+          ),
+          IconButton(
             tooltip: t.pick,
             onPressed: () => unawaited(_pick()),
             icon: const KurumiIcon(KurumiIcons.image),
@@ -93,6 +106,8 @@ class _ImageSearchPageState extends ConsumerState<ImageSearchPage> {
               text: t.intro,
               action: t.pick,
               onPressed: () => unawaited(_pick()),
+              secondAction: t.paste_link,
+              onSecondPressed: () => unawaited(_pasteLink()),
             )
           : source is LinkImageSource
           ? media.when(
@@ -218,11 +233,15 @@ class _Message extends StatelessWidget {
     required this.text,
     required this.action,
     required this.onPressed,
+    this.secondAction,
+    this.onSecondPressed,
   });
 
   final String text;
   final String action;
   final VoidCallback onPressed;
+  final String? secondAction;
+  final VoidCallback? onSecondPressed;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -234,6 +253,8 @@ class _Message extends StatelessWidget {
         children: [
           Text(text, textAlign: TextAlign.center),
           FilledButton(onPressed: onPressed, child: Text(action)),
+          if (secondAction case final action?)
+            OutlinedButton(onPressed: onSecondPressed, child: Text(action)),
         ],
       ),
     ),

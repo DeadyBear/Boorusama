@@ -43,6 +43,16 @@ Uri? findLink(String? text) {
   return uri != null && uri.host.isNotEmpty ? uri : null;
 }
 
+/// A link the user typed or pasted, where `https://` can be left out.
+Uri? readTypedLink(String text) {
+  final trimmed = text.trim();
+
+  return findLink(trimmed) ??
+      (RegExp(r'^[\w-]+(\.[\w-]+)+(:\d+)?(/\S*)?$').hasMatch(trimmed)
+          ? findLink('https://$trimmed')
+          : null);
+}
+
 /// The pictures and videos behind a link.
 final linkedMediaProvider = FutureProvider.autoDispose
     .family<List<RemoteImageSource>, LinkImageSource>((ref, source) async {

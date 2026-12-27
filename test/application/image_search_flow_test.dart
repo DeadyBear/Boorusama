@@ -2,7 +2,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+
+// Flutter imports:
+import 'package:flutter/services.dart';
 
 // Package imports:
 import 'package:crypto/crypto.dart';
@@ -246,6 +248,64 @@ void main() {
     await waitFor(tester, () => tiles.evaluate().length == 2);
     expect(web.requests.last, 'https://pbs.twimg.com/media/c.jpg?name=orig');
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('searches with a pasted link', (tester) async {
+    final harness = await mount(tester);
+    final t = appStrings(tester).image_search;
+    web.photos = ['https://pbs.twimg.com/media/a.jpg'];
+    String? copied = 'just some text';
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async =>
+          call.method == 'Clipboard.getData' ? {'text': copied} : null,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    GoRouter.of(tester.element(postGrid().first))
+        .push('/image_search')
+        .ignore();
+    await harness.pumpUntilFound(find.byType(ImageSearchPage));
+    await harness.settle();
+
+    Finder field() => find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    String text() => tester.widget<TextField>(field()).controller!.text;
+    final search = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(FilledButton),
+    );
+
+    // Other copied text is left alone, and can't be searched.
+    await tester.tap(find.widgetWithText(OutlinedButton, t.paste_link));
+    await harness.settle();
+    expect(text(), '');
+    await tester.enterText(field(), 'not a link');
+    await tester.tap(search);
+    await harness.settle();
+    expect(find.text(t.not_a_link), findsOneWidget);
+    await tester.tap(find.byType(TextButton).last);
+    await harness.settle();
+
+    copied = 'look: https://x.com/someone/status/12';
+    await tester.tap(find.byTooltip(t.paste_link));
+    await harness.settle();
+    expect(text(), 'https://x.com/someone/status/12');
+    await tester.enterText(field(), 'x.com/someone/status/12');
+    await tester.tap(search);
+    await waitFor(tester, () => tiles.evaluate().length == 2);
+    expect(web.requests, [
+      'https://api.fxtwitter.com/2/status/12',
+      'https://pbs.twimg.com/media/a.jpg?name=orig',
+    ]);
+    await harness.settle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('says so when a link has no picture', (tester) async {
