@@ -1241,6 +1241,8 @@
       "one": "Bookmarked on $n site",
       "other": "Bookmarked on $n sites"
     },
+    "mark": "Mark images bookmarked on other sites",
+    "mark_description": "Shows a bookmark and the other site's icon on the thumbnail. Only the bookmarks on this device are used.",
     "liked_on": {
       "one": "Liked on $n site",
       "other": "Liked on $n sites"

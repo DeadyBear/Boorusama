@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 // Project imports:
 import 'package:boorusama/core/account_sync/providers.dart';
 import 'package:boorusama/core/account_sync/types.dart';
+import 'package:boorusama/core/bookmarks/providers.dart';
 import 'package:boorusama/core/configs/config/providers.dart';
 import 'package:boorusama/core/configs/config/types.dart';
 import 'package:boorusama/core/configs/manage/providers.dart';
@@ -190,6 +191,43 @@ void main() {
     await close();
     expect(liked, isEmpty);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('marks images that are bookmarked on another site', (
+    tester,
+  ) async {
+    final harness = await mount(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(postGrid().first),
+    );
+    final t = appStrings(tester).bookmark_check;
+    Finder mark(int id) => find.descendant(
+      of: postTile(id),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == t.bookmarked_on(n: 1),
+      ),
+    );
+    final siteB = container
+        .read(booruConfigProvider)
+        .firstWhere((e) => e.url == FakeBooruBackend.siteUrlB);
+
+    // On this site there is nothing to point out.
+    await choose(harness, 2, appStrings(tester).post.detail.add_to_bookmark);
+    await container
+        .read(syncSiteProvider(siteB))
+        .bookmark(_post(11, 'b.test', _shared));
+    await harness.pumpUntilFound(mark(1));
+    await harness.settle();
+    expect(mark(2), findsNothing);
+
+    await container
+        .read(markOtherBookmarksProvider.notifier)
+        .set(enabled: false);
+    await harness.settle();
+    expect(mark(1), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
   });
 
   testWidgets('saves on other sites by itself when turned on', (tester) async {

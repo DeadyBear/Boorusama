@@ -73,13 +73,13 @@ final bookmarkCheckProvider = StreamProvider.autoDispose
       final hosts = {
         if (md5 != null)
           for (final bookmark in bookmarks)
-            if (parseMd5(bookmark.md5) == md5) _hostOf(bookmark.sourceUrl),
+            if (parseMd5(bookmark.md5) == md5) siteHostOf(bookmark.sourceUrl),
       };
-      final here = _hostOf(auth.url);
+      final here = siteHostOf(auth.url);
       // One profile for each site, starting with the one of the post.
       final sites = {
         for (final site in ref.read(booruConfigProvider).toList().reversed)
-          _hostOf(site.url): site,
+          siteHostOf(site.url): site,
       };
       final order = [
         if (sites.containsKey(here)) here,
@@ -203,9 +203,3 @@ final bookmarkCheckProvider = StreamProvider.autoDispose
         yield check();
       }
     });
-
-String _hostOf(String url) {
-  final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
-  if (host.isEmpty) return url;
-  return host.startsWith('www.') ? host.substring(4) : host;
-}

@@ -6,6 +6,7 @@ import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:selection_mode/selection_mode.dart';
 
 // Project imports:
+import '../../bookmarks/providers.dart';
 import '../../config_widgets/website_logo.dart';
 import '../../configs/config/types.dart';
 import '../../images/booru_image.dart';
@@ -117,6 +118,17 @@ class _SiteBadges extends StatelessWidget {
     builder: (context, _) => Consumer(
       builder: (context, ref, _) {
         final marks = ref.watchMarks(post);
+        // On a site that isn't among the results.
+        final md5 = md5KeyOf(post);
+        final bookmarkedElsewhere =
+            !marks.bookmarked &&
+            md5 != null &&
+            ref.watch(markOtherBookmarksProvider) &&
+            ref.watch(
+              bookmarkedSitesProvider.select(
+                (sites) => sites.valueOrNull?.containsKey(md5) ?? false,
+              ),
+            );
         final sites = {
           for (final copy in post.copies.all) copy.site.url: copy.site,
         }.values;
@@ -138,10 +150,10 @@ class _SiteBadges extends StatelessWidget {
                     size: 14,
                     color: context.colors.upvoteColor,
                   ),
-                if (marks.bookmarked)
+                if (marks.bookmarked || bookmarkedElsewhere)
                   KurumiIcon(
                     KurumiIcons.bookmark,
-                    filled: true,
+                    filled: marks.bookmarked,
                     size: 14,
                     color: context.colors.upvoteColor,
                   ),

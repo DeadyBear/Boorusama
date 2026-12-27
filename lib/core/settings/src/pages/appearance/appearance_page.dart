@@ -7,6 +7,7 @@ import 'package:kurumi/material.dart';
 
 // Project imports:
 import '../../../../../foundation/platform.dart';
+import '../../../../bookmarks/widgets.dart';
 import '../../../../configs/appearance/types.dart';
 import '../../../../configs/appearance/widgets.dart';
 import '../../../../configs/config/widgets.dart';
@@ -72,6 +73,7 @@ class _AppearancePageState extends ConsumerState<AppearancePage> {
                 notifier.updateSettings(settings.copyWith(listing: value)),
           ),
         ),
+        const MarkOtherBookmarksTile(),
         const Divider(thickness: 1),
         const LayoutSection(),
         if (ref.watch(showPremiumFeatsProvider))

@@ -149,6 +149,7 @@ List<SettingsSearchItem> settingsSearchItems(
       t.result_layout.result_layout: 'infinite scroll pages pagination',
       t.performance.posts_per_page: 'limit count',
       t.appearance.show_scores: 'votes',
+      context.t.bookmark_check.mark: 'icon thumbnail saved elsewhere',
       t.appearance.show_post_list_config_header: 'toolbar',
       t.appearance.blur_explicit_media: 'nsfw hide censor',
       t.image_grid.corner_radius: 'round',

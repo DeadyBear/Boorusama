@@ -6,6 +6,8 @@ import 'package:kurumi/material.dart';
 import 'package:selection_mode/selection_mode.dart';
 
 // Project imports:
+import '../../../../bookmarks/src/data/bookmark_convert.dart';
+import '../../../../bookmarks/widgets.dart';
 import '../../../../boorus/engine/providers.dart';
 import '../../../../configs/config/providers.dart';
 import '../../../../configs/gesture/types.dart';
@@ -94,7 +96,12 @@ class SliverPostGridImageGridItem<T extends Post> extends ConsumerWidget {
       child: Stack(
         children: [
           ImageGridItem(
-            leadingIcons: leadingIcons,
+            leadingIcons: [
+              ...?leadingIcons,
+              // The bookmarks themselves are of many sites.
+              if (post is! BookmarkPost)
+                BookmarkedElsewhereMark(post: post, auth: auth),
+            ],
             borderRadius: BorderRadius.circular(imageBorderRadius),
             isGif: post.isGif,
             isAI: post.isAI,
