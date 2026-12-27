@@ -12,6 +12,7 @@ import '../../../foundation/platform.dart';
 import '../../downloads/path/types.dart';
 import '../../settings/providers.dart';
 import '../zip/providers.dart';
+import '../reminder/widgets.dart';
 import 'providers.dart';
 import 'types.dart';
 
@@ -143,6 +144,7 @@ class AutoBackupSection extends ConsumerWidget {
               const Divider(height: 1),
               const _StatusTile(),
             ],
+            const BackupReminderTile(),
           ],
         ),
       ),

@@ -6,6 +6,7 @@ import 'package:scroll_to_index/scroll_to_index.dart';
 // Project imports:
 import '../../../../foundation/display.dart';
 import '../../../announcements/widgets.dart';
+import '../../../backups/reminder/widgets.dart';
 import '../../../configs/config/providers.dart';
 import '../../../posts/count/widgets.dart';
 import '../../../posts/listing/providers.dart';
@@ -131,6 +132,7 @@ class _HomeFeedState<T extends Post> extends ConsumerState<HomeFeed<T>> {
                 sliverHeaders: [
                   if (barOnTop) searchBar(),
                   const SliverAppAnnouncementBanner(),
+                  const SliverBackupReminder(),
                   ...widget.banners,
                   if (wide)
                     SliverResultHeader(

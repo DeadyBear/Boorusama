@@ -13,6 +13,7 @@ import '../../../foundation/platform.dart';
 import '../../settings/providers.dart';
 import '../auto/providers.dart';
 import '../auto/types.dart';
+import '../reminder/providers.dart';
 import '../sources/providers.dart';
 import '../utils/backup_file_picker.dart';
 import 'bulk_backup_service.dart';
@@ -144,6 +145,13 @@ class BackupNotifier extends AutoDisposeNotifier<BackupState> {
         'Backup.UI',
         'Export completed: ${result.exported.length} exported, ${result.skipped.length} skipped, ${result.failed.length} failed',
       );
+
+      final all = ref.read(backupRegistryProvider).getAllSources();
+      if (result.success &&
+          !result.hasFailures &&
+          all.every((e) => sourceIds.contains(e.id))) {
+        await ref.read(backupReminderStateProvider.notifier).markBackedUp();
+      }
 
       if (context.mounted) {
         _showExportResult(context, result);

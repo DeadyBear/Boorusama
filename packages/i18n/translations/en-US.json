@@ -1891,6 +1891,17 @@
       "last_active": "Last active"
     }
   },
+  "backup_reminder": {
+    "off": "Keep your bookmarks safe",
+    "off_description": "Your bookmarks, followed artists and hidden posts are only on this device. Turn on automatic backup so you don't lose them.",
+    "overdue": "No recent backup",
+    "overdue_description": "Automatic backup is on, but it hasn't worked for a while. Check that the backup folder still exists.",
+    "set_up": "Set up",
+    "open_settings": "Open backup settings",
+    "later": "Later",
+    "never": "Don't remind me",
+    "setting": "Remind me when there is no recent backup"
+  },
   "upstream_updates": {
     "title": "Check for updates",
     "none": "No new changes",
