@@ -5,7 +5,10 @@ import 'package:material_ui/material_ui.dart';
 // Project imports:
 import 'package:boorusama/core/account_sync/providers.dart';
 import 'package:boorusama/core/account_sync/types.dart';
+import 'package:boorusama/core/boorus/booru/types.dart';
+import 'package:boorusama/core/configs/config/types.dart';
 import 'package:boorusama/core/router.dart';
+import 'package:boorusama/core/search/queries/types.dart';
 
 import '../support/boorusama_test_runtime.dart';
 import 'support/app_flow_finders.dart';
@@ -88,4 +91,60 @@ void main() {
     expect(job.status, SyncStatus.finished);
     expect(job.counts, const SyncCounts(bookmarked: 1));
   });
+
+  testWidgets('imports likes of a site that cannot be asked', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1080, 2340)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final harness = await HeadlessAppHarness.mount(
+      tester,
+      booruBackend: FakeBooruBackend(
+        extraLanguages: {BooruType.gelbooruV2: const DefaultQueryLanguage()},
+      ),
+      createRuntime: (b) => b.createRuntime(
+        configs: [
+          b.config,
+          BooruConfig.fromJson({
+            ...b.configB.toJson(),
+            'booruId': BooruType.gelbooruV2.id,
+            'booruIdHint': BooruType.gelbooruV2.id,
+            'login': '42',
+          }),
+        ],
+      ),
+      additionalOverrides: [
+        syncDelayProvider.overrideWithValue((_) async {}),
+        syncSiteProvider.overrideWith((_, _) => _Likes()),
+      ],
+    );
+    await harness.waitForListing(postId: 101);
+    final t = appStrings(tester).remembered_likes;
+
+    GoRouter.of(
+      tester.element(postGrid().first),
+    ).push('/account_sync').ignore();
+    await harness.pumpUntilFound(find.text(t.title));
+    await harness.settle();
+    expect(find.textContaining(t.count(n: 0)), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, t.import));
+    await harness.pumpUntilFound(find.textContaining(t.count(n: 3)));
+    expect(find.widgetWithText(OutlinedButton, t.again), findsOneWidget);
+    expect(find.textContaining(t.incomplete), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _Likes extends Fake implements SyncSite {
+  @override
+  Duration get pace => Duration.zero;
+
+  @override
+  Future<List<SyncItem>> likes(int page) async => [
+    if (page == 1)
+      for (var id = 1; id <= 3; id++) (postId: id, md5: null),
+  ];
 }

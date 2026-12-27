@@ -36,7 +36,8 @@ String importEffect(BuildContext context, String id) {
     'favorite_tags' ||
     'blacklisted_tags' ||
     'hidden_posts' ||
-    'followed_artists' => t.merge,
+    'followed_artists' ||
+    'liked_posts' => t.merge,
     _ => '',
   };
 }

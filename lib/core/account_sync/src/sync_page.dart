@@ -15,6 +15,7 @@ import '../../configs/config/types.dart';
 import '../../configs/manage/providers.dart';
 import '../../save_everywhere/widgets.dart';
 import '../../settings/widgets.dart';
+import '../../posts/favorites/src/widgets/remembered_likes_card.dart';
 import 'sync_job.dart';
 import 'sync_notifier.dart';
 
@@ -73,6 +74,7 @@ class _SyncPageState extends ConsumerState<SyncPage> {
               ],
             ),
           ),
+          const RememberedLikesCard(),
           if (job != null) ...[
             _ProgressCard(job: job),
             const SizedBox(height: 16),

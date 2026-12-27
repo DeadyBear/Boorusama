@@ -12,6 +12,7 @@ import '../../boorus/engine/types.dart';
 import '../../configs/config/types.dart';
 import '../../errors/types.dart';
 import '../../multi_search/types.dart';
+import '../../posts/favorites/providers.dart';
 import '../../posts/favorites/src/data/providers.dart';
 import '../../posts/post/providers.dart';
 import '../../posts/post/types.dart';
@@ -75,6 +76,9 @@ class BooruSyncSite implements SyncSite {
       throw const SyncFailure(SyncFailureReason.unauthorized);
     }
     final posts = await _run(request);
+    _ref.read(favoritesProvider(_auth).notifier).remember([
+      for (final post in posts) post.id,
+    ]);
 
     return [for (final post in posts) (postId: post.id, md5: md5KeyOf(post))];
   });

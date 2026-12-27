@@ -248,6 +248,12 @@ List<SettingsSearchItem> settingsSearchItems(
       (_, ref) => goToSyncPage(ref),
     ),
     elsewhere(
+      context.t.remembered_likes.title,
+      context.t.account_sync.title,
+      'favorite heart import gelbooru rule34',
+      (_, ref) => goToSyncPage(ref),
+    ),
+    elsewhere(
       multi.blacklists.title,
       multi.title,
       'hide tags filter blacklist',

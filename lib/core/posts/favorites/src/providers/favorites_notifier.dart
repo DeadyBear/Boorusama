@@ -1,13 +1,20 @@
+// Dart imports:
+import 'dart:async';
+
 // Package imports:
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:foundation/foundation.dart';
 
 // Project imports:
 import '../../../../configs/config/types.dart';
+import '../../../../configs/manage/providers.dart';
 import '../../../../save_everywhere/providers.dart';
 import '../../../post/types.dart';
 import '../data/providers.dart';
 import '../types/types.dart';
+import 'liked_posts.dart';
+import 'likes_import.dart';
 
 final favoritesProvider =
     NotifierProvider.family<
@@ -57,7 +64,53 @@ class FavoritesNotifier
     extends FamilyNotifier<IMap<int, bool>, BooruConfigAuth> {
   @override
   IMap<int, bool> build(BooruConfigAuth arg) {
-    return <int, bool>{}.lock;
+    final account = likesAccountOf(arg);
+    if (account == null) return <int, bool>{}.lock;
+
+    var disposed = false;
+    ref.onDispose(() => disposed = true);
+    unawaited(
+      Future.microtask(() async {
+        if (!disposed) await _catchUp();
+      }),
+    );
+    return {
+      for (final id in ref.read(likedPostsProvider(account)).ids) id: true,
+    }.lock;
+  }
+
+  /// Keeps the likes of sites that can't be asked about them.
+  LikedPostsNotifier? get _memory => switch (likesAccountOf(arg)) {
+    final account? => ref.read(likedPostsProvider(account).notifier),
+    null => null,
+  };
+
+  Future<void> _catchUp() async {
+    final site = ref
+        .read(booruConfigProvider)
+        .firstWhereOrNull((e) => e.auth == arg);
+    if (site == null) return;
+    await ref.read(likesImportProvider(site.id).notifier).catchUp();
+  }
+
+  /// Notes posts that turned out to be liked.
+  void remember(Iterable<int> postIds) {
+    if (postIds.every((id) => state[id] ?? false)) return;
+    state = state.addAll({for (final id in postIds) id: true}.lock);
+    _memory?.add(postIds);
+  }
+
+  /// Takes over the likes that were read from the site.
+  void finishImport(ISet<int> postIds) {
+    final memory = _memory;
+    if (memory == null) return;
+
+    memory.finishImport(ids: postIds);
+    final liked = ref.read(likedPostsProvider(memory.arg)).ids;
+    state = {
+      for (final id in state.keys) id: false,
+      for (final id in liked) id: true,
+    }.lock;
   }
 
   FavoriteRepository get repo => ref.read(favoriteRepoProvider(arg));
@@ -113,6 +166,8 @@ class FavoritesNotifier
     if (status != AddFavoriteStatus.success &&
         status != AddFavoriteStatus.alreadyExists) {
       state = state.add(postId, false);
+    } else {
+      _memory?.add([postId]);
     }
 
     return status;
@@ -132,6 +187,8 @@ class FavoritesNotifier
     }
     if (!success) {
       state = state.add(postId, true);
+    } else {
+      _memory?.remove(postId);
     }
 
     return success;
@@ -147,12 +204,19 @@ class FavoritesNotifier
     bool Function(T post)? selfFavorited,
   }) {
     final data = state.unlock;
+    final memory = _memory;
 
     for (final post in posts) {
       final favorited = selfFavorited != null ? selfFavorited(post) : false;
+      // Posts of these sites don't say whether they are liked.
+      if (!favorited && memory != null && (data[post.id] ?? false)) continue;
       data[post.id] = favorited;
     }
 
     state = data.lock;
+    memory?.add([
+      for (final post in posts)
+        if (data[post.id] ?? false) post.id,
+    ]);
   }
 }

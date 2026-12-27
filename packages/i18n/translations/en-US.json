@@ -1233,6 +1233,21 @@
     "key_label": "API key",
     "get_key": "Get a key"
   },
+  "remembered_likes": {
+    "title": "Remember likes",
+    "description": "These sites don't tell the app which posts you liked, so it keeps a list on this device. Import your likes once to fill it.",
+    "count": {
+      "one": "$n like remembered",
+      "other": "$n likes remembered"
+    },
+    "incomplete": "Older likes are missing until you import them",
+    "imported": "Last checked: ${time}",
+    "reading": "Reading your likes: ${n} so far. Keep the app open.",
+    "failed": "Your likes couldn't be read. Check the user ID in that profile and try again.",
+    "import": "Import",
+    "again": "Import again",
+    "stop": "Stop"
+  },
   "bookmark_check": {
     "entry": "Check bookmarks and likes",
     "title": "This image on your sites",

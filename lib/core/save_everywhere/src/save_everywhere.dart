@@ -14,6 +14,7 @@ import '../../configs/config/types.dart';
 import '../../configs/manage/providers.dart';
 import '../../multi_search/providers.dart';
 import '../../multi_search/types.dart';
+import '../../posts/favorites/providers.dart';
 import '../../posts/post/types.dart';
 import 'save_everywhere_feedback.dart';
 import 'save_everywhere_settings.dart';
@@ -152,7 +153,11 @@ class SaveEverywhere {
     );
     if (liked != null) return liked;
 
-    return _ref.read(syncStoreProvider).hadLike(site.id, post.id) ? true : null;
+    // Once all likes were read, the ones that are missing aren't there.
+    final account = likesAccountOf(site.auth);
+    final knowsAll =
+        account != null && _ref.read(likedPostsProvider(account)).complete;
+    return knowsAll ? false : null;
   }
 
   Future<List<String>> _md5sOf(BooruConfig? source, List<Post> posts) async {

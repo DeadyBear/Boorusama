@@ -244,6 +244,7 @@ void main() {
           'hidden_posts',
           'followed_artists',
           'choices',
+          'liked_posts',
           'bookmarks',
           'search_histories',
           'downloads',

@@ -12,6 +12,7 @@ import 'downloads_source.dart';
 import 'favorite_tags_source.dart';
 import 'followed_artists_source.dart';
 import 'hidden_posts_source.dart';
+import 'liked_posts_source.dart';
 import 'search_history_source.dart';
 import 'settings_source.dart';
 
@@ -55,6 +56,10 @@ final choicesBackupSourceProvider = Provider<BackupDataSource>((ref) {
   return ChoicesBackupSource(ref);
 });
 
+final likedPostsBackupSourceProvider = Provider<BackupDataSource>((ref) {
+  return LikedPostsBackupSource(ref);
+});
+
 final backupRegistryProvider = Provider<BackupRegistry>((ref) {
   final registry = BackupRegistry()
     ..register(ref.read(booruConfigsBackupSourceProvider))
@@ -66,6 +71,7 @@ final backupRegistryProvider = Provider<BackupRegistry>((ref) {
     ..register(ref.read(hiddenPostsBackupSourceProvider))
     ..register(ref.read(followedArtistsBackupSourceProvider))
     ..register(ref.read(choicesBackupSourceProvider))
+    ..register(ref.read(likedPostsBackupSourceProvider))
     ..register(ref.read(bookmarksBackupSourceProvider));
   return registry;
 });
@@ -81,5 +87,6 @@ final allBackupSourcesProvider = Provider<void>((ref) {
     ..watch(hiddenPostsBackupSourceProvider)
     ..watch(followedArtistsBackupSourceProvider)
     ..watch(choicesBackupSourceProvider)
+    ..watch(likedPostsBackupSourceProvider)
     ..watch(bookmarksBackupSourceProvider);
 });
