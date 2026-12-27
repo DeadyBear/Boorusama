@@ -1233,6 +1233,24 @@
     "key_label": "API key",
     "get_key": "Get a key"
   },
+  "bookmark_check": {
+    "entry": "Check bookmarks on all sites",
+    "title": "Bookmarks of this image",
+    "bookmarked_on": {
+      "zero": "Not bookmarked on any site",
+      "one": "Bookmarked on $n site",
+      "other": "Bookmarked on $n sites"
+    },
+    "bookmarked": "Bookmarked",
+    "not_bookmarked": "Not bookmarked",
+    "missing": "This site doesn't have the image",
+    "failed": "Not bookmarked, but the site couldn't be asked",
+    "looking": "Not bookmarked. Looking for the image…",
+    "without_md5": "This image has no MD5, so only this site could be checked.",
+    "note": "Finds the exact same file. A resized or edited copy counts as another image.",
+    "add": "Bookmark",
+    "error": "Your bookmarks couldn't be read"
+  },
   "save_everywhere": {
     "title": "Save everywhere",
     "entry": "Like and bookmark a post on your other sites too",

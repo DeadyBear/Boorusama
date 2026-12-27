@@ -141,6 +141,10 @@ class DanbooruPostContextMenu extends ConsumerWidget {
           post: post,
           feedbackContext: feedbackContext,
         ),
+        BookmarkCheckContextMenuTile(
+          post: post,
+          feedbackContext: feedbackContext,
+        ),
         ImageSearchContextMenuTile(post: post),
         HidePostContextMenuTile(
           post: post,

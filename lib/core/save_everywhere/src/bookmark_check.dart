@@ -1,0 +1,160 @@
+// Dart imports:
+import 'dart:async';
+
+// Package imports:
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+// Project imports:
+import '../../bookmarks/providers.dart';
+import '../../bookmarks/types.dart';
+import '../../configs/config/types.dart';
+import '../../configs/manage/providers.dart';
+import '../../multi_search/types.dart';
+import '../../posts/post/types.dart';
+import 'save_everywhere.dart';
+
+enum BookmarkCheckStatus {
+  bookmarked,
+
+  /// The site has the image, or is the one it was picked on.
+  notBookmarked,
+  looking,
+  missing,
+  failed,
+}
+
+/// Whether an image is bookmarked on one site.
+typedef SiteBookmarkCheck = ({
+  /// Null for a bookmark of a site without a profile.
+  BooruConfig? site,
+  String name,
+  BookmarkCheckStatus status,
+
+  /// The image on that site, to bookmark it there.
+  Post? post,
+});
+
+typedef BookmarkCheck = ({List<SiteBookmarkCheck> sites, bool withoutMd5});
+
+/// Looks for bookmarks of the same image on every site. The bookmarks come
+/// first, as sites take a moment to say whether they have the image.
+final bookmarkCheckProvider = StreamProvider.autoDispose
+    .family<BookmarkCheck, (BooruConfigAuth, Post)>((ref, params) async* {
+      final (auth, post) = params;
+      var cancelled = false;
+      ref.onDispose(() => cancelled = true);
+
+      final saver = ref.read(saveEverywhereProvider);
+      final repo = await ref.read(bookmarkRepoProvider.future);
+      final bookmarks = await repo.getAllBookmarksOrEmpty(
+        imageUrlResolver: (booruId) =>
+            ref.read(bookmarkUrlResolverProvider(booruId)),
+      );
+      final md5 = await saver.md5Of(auth, post);
+      if (cancelled) return;
+
+      final ids = {for (final bookmark in bookmarks) bookmark.uniqueId};
+      bool isSaved(BooruConfigAuth site, Post post) =>
+          ids.contains(BookmarkUniqueId.fromPost(post, site.booruIdHint));
+
+      final hosts = {
+        if (md5 != null)
+          for (final bookmark in bookmarks)
+            if (parseMd5(bookmark.md5) == md5) _hostOf(bookmark.sourceUrl),
+      };
+      final here = _hostOf(auth.url);
+      // One profile for each site, starting with the one of the post.
+      final sites = {
+        for (final site in ref.read(booruConfigProvider).toList().reversed)
+          _hostOf(site.url): site,
+      };
+      final order = [
+        if (sites.containsKey(here)) here,
+        ...sites.keys.where((e) => e != here).toList().reversed,
+      ];
+
+      final results = <String, SiteBookmarkCheck>{
+        for (final host in order)
+          host: (
+            site: sites[host],
+            name: sites[host]!.name,
+            status: switch (host) {
+              _
+                  when hosts.contains(host) ||
+                      (host == here && isSaved(auth, post)) =>
+                BookmarkCheckStatus.bookmarked,
+              _ when host == here => BookmarkCheckStatus.notBookmarked,
+              _ => BookmarkCheckStatus.looking,
+            },
+            post: host == here ? post : null,
+          ),
+        for (final host in hosts)
+          if (!sites.containsKey(host))
+            host: (
+              site: null,
+              name: host,
+              status: BookmarkCheckStatus.bookmarked,
+              post: null,
+            ),
+      };
+      if (md5 == null) {
+        results.removeWhere(
+          (_, e) => e.status == BookmarkCheckStatus.looking,
+        );
+      }
+
+      BookmarkCheck check() =>
+          (sites: results.values.toList(), withoutMd5: md5 == null);
+      yield check();
+
+      final unknown = results.keys
+          .where((e) => results[e]!.status == BookmarkCheckStatus.looking)
+          .toList();
+      if (md5 == null || unknown.isEmpty) return;
+
+      final updates = StreamController<void>();
+      ref.onDispose(updates.close);
+      unawaited(
+        Future.wait([
+          for (final host in unknown)
+            () async {
+              final site = sites[host]!;
+              Post? found;
+              BookmarkCheckStatus status;
+              try {
+                found = await saver
+                    .findOn(site, md5)
+                    .timeout(const Duration(seconds: 30));
+                status = switch (found) {
+                  null => BookmarkCheckStatus.missing,
+                  // Older bookmarks may not have an MD5.
+                  final post when isSaved(site.auth, post) =>
+                    BookmarkCheckStatus.bookmarked,
+                  _ => BookmarkCheckStatus.notBookmarked,
+                };
+              } catch (_) {
+                status = BookmarkCheckStatus.failed;
+              }
+              if (cancelled) return;
+              results[host] = (
+                site: site,
+                name: site.name,
+                status: status,
+                post: found,
+              );
+              updates.add(null);
+            }(),
+        ]).whenComplete(() {
+          if (!cancelled) updates.close();
+        }),
+      );
+      await for (final _ in updates.stream) {
+        yield check();
+      }
+    });
+
+String _hostOf(String url) {
+  final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
+  if (host.isEmpty) return url;
+  return host.startsWith('www.') ? host.substring(4) : host;
+}

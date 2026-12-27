@@ -129,6 +129,19 @@ class SaveEverywhere {
     );
   }
 
+  /// The MD5 of [post], asking its site if the listing didn't have it.
+  Future<String?> md5Of(BooruConfigAuth auth, Post post) async =>
+      (await _md5sOf(_configOf(auth), [post])).firstOrNull;
+
+  /// The post with the same image on [site]. Null if it has none.
+  Future<Post?> findOn(BooruConfig site, String md5) async =>
+      _found[(site.id, md5)] ??
+      await _queueOf(site).run((request) async {
+        final post = (await request((e) => e.findByMd5([md5])))[md5];
+        if (post != null) _found[(site.id, md5)] = post;
+        return post;
+      });
+
   Future<List<String>> _md5sOf(BooruConfig? source, List<Post> posts) async {
     final md5s = <String>{};
 

@@ -135,6 +135,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('checks where an image is bookmarked', (tester) async {
+    final harness = await mount(tester);
+    final t = appStrings(tester).bookmark_check;
+    final sheet = find.byType(BookmarkCheckSheet);
+    Future<void> close() async {
+      await tester.binding.handlePopRoute();
+      await harness.settle();
+      expect(sheet, findsNothing);
+    }
+
+    // The other site has the image, so it can be bookmarked there.
+    await choose(harness, 1, t.entry);
+    await harness.pumpUntilFound(sheet);
+    await harness.pumpUntil(
+      () => find.text(t.not_bookmarked).evaluate().length == 2,
+    );
+    expect(find.text(t.bookmarked_on(n: 0)), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, t.add).last);
+    await harness.pumpUntilFound(find.text(t.bookmarked));
+    expect(bookmarkIds(), [11]);
+    expect(find.text(t.bookmarked_on(n: 1)), findsOneWidget);
+    await close();
+
+    // Known from the bookmark itself the next time.
+    final container = ProviderScope.containerOf(
+      tester.element(postGrid().first),
+    );
+    final siteB = container
+        .read(booruConfigProvider)
+        .firstWhere((e) => e.url == FakeBooruBackend.siteUrlB);
+    final other = container.read(syncSiteProvider(siteB)) as _OtherSite;
+    final lookups = other.lookups;
+    await choose(harness, 1, t.entry);
+    await harness.pumpUntilFound(find.text(t.bookmarked));
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'Headless Booru B'),
+        matching: find.text(t.bookmarked),
+      ),
+      findsOneWidget,
+    );
+    expect(other.lookups, lookups);
+    await close();
+
+    await choose(harness, 2, t.entry);
+    await harness.pumpUntilFound(find.text(t.missing));
+    await close();
+    expect(liked, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('saves on other sites by itself when turned on', (tester) async {
     final harness = await mount(tester);
     final post = appStrings(tester).post;
