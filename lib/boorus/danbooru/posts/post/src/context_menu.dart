@@ -6,6 +6,7 @@ import 'package:kurumi/material.dart';
 import 'package:selection_mode/selection_mode.dart';
 
 // Project imports:
+import '../../../../../core/images/manual_loading.dart';
 import '../../../../../core/following/widgets.dart';
 import '../../../../../core/bookmarks/providers.dart';
 import '../../../../../core/bookmarks/types.dart';
@@ -77,6 +78,7 @@ class DanbooruPostContextMenu extends ConsumerWidget {
             ]
           : null,
       menuItemsBuilder: (context) => [
+        LoadImageContextMenuTile(post: post),
         KurumiContextMenuTile(
           title: context.t.download.download,
           onTap: () {

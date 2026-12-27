@@ -6,6 +6,7 @@ import 'package:kurumi/material.dart';
 import 'package:selection_mode/selection_mode.dart';
 
 // Project imports:
+import '../../../../images/manual_loading.dart';
 import '../../../../bookmarks/src/data/bookmark_convert.dart';
 import '../../../../bookmarks/widgets.dart';
 import '../../../../boorus/engine/providers.dart';
@@ -125,7 +126,7 @@ class SliverPostGridImageGridItem<T extends Post> extends ConsumerWidget {
                       onTap?.call();
                     }
                   },
-            image: image,
+            image: MediaScope(mediaKey: thumbnailKeyOf(post), child: image),
             isAnimated: post.isAnimated,
             isTranslated: post.isTranslated,
             hasComments: post.hasComment,

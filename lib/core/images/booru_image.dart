@@ -16,6 +16,7 @@ import '../environment/providers.dart';
 import '../http/client/providers.dart';
 import '../settings/providers.dart';
 import 'image_quality.dart';
+import 'manual_loading.dart';
 import 'providers.dart';
 
 const _defaultRadius = BorderRadius.all(Radius.circular(8));
@@ -74,6 +75,23 @@ class BooruImage extends ConsumerWidget {
         aspectRatio: forceCover || fit == BoxFit.contain ? null : aspectRatio,
         borderRadius: borderRadius ?? _defaultRadius,
       );
+    }
+
+    if (ref.watch(manualImageLoadingProvider) && imageUrl.isNotEmpty) {
+      final scope = MediaScope.maybeOf(context);
+      final key = scope == null ? imageUrl : scope.mediaKey;
+      final requested =
+          key == null ||
+          ref.watch(requestedMediaProvider.select((e) => e.contains(key)));
+      if (!requested) {
+        return ManualLoadPlaceholder(
+          aspectRatio: forceCover || fit == BoxFit.contain ? null : aspectRatio,
+          borderRadius: borderRadius ?? _defaultRadius,
+          onLoad: scope == null
+              ? () => ref.read(requestedMediaProvider.notifier).load([key])
+              : null,
+        );
+      }
     }
 
     final dio = ref.watch(dioForWidgetProvider(config));

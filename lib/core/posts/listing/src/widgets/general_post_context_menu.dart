@@ -6,6 +6,7 @@ import 'package:kurumi/material.dart';
 import 'package:selection_mode/selection_mode.dart';
 
 // Project imports:
+import '../../../../images/manual_loading.dart';
 import '../../../../following/widgets.dart';
 import '../../../../../foundation/url_launcher.dart';
 import '../../../../bookmarks/providers.dart';
@@ -76,6 +77,7 @@ class GeneralPostContextMenu extends ConsumerWidget {
           post: post,
           posts: () => controller.items,
           menuItemsBuilder: (context) => [
+            LoadImageContextMenuTile(post: post),
             KurumiContextMenuTile(
               title: context.t.download.download,
               onTap: () {

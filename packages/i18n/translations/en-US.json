@@ -1248,6 +1248,13 @@
     "again": "Import again",
     "stop": "Stop"
   },
+  "manual_images": {
+    "setting": "Load images only when I ask",
+    "setting_description": "Nothing is loaded until you hold a post and tap Load image, or tap Load on an open post. Loaded images stay until you close the app.",
+    "load": "Load image",
+    "load_video": "Load video",
+    "load_all": "Load all thumbnails"
+  },
   "bookmark_check": {
     "entry": "Check bookmarks and likes",
     "title": "This image on your sites",

@@ -9,6 +9,7 @@ import 'package:kurumi/material.dart';
 import 'package:selection_mode/selection_mode.dart';
 
 // Project imports:
+import '../../images/manual_loading.dart';
 import '../../../foundation/url_launcher.dart';
 import '../../bookmarks/providers.dart';
 import '../../configs/config/providers.dart';
@@ -366,6 +367,7 @@ class _MarkTiles extends ConsumerWidget {
           title: marks.hidden ? t.action.unhide : t.action.hide,
           onTap: () => commands.toggleHidden(post, hidden: marks.hidden),
         ),
+        LoadImageContextMenuTile(post: post),
         BookmarkCheckContextMenuTile(
           post: post.primary.post,
           config: post.primary.site.auth,

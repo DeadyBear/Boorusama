@@ -10,6 +10,7 @@ import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:selection_mode/selection_mode.dart';
 
 // Project imports:
+import '../../../../images/manual_loading.dart';
 import '../../../../../foundation/html.dart';
 import '../../../../boorus/engine/providers.dart';
 import '../../../../configs/config/providers.dart';
@@ -464,6 +465,7 @@ class _GridHeader<T extends Post> extends ConsumerWidget {
                     ? Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          LoadAllImagesButton(posts: () => controller.items),
                           const HideBookmarkedButton(),
                           PostGridConfigIconButton(
                             postController: controller,

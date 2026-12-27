@@ -6,6 +6,7 @@ import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:selection_mode/selection_mode.dart';
 
 // Project imports:
+import '../../images/manual_loading.dart';
 import '../../bookmarks/providers.dart';
 import '../../config_widgets/website_logo.dart';
 import '../../configs/config/types.dart';
@@ -87,16 +88,21 @@ class MultiSearchGridItem extends ConsumerWidget {
                     ),
               leadingIcons: [_SiteBadges(post: post)],
               quickActionButton: MultiSearchThumbnailButtons(post: post),
-              image: BooruImage(
-                config: auth,
-                aspectRatio: media.aspectRatio,
-                imageUrl: media.url,
-                borderRadius: BorderRadius.circular(radius),
-                forceCover: listType == ImageListType.standard,
-                fit: listType == ImageListType.classic ? BoxFit.contain : null,
-                placeholderUrl: media.placeholderUrl,
-                placeholderAspectRatio: media.placeholderAspectRatio,
-                placeholderFit: media.placeholderFit,
+              image: MediaScope(
+                mediaKey: thumbnailKeyOf(post),
+                child: BooruImage(
+                  config: auth,
+                  aspectRatio: media.aspectRatio,
+                  imageUrl: media.url,
+                  borderRadius: BorderRadius.circular(radius),
+                  forceCover: listType == ImageListType.standard,
+                  fit: listType == ImageListType.classic
+                      ? BoxFit.contain
+                      : null,
+                  placeholderUrl: media.placeholderUrl,
+                  placeholderAspectRatio: media.placeholderAspectRatio,
+                  placeholderFit: media.placeholderFit,
+                ),
               ),
             ),
           ),

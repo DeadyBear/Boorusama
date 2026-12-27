@@ -6,6 +6,7 @@ import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
+import '../../../../images/manual_loading.dart';
 import '../../../../../foundation/platform.dart';
 import '../../../../bookmarks/widgets.dart';
 import '../../../../configs/appearance/types.dart';
@@ -74,6 +75,7 @@ class _AppearancePageState extends ConsumerState<AppearancePage> {
           ),
         ),
         const MarkOtherBookmarksTile(),
+        const ManualImageLoadingTile(),
         const Divider(thickness: 1),
         const LayoutSection(),
         if (ref.watch(showPremiumFeatsProvider))

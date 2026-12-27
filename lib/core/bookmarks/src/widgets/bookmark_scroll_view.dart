@@ -9,6 +9,7 @@ import 'package:selection_mode/selection_mode.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 
 // Project imports:
+import '../../../images/manual_loading.dart';
 import '../../../../foundation/info/package_info.dart';
 import '../../../../foundation/loggers.dart';
 import '../../../../foundation/url_launcher.dart';
@@ -182,9 +183,15 @@ class _BookmarkScrollViewState extends ConsumerState<BookmarkScrollView> {
                       ),
                     ),
                   ),
-                  PostGridConfigIconButton(
-                    postController: controller,
-                    showBlacklist: false,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      LoadAllImagesButton(posts: () => controller.items),
+                      PostGridConfigIconButton(
+                        postController: controller,
+                        showBlacklist: false,
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -341,6 +348,7 @@ class BookmarkContextMenu extends ConsumerWidget {
 
     return KurumiContextMenu(
       menuItemsBuilder: (_) => [
+        LoadImageContextMenuTile(post: post),
         KurumiContextMenuTile(
           title: context.t.download.download,
           onTap: () => ref.bookmarks.downloadBookmarks(

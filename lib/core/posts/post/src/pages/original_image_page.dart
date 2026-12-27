@@ -11,6 +11,7 @@ import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
+import '../../../../images/manual_loading.dart';
 import '../../../../../foundation/mobile.dart';
 import '../../../../../foundation/platform.dart';
 import '../../../../configs/config/providers.dart';
@@ -267,24 +268,26 @@ class __ImageViewerState extends ConsumerState<_ImageViewer> {
 
   @override
   Widget build(BuildContext context) {
-    return BooruImage(
-      config: ref.watchConfigAuth,
-      imageUrl: widget.imageUrl,
-      controller: _controller,
-      borderRadius: BorderRadius.zero,
-      aspectRatio: widget.aspectRatio,
-      imageHeight: widget.contentSize?.height,
-      imageWidth: widget.contentSize?.width,
-      forceFill: true,
-      placeholderWidget: ValueListenableBuilder(
-        valueListenable: _controller.progress,
-        builder: (context, progress, child) {
-          return Center(
-            child: CircularProgressIndicator(
-              value: progress,
-            ),
-          );
-        },
+    return MediaScope.requested(
+      child: BooruImage(
+        config: ref.watchConfigAuth,
+        imageUrl: widget.imageUrl,
+        controller: _controller,
+        borderRadius: BorderRadius.zero,
+        aspectRatio: widget.aspectRatio,
+        imageHeight: widget.contentSize?.height,
+        imageWidth: widget.contentSize?.width,
+        forceFill: true,
+        placeholderWidget: ValueListenableBuilder(
+          valueListenable: _controller.progress,
+          builder: (context, progress, child) {
+            return Center(
+              child: CircularProgressIndicator(
+                value: progress,
+              ),
+            );
+          },
+        ),
       ),
     );
   }

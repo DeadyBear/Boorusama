@@ -14,6 +14,7 @@ import '../../../../developer_options/blocked_media_placeholder.dart';
 import '../../../../developer_options/providers.dart';
 import '../../../../http/client/providers.dart';
 import '../../../../images/booru_image.dart';
+import '../../../../images/manual_loading.dart';
 import '../../../../settings/providers.dart';
 import '../../../../settings/routes.dart';
 import '../../../../videos/cache/providers.dart';
@@ -58,7 +59,6 @@ class PostMedia<T extends Post> extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final details = PostDetails.of<T>(context);
     final heroTag = switch (post.pageIndex) {
       0 => '${post.id}_hero',
       _ => null,
@@ -78,6 +78,30 @@ class PostMedia<T extends Post> extends ConsumerWidget {
       );
     }
 
+    if (ref.watch(manualImageLoadingProvider)) {
+      final key = fullKeyOf(post);
+      if (!ref.watch(
+        requestedMediaProvider.select((e) => e.contains(key)),
+      )) {
+        return ManualLoadPlaceholder(
+          aspectRatio: post.isVideo
+              ? videoAspectRatioBuilder?.call(post) ??
+                    post.effectiveVideoAspectRatio
+              : mediaAspectRatioBuilder?.call(post) ??
+                    post.effectiveSampleAspectRatio,
+          borderRadius: BorderRadius.zero,
+          isVideo: post.isVideo,
+          onLoad: () =>
+              ref.read(requestedMediaProvider.notifier).loadPost(post),
+        );
+      }
+    }
+
+    return MediaScope.requested(child: _buildMedia(context, ref, heroTag));
+  }
+
+  Widget _buildMedia(BuildContext context, WidgetRef ref, String? heroTag) {
+    final details = PostDetails.of<T>(context);
     final playback = details.controller;
     if (post.isVideo &&
         !playback.autoPlayVideos &&

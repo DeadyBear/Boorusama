@@ -7,6 +7,7 @@ import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
+import '../../images/manual_loading.dart';
 import '../../../foundation/info/package_info.dart';
 import '../../blacklists/providers.dart';
 import '../../bookmarks/providers.dart';
@@ -33,6 +34,7 @@ final Map<String, ProviderOrFamily> _choices = {
   kMultiSearchThumbnailActionsKey: multiSearchThumbnailActionsProvider,
   kMultiSearchTranslationKey: translationSettingsProvider,
   kFindBiggerCopiesKey: findBiggerCopiesProvider,
+  kManualImageLoadingKey: manualImageLoadingProvider,
   kMergeBookmarksKey: mergeBookmarksProvider,
   kMarkOtherBookmarksKey: markOtherBookmarksProvider,
   kSaveEverywhereKey: saveEverywhereSettingsProvider,
