@@ -33,6 +33,7 @@ void main() {
     WidgetTester tester, {
     List<String> followed = const [],
     Map<String, int> seen = const {},
+    List<ArtistSuggestion> suggestions = const [],
   }) async {
     tester.view
       ..physicalSize = const Size(1080, 2340)
@@ -99,6 +100,13 @@ void main() {
       },
       additionalOverrides: [
         miscDataStoreProvider.overrideWithValue(store),
+        artistSuggestionsProvider.overrideWith(
+          (_) => Stream.value((
+            artists: suggestions,
+            done: true,
+            incomplete: false,
+          )),
+        ),
         tagExtractorProvider.overrideWith(
           (ref, config) => TagExtractorBuilder(
             siteHost: config.url,
@@ -206,10 +214,6 @@ void main() {
     expect(find.text(t.slow_site), findsOneWidget);
     fake.requests.clear();
     await tester.tap(find.byType(CheckboxListTile).first);
-    await harness.pumpUntil(
-      () => fake.postRequests.any((e) => e.siteUrl == FakeBooruBackend.siteUrl),
-    );
-    await harness.settle();
     await tester.ensureVisible(find.text(t.unfollow_short).first);
     await harness.settle();
     await tester.tap(find.text(t.unfollow_short).first);
@@ -218,6 +222,43 @@ void main() {
       containerOf(tester).read(followedArtistsProvider).map((e) => e.name),
       ['some_artist'],
     );
+    // The feed waits until the user is done.
+    expect(fake.postRequests, isEmpty);
+    await tester.binding.handlePopRoute();
+    await harness.pumpUntil(
+      () => fake.postRequests.any((e) => e.siteUrl == FakeBooruBackend.siteUrl),
+    );
+    expect(fake.postQueries.toSet(), {'some_artist'});
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('suggests artists to follow', (tester) async {
+    final harness = await mount(
+      tester,
+      suggestions: const [
+        ArtistSuggestion('some_artist', bookmarks: 4),
+        ArtistSuggestion('other', bookmarks: 1),
+      ],
+    );
+    final t = appStrings(tester).following;
+
+    await openFeed(tester, harness);
+    await tester.tap(find.widgetWithText(FilledButton, t.suggestions.title));
+    await harness.pumpUntilFound(find.byType(SuggestedArtistsPage));
+    await harness.settle();
+    expect(find.text(t.suggestions.bookmarks(n: 4)), findsOneWidget);
+
+    await tester.tap(find.byTooltip(t.suggestions.dismiss).last);
+    await harness.settle();
+    expect(find.text('other'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, t.follow_short));
+    await harness.settle();
+    expect(find.text(t.unfollow_short), findsOneWidget);
+
+    // The feed has the artist after going back.
+    await tester.binding.handlePopRoute();
+    await harness.pumpUntil(() => tiles.evaluate().length == 1);
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
   });

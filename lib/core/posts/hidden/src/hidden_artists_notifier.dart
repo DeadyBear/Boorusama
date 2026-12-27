@@ -24,6 +24,11 @@ const _kNotArtists = {
   'unknown_artist',
 };
 
+/// Whether an artist tag stands for a person.
+bool namesArtist(String tag) => !_kNotArtists.contains(_normalize(tag));
+
+String _normalize(String tag) => tag.toLowerCase().replaceAll(' ', '_');
+
 /// Artists hidden with the hide button and still in the global blacklist.
 ///
 /// The blacklist does the hiding, so it works on every site and can be edited
@@ -131,10 +136,8 @@ class ArtistFinder {
 
     return {
       for (final artist in artists)
-        if (artist.isNotEmpty && !_kNotArtists.contains(_normalize(artist)))
+        if (artist.isNotEmpty && namesArtist(artist))
           spelling[_normalize(artist)] ?? artist,
     };
   }
-
-  String _normalize(String tag) => tag.toLowerCase().replaceAll(' ', '_');
 }

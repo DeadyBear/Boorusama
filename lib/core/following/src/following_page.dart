@@ -14,6 +14,7 @@ import 'followed_artists.dart';
 import 'following_session.dart';
 import 'following_settings.dart';
 import 'following_sheet.dart';
+import 'routes.dart';
 
 /// New posts of the followed artists.
 class FollowingPage extends ConsumerStatefulWidget {
@@ -29,11 +30,23 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
   /// Shows only this artist.
   String? _selected;
 
+  /// Whether artists or sites changed while another page was on top.
+  var _outdated = false;
+
   @override
   void initState() {
     super.initState();
     _session = _createSession();
     unawaited(ref.read(artistNameResolverProvider).resolve());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_outdated && (ModalRoute.isCurrentOf(context) ?? true)) {
+      _outdated = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _restart());
+    }
   }
 
   @override
@@ -69,6 +82,15 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
   }
 
+  /// Waits until the user is back, as they often change several at once.
+  void _onChanged() {
+    if (ModalRoute.isCurrentOf(context) ?? true) {
+      _restart();
+    } else {
+      _outdated = true;
+    }
+  }
+
   void _select(String? artist) {
     if (artist == _selected) return;
     _selected = artist;
@@ -84,14 +106,14 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
         followedArtistsProvider.select(
           (artists) => names.hash([for (final e in artists) e.name]),
         ),
-        (_, _) => _restart(),
+        (_, _) => _onChanged(),
       )
       ..listen(followingSitesProvider, (previous, next) {
         final changed = !const SetEquality<int>().equals(
           previous?.map((e) => e.id).toSet(),
           next.map((e) => e.id).toSet(),
         );
-        if (changed) _restart();
+        if (changed) _onChanged();
       });
     final t = context.t.following;
     final session = _session;
@@ -101,6 +123,11 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
       appBar: AppBar(
         title: Text(t.title),
         actions: [
+          IconButton(
+            tooltip: t.suggestions.title,
+            onPressed: () => goToSuggestedArtistsPage(ref),
+            icon: const KurumiIcon(KurumiIcons.star),
+          ),
           IconButton(
             tooltip: t.manage,
             onPressed: () => unawaited(showFollowingSheet(context)),
@@ -136,8 +163,10 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
             child: session == null
                 ? _Empty(
                     text: artists.isEmpty ? t.empty : t.no_sites,
-                    action: t.manage,
-                    onPressed: () => unawaited(showFollowingSheet(context)),
+                    action: artists.isEmpty ? t.suggestions.title : t.manage,
+                    onPressed: () => artists.isEmpty
+                        ? goToSuggestedArtistsPage(ref)
+                        : unawaited(showFollowingSheet(context)),
                   )
                 : MultiSearchResults(
                     key: ObjectKey(session),

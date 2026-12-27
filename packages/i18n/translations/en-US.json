@@ -1162,6 +1162,7 @@
     "title": "Following",
     "follow": "Follow artist",
     "unfollow": "Unfollow artist",
+    "follow_short": "Follow",
     "unfollow_short": "Unfollow",
     "followed": "Following ${artist}",
     "unfollowed": "No longer following ${artist}",
@@ -1175,7 +1176,16 @@
     "sites_description": "Where to look for posts. Gelbooru also has nearly everything posted on Danbooru.",
     "slow_site": "Slower, as it takes more searches",
     "new_posts": "${n} new since your last visit",
-    "new_badge": "New"
+    "new_badge": "New",
+    "suggestions": {
+      "title": "Suggested artists",
+      "description": "The artists you bookmark most, with recent bookmarks counting more. Tap one to see their posts.",
+      "bookmarks": "In ${n} bookmark(s)",
+      "dismiss": "Don't suggest",
+      "empty": "No suggestions yet. Bookmark posts you like, and their artists will show up here.",
+      "incomplete": "Some tags couldn't be looked up, so artists may be missing. Open this page again to go on.",
+      "failed": "The artists in your bookmarks couldn't be looked up. Check your connection and try again."
+    }
   },
   "image_search": {
     "title": "Search by image",
