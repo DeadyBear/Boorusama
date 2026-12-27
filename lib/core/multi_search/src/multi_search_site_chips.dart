@@ -17,9 +17,14 @@ import 'multi_search_session.dart';
 import 'multi_search_sites.dart';
 
 class MultiSearchSiteChips extends ConsumerWidget {
-  const MultiSearchSiteChips({required this.session, super.key});
+  const MultiSearchSiteChips({
+    required this.session,
+    required this.onTranslationTap,
+    super.key,
+  });
 
   final MultiSearchSession? session;
+  final VoidCallback onTranslationTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,6 +51,14 @@ class MultiSearchSiteChips extends ConsumerWidget {
             avatar: const KurumiIcon(KurumiIcons.imageSearch),
             label: Text(context.t.image_search.short_title),
             onPressed: () => goToImageSearchPage(ref),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: ActionChip(
+            avatar: const KurumiIcon(KurumiIcons.translate),
+            label: Text(context.t.multi_search.translation.title),
+            onPressed: onTranslationTap,
           ),
         ),
         for (final site in sites)

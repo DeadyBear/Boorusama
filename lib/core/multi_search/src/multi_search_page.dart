@@ -37,6 +37,8 @@ import 'multi_search_query.dart';
 import 'multi_search_session.dart';
 import 'multi_search_site_chips.dart';
 import 'multi_search_sites.dart';
+import 'multi_search_translation_settings.dart';
+import 'multi_search_translation_sheet.dart';
 
 const _kSiteChangeDelay = Duration(milliseconds: 700);
 
@@ -55,6 +57,9 @@ class _MultiSearchPageState extends ConsumerState<MultiSearchPage> {
   Timer? _siteChangeTimer;
 
   MultiSearchSession? _session;
+
+  /// What the sites of [_session] were asked for.
+  var _queries = const <SiteQuery>[];
   var _searched = '';
 
   @override
@@ -136,13 +141,23 @@ class _MultiSearchPageState extends ConsumerState<MultiSearchPage> {
 
     final query = _text.text;
     _searched = query;
+    _queries = translateForSites(
+      (site) => ref.read(queryTranslatorProvider(site)),
+      sites,
+      query,
+    );
+    final queries = {for (final e in _queries) e.site.id: e.query};
 
     return MultiSearchSession(
       sites: sites,
+      accepts: (site, post) => queries[site.id]!.accepts(post),
       fetcher: (site, page) => ref
           .read(postRepoProvider(site.search))
           .getPostsFromController(
-            multiSearchTags(query, ref.read(queryLanguageProvider(site.auth))),
+            multiSearchTags(
+              queries[site.id]!.tags.join(' '),
+              ref.read(queryLanguageProvider(site.auth)),
+            ),
             page,
           ),
     );
@@ -172,6 +187,11 @@ class _MultiSearchPageState extends ConsumerState<MultiSearchPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
   }
 
+  void _showTranslation() {
+    _focus.unfocus();
+    unawaited(showTranslationSheet(context, query: _text.text));
+  }
+
   void _onSitesChanged() {
     if (_session == null) return;
 
@@ -186,7 +206,9 @@ class _MultiSearchPageState extends ConsumerState<MultiSearchPage> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(multiSearchSitesProvider, (_, _) => _onSitesChanged());
+    ref
+      ..listen(multiSearchSitesProvider, (_, _) => _onSitesChanged())
+      ..listen(translationSettingsProvider, (_, _) => _onSitesChanged());
     final t = context.t.multi_search;
     final session = _session;
     final selected = ref.watch(multiSearchSitesProvider);
@@ -239,7 +261,12 @@ class _MultiSearchPageState extends ConsumerState<MultiSearchPage> {
         ),
         body: Column(
           children: [
-            MultiSearchSiteChips(session: session),
+            MultiSearchSiteChips(
+              session: session,
+              onTranslationTap: _showTranslation,
+            ),
+            if (session != null && !showLanding && !showSuggestions)
+              TranslationNote(queries: _queries, onTap: _showTranslation),
             Expanded(
               child: Stack(
                 children: [

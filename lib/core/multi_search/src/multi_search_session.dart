@@ -31,11 +31,15 @@ class MultiSearchSession {
   MultiSearchSession({
     required this.sites,
     required this.fetcher,
+    this.accepts,
     this.timeout = const Duration(seconds: 20),
   });
 
   final List<BooruConfig> sites;
   final MultiSearchFetcher fetcher;
+
+  /// Leaves out posts the site couldn't be asked to leave out.
+  final bool Function(BooruConfig site, Post post)? accepts;
   final Duration timeout;
 
   /// Status of each site by profile ID.
@@ -104,7 +108,9 @@ class MultiSearchSession {
         final posts = data.posts;
         // Some sites repeat their last page forever.
         final nothingNew = posts.every(
-          (post) => run.byCopy.containsKey((site.config.id, post.id)),
+          (post) =>
+              run.byCopy.containsKey((site.config.id, post.id)) ||
+              run.rejected.contains((site.config.id, post.id)),
         );
         site
           ..failures = 0
@@ -135,6 +141,10 @@ class MultiSearchSession {
         final site = result.site.config;
         final key = (site.id, post.id);
         if (run.byCopy.containsKey(key)) continue;
+        if (accepts?.call(site, post) == false) {
+          run.rejected.add(key);
+          continue;
+        }
 
         final copy = (site: site, post: post);
         final md5 = md5KeyOf(post);
@@ -187,6 +197,7 @@ class _Run {
   final posts = <MultiSearchPost>[];
   final byMd5 = <String?, MultiSearchPost>{};
   final byCopy = <(int, int), MultiSearchPost>{};
+  final rejected = <(int, int)>{};
 
   List<_SiteCursor> get active => [
     for (final cursor in cursors)

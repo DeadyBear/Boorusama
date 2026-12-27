@@ -170,4 +170,24 @@ void main() {
       ['long hair'],
     );
   });
+
+  test('goes on after a page where nothing is accepted', () async {
+    final s = MultiSearchSession(
+      sites: [_site(1)],
+      accepts: (site, post) => post.id > 2,
+      fetcher: (site, page) => TaskEither.right(
+        testPostResult(switch (page) {
+          1 => [_post(1), _post(2)],
+          2 => [_post(3)],
+          _ => [],
+        }),
+      ),
+    );
+    addTearDown(s.dispose);
+
+    expect(copiesOf(await load(s, 1)), [
+      [(1, 3)],
+    ]);
+    expect(await load(s, 2), isEmpty);
+  });
 }

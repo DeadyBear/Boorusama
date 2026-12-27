@@ -1214,6 +1214,21 @@
     "bookmarked": "Bookmarked for ${n} site(s)",
     "failed_on": "Failed on ${sites}",
     "login_to_like": "Log in to at least one of the selected sites to like posts",
+    "translation": {
+      "title": "Translation",
+      "enable": "Translate searches",
+      "description": "Writes filters and sorting the way each site understands them",
+      "translated": "Translated for ${sites}",
+      "some_left_out": "some filters left out",
+      "sent": "Sent to each site",
+      "no_filters": "Everything",
+      "left_out": "Left out: ${tags}",
+      "tag_names": "My tag names",
+      "tag_names_description": "For tags that have another name on some sites. Search for any of the names, and each site gets its own.",
+      "pick_two": "Pick the tag on at least two sites. The others get what you type.",
+      "pick": "Tap to pick the tag",
+      "add": "Add a tag"
+    },
     "blacklists": {
       "title": "Blacklists",
       "description": "Lists that are on hide matching posts from every searched site.",
