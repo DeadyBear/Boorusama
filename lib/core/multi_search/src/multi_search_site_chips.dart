@@ -15,6 +15,7 @@ import '../../image_search/routes.dart';
 import 'multi_search_blacklist_sheet.dart';
 import 'multi_search_session.dart';
 import 'multi_search_sites.dart';
+import 'multi_search_thumbnail_actions.dart';
 
 class MultiSearchSiteChips extends ConsumerWidget {
   const MultiSearchSiteChips({
@@ -59,6 +60,14 @@ class MultiSearchSiteChips extends ConsumerWidget {
             avatar: const KurumiIcon(KurumiIcons.translate),
             label: Text(context.t.multi_search.translation.title),
             onPressed: onTranslationTap,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: ActionChip(
+            avatar: const KurumiIcon(KurumiIcons.favorite),
+            label: Text(context.t.multi_search.thumbnail_buttons.title),
+            onPressed: () => unawaited(showMultiSearchThumbnailSheet(context)),
           ),
         ),
         for (final site in sites)

@@ -17,6 +17,7 @@ import '../../settings/providers.dart';
 import '../../themes/theme/types.dart';
 import 'multi_search_post.dart';
 import 'multi_search_post_actions.dart';
+import 'multi_search_thumbnail_actions.dart';
 import 'routes.dart';
 
 class MultiSearchGridItem extends ConsumerWidget {
@@ -83,7 +84,8 @@ class MultiSearchGridItem extends ConsumerWidget {
                       index: index,
                       thumbnailUrl: media.url,
                     ),
-              quickActionButton: _SiteBadges(post: post),
+              leadingIcons: [_SiteBadges(post: post)],
+              quickActionButton: MultiSearchThumbnailButtons(post: post),
               image: BooruImage(
                 config: auth,
                 aspectRatio: media.aspectRatio,

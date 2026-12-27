@@ -1214,6 +1214,10 @@
     "bookmarked": "Bookmarked for ${n} site(s)",
     "failed_on": "Failed on ${sites}",
     "login_to_like": "Log in to at least one of the selected sites to like posts",
+    "thumbnail_buttons": {
+      "title": "Thumbnail buttons",
+      "description": "Buttons on each image. Favorite, bookmark and hide work on every site that has it."
+    },
     "translation": {
       "title": "Translation",
       "enable": "Translate searches",

@@ -2,6 +2,7 @@
 import 'package:flutter/widgets.dart';
 
 // Package imports:
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kurumi/kurumi.dart';
 import 'package:material_ui/material_ui.dart' show SnackBarAction;
@@ -259,5 +260,68 @@ void main() {
       '${FakeBooruBackend.siteUrlB}posts/1.jpg',
     });
     await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('has buttons on each image, which can be changed', (
+    tester,
+  ) async {
+    final harness = await openSearch(tester);
+    final t = appStrings(tester);
+    Finder button(String name) => find.descendant(
+      of: _tiles.first,
+      matching: find.byTooltip(name),
+    );
+
+    // Favorite is the only one at first.
+    expect(button(t.post.action.bookmark), findsNothing);
+    await tester.tap(button(t.post.action.favorite));
+    await harness.pumpUntil(() => liked.length == 2);
+    await harness.settle();
+    expect(find.byType(MultiSearchPostToolbar), findsNothing);
+    await tester.tap(button(t.post.action.favorite));
+    await harness.pumpUntil(() => liked.isEmpty);
+    await tester.pump(const Duration(seconds: 6));
+
+    final container = ProviderScope.containerOf(tester.element(_tiles.first));
+    final settings = container.read(
+      multiSearchThumbnailActionsProvider.notifier,
+    );
+    final title = find.text(t.multi_search.thumbnail_buttons.title);
+    await tester.dragUntilVisible(
+      title,
+      find.byType(ListView).first,
+      const Offset(-100, 0),
+    );
+    await tester.ensureVisible(title);
+    await harness.settle();
+    await tester.tap(title);
+    await harness.settle();
+    expect(find.byType(MultiSearchThumbnailSheet), findsOneWidget);
+    await settings.setSecond(MultiSearchThumbnailAction.bookmark);
+    await settings.setFirst(MultiSearchThumbnailAction.bookmark);
+    expect(container.read(multiSearchThumbnailActionsProvider), [
+      MultiSearchThumbnailAction.bookmark,
+    ]);
+    await settings.setSecond(MultiSearchThumbnailAction.hide);
+    // It is still there after a restart.
+    container.invalidate(multiSearchThumbnailActionsProvider);
+    expect(container.read(multiSearchThumbnailActionsProvider), [
+      MultiSearchThumbnailAction.bookmark,
+      MultiSearchThumbnailAction.hide,
+    ]);
+    await tester.binding.handlePopRoute();
+    await harness.settle();
+
+    await tester.tap(button(t.post.action.bookmark));
+    await harness.pumpUntil(() => bookmarks.bookmarks.length == 2);
+    await tester.pump(const Duration(seconds: 6));
+
+    // The test font is too wide for the hidden posts header on a phone.
+    tester.view.reset();
+    await harness.settle();
+    await tester.tap(button(t.post.action.hide));
+    await harness.pumpUntil(() => _tiles.evaluate().length == 2);
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
   });
 }
