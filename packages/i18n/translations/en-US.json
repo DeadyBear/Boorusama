@@ -1269,6 +1269,16 @@
       "pick": "Tap to pick the tag",
       "add": "Add a tag"
     },
+    "bigger_copies": {
+      "title": "Find a bigger copy when downloading",
+      "description": "Downloads from multi-search and Following first check Danbooru for the same picture in a bigger size. Takes a few seconds, and needs a Danbooru profile with a login and API key. Skipped when you download more than 20 images at once.",
+      "searching": "Looking for a bigger copy…",
+      "found": "Downloading a bigger copy from ${site} (${width}×${height})",
+      "found_many": {
+        "one": "Found a bigger copy of $n image",
+        "other": "Found bigger copies of $n images"
+      }
+    },
     "blacklists": {
       "title": "Blacklists",
       "description": "Lists that are on hide matching posts from every searched site.",

@@ -11,11 +11,15 @@ import '../../configs/config/types.dart';
 import '../../downloads/downloader/providers.dart';
 import '../../posts/hidden/providers.dart';
 import '../../posts/selection/providers.dart';
+import 'best_copy.dart';
 import 'multi_search_actions.dart';
 import 'multi_search_post.dart';
 
 /// Finding the other copies takes requests too.
 const _kBookmarkPace = Duration(milliseconds: 400);
+
+/// More images than this are downloaded without looking for bigger copies.
+const _kMaxSearches = 20;
 
 final multiSearchBulkActionsProvider = Provider<MultiSearchBulkActions>(
   MultiSearchBulkActions.new,
@@ -30,13 +34,15 @@ class MultiSearchBulkActions {
   MultiSearchActions get _actions => _ref.read(multiSearchActionsProvider);
   BulkFeedback get _feedback => _ref.read(bulkFeedbackProvider);
 
-  /// Downloads the shown copies, then bookmarks and likes the images
+  /// Downloads the best copies, then bookmarks and likes the images
   /// everywhere.
   Future<void> download(List<MultiSearchPost> posts) async {
     final downloaded = <MultiSearchPost>[];
 
-    for (final group in posts.groupListsBy((e) => e.primary.site.id).values) {
-      final site = group.first.primary.site;
+    final copies = await _bestCopies(posts);
+
+    for (final group in posts.groupListsBy((e) => copies[e]!.site.id).values) {
+      final site = copies[group.first]!.site;
       final started = await _ref
           .read(
             downloadNotifierProvider(
@@ -46,15 +52,42 @@ class MultiSearchBulkActions {
             ).notifier,
           )
           .bulkDownload(
-            [for (final post in group) post.primary.post],
+            // Two of them can turn out to be the same picture.
+            {
+              for (final post in group)
+                copies[post]!.post.id: copies[post]!.post,
+            }.values.toList(),
             savePosts: false,
           );
       final ids = {for (final post in started) post.id};
-      downloaded.addAll(group.where((e) => ids.contains(e.primary.post.id)));
+      downloaded.addAll(group.where((e) => ids.contains(copies[e]!.post.id)));
     }
 
     final result = await _onEach(downloaded, _actions.save, pace: kLikePace);
     if (result.failedSites.isNotEmpty) _showFailed(result.failedSites);
+  }
+
+  Future<Map<MultiSearchPost, PostCopy>> _bestCopies(
+    List<MultiSearchPost> posts,
+  ) async {
+    final finder = _ref.read(bestCopyFinderProvider);
+    // Nothing is downloaded until all of them are looked up.
+    if (posts.length > _kMaxSearches || !posts.any(finder.canSearch)) {
+      return {for (final post in posts) post: finder.knownBest(post)};
+    }
+
+    _feedback.show((t) => t.multi_search.bigger_copies.searching);
+    final copies = <MultiSearchPost, PostCopy>{};
+    for (final post in posts) {
+      copies[post] = await finder.find(post);
+    }
+    final bigger = copies.entries
+        .where((e) => !e.key.copies.all.contains(e.value))
+        .length;
+    if (bigger > 0) {
+      _feedback.show((t) => t.multi_search.bigger_copies.found_many(n: bigger));
+    }
+    return copies;
   }
 
   Future<void> like(List<MultiSearchPost> posts) async {

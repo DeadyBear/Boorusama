@@ -13,8 +13,10 @@ import '../../downloads/downloader/providers.dart';
 import '../../posts/hidden/providers.dart';
 import '../../posts/post/providers.dart';
 import '../../posts/post/types.dart';
+import '../../posts/selection/providers.dart';
 import '../../search/queries/providers.dart';
 import '../../settings/providers.dart';
+import 'best_copy.dart';
 import 'multi_search_post.dart';
 import 'multi_search_query.dart';
 
@@ -116,11 +118,25 @@ class MultiSearchActions {
         .contains(copy.post.id),
   );
 
-  /// Downloads the shown copy, then bookmarks and likes the image everywhere.
+  /// Downloads the best copy, then bookmarks and likes the image everywhere.
   ///
   /// Returns null if the download didn't start.
   Future<MultiSearchOutcome?> download(MultiSearchPost post) async {
-    final copy = post.primary;
+    final finder = _ref.read(bestCopyFinderProvider);
+    final feedback = _ref.read(bulkFeedbackProvider);
+    if (finder.canSearch(post)) {
+      feedback.show((t) => t.multi_search.bigger_copies.searching);
+    }
+    final copy = await finder.find(post);
+    if (!post.copies.all.contains(copy)) {
+      feedback.show(
+        (t) => t.multi_search.bigger_copies.found(
+          site: copy.site.name,
+          width: copy.post.width.round(),
+          height: copy.post.height.round(),
+        ),
+      );
+    }
     final params = _ref.read(
       downloadNotifierParamsProvider((copy.site.auth, copy.site.download)),
     );

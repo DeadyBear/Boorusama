@@ -1,3 +1,6 @@
+// Dart imports:
+import 'dart:async';
+
 // Flutter imports:
 import 'package:flutter/gestures.dart';
 
@@ -19,6 +22,7 @@ import '../../../downloads/configs/widgets.dart';
 import '../../../downloads/downloader/providers.dart';
 import '../../../downloads/downloader/types.dart';
 import '../../../downloads/sidecar/widgets.dart';
+import '../../../multi_search/providers.dart';
 import '../../widgets.dart';
 import '../providers/settings_notifier.dart';
 import '../providers/settings_provider.dart';
@@ -71,6 +75,19 @@ class _DownloadPageState extends ConsumerState<DownloadPage> {
               context.t.settings.download.qualities.preview,
             ),
           },
+        ),
+        const SizedBox(height: 4),
+        KurumiSwitchListTile(
+          title: Text(context.t.multi_search.bigger_copies.title),
+          subtitle: Text(context.t.multi_search.bigger_copies.description),
+          value: ref.watch(findBiggerCopiesProvider),
+          onChanged: settings.downloadQuality == DownloadQuality.original
+              ? (value) => unawaited(
+                  ref
+                      .read(findBiggerCopiesProvider.notifier)
+                      .set(enabled: value),
+                )
+              : null,
         ),
         const SizedBox(height: 4),
         if (ref.watch(appPlatformProvider).isMobile) ...[

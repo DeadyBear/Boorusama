@@ -1,3 +1,6 @@
+// Dart imports:
+import 'dart:typed_data';
+
 // Flutter imports:
 import 'package:flutter/widgets.dart';
 
@@ -10,6 +13,9 @@ import 'package:material_ui/material_ui.dart' show SnackBarAction;
 // Project imports:
 import 'package:boorusama/core/configs/config/providers.dart';
 import 'package:boorusama/core/configs/config/types.dart';
+import 'package:boorusama/core/image_search/providers.dart';
+import 'package:boorusama/core/image_search/types.dart';
+import 'package:boorusama/core/multi_search/providers.dart';
 import 'package:boorusama/core/multi_search/widgets.dart';
 import 'package:boorusama/core/widgets/widgets.dart';
 import 'package:boorusama/core/posts/favorites/src/data/providers.dart';
@@ -41,7 +47,11 @@ void main() {
   late MemoryDownloadService downloads;
   late Set<(String, int)> liked;
 
-  Future<HeadlessAppHarness> openSearch(WidgetTester tester) async {
+  Future<HeadlessAppHarness> openSearch(
+    WidgetTester tester, {
+    List<ImageMatch>? imageMatches,
+    bool samePicture = true,
+  }) async {
     tester.view
       ..physicalSize = const Size(1080, 2340)
       ..devicePixelRatio = 3;
@@ -52,6 +62,7 @@ void main() {
     final harness = await HeadlessAppHarness.mount(
       tester,
       createRuntime: (backend) {
+        backend.imageMatches = imageMatches;
         void page(String site, String query, List<Post> posts) =>
             backend.enqueuePostSuccess(
               siteUrl: site,
@@ -77,6 +88,10 @@ void main() {
         );
       },
       additionalOverrides: [
+        imageQueryProvider.overrideWith(
+          (ref, _) async => (images: [Uint8List(1)], md5: null),
+        ),
+        samePictureProvider.overrideWithValue((_, _) async => samePicture),
         booruLoginDetailsProvider.overrideWith(
           (ref, config) => DefaultBooruLoginDetails(
             login: 'user',
@@ -172,6 +187,60 @@ void main() {
     );
     expect(downloads.requests, hasLength(1));
     await tester.pump(const Duration(seconds: 6));
+  });
+
+  group('bigger copies', () {
+    ImageMatch match(int id, double width, double height) => (
+      post: TestPost(
+        id: id,
+        width: width,
+        height: height,
+        originalImageUrl: 'https://a.test/$id.jpg',
+      ),
+      similarity: 90,
+    );
+    final matches = [
+      // The same size, another shape, and two that fit.
+      match(60, 100, 100),
+      match(61, 900, 300),
+      match(62, 200, 200),
+      match(63, 400, 401),
+    ];
+
+    Future<String> download(
+      WidgetTester tester, {
+      bool samePicture = true,
+      bool enabled = true,
+    }) async {
+      final harness = await openSearch(
+        tester,
+        imageMatches: matches,
+        samePicture: samePicture,
+      );
+      await harness
+          .read(findBiggerCopiesProvider.notifier)
+          .set(enabled: enabled);
+      await choose(tester, harness, 0, appStrings(tester).download.download);
+      // The image that was picked is still the one that is saved.
+      await harness.pumpUntil(
+        () => liked.length == 2 && bookmarks.bookmarks.length == 2,
+      );
+      expect(liked, contains((FakeBooruBackend.siteUrl, 1)));
+      await tester.pump(const Duration(seconds: 6));
+      return Uri.parse(downloads.requests.single.url).pathSegments.last;
+    }
+
+    testWidgets('are downloaded instead', (tester) async {
+      expect(await download(tester), '63.jpg');
+    });
+
+    testWidgets('are not if they show something else', (tester) async {
+      expect(await download(tester, samePicture: false), '1.jpg');
+    });
+
+    testWidgets('are not when turned off', (tester) async {
+      expect(await download(tester, enabled: false), '1.jpg');
+    });
   });
 
   testWidgets('likes from the viewer, and hides an image from every site', (

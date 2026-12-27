@@ -30,6 +30,7 @@ final Map<String, ProviderOrFamily> _choices = {
   kMultiSearchMetatagsKey: multiSearchMetatagEditsProvider,
   kMultiSearchThumbnailActionsKey: multiSearchThumbnailActionsProvider,
   kMultiSearchTranslationKey: translationSettingsProvider,
+  kFindBiggerCopiesKey: findBiggerCopiesProvider,
   kSaveEverywhereKey: saveEverywhereSettingsProvider,
   kFollowingFeedKey: followingSettingsProvider,
   kDismissedArtistsKey: dismissedArtistsProvider,
