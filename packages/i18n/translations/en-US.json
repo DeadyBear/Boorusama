@@ -1590,6 +1590,10 @@
     "removed": "Bookmark removed",
     "removed_many": "$count bookmarks removed",
     "failed_to_remove": "Failed to remove bookmark",
+    "remove_copies": "Remove all ${n} bookmarks of this image",
+    "merge_duplicates": "Merge duplicates",
+    "show_duplicates": "Show duplicates separately",
+    "open_on": "Open on ${site}",
     "shuffle_tooltip": "Shuffle bookmarks",
     "counter": {
       "one": "$n bookmark",

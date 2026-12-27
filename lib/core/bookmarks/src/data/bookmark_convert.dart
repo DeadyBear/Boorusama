@@ -124,11 +124,16 @@ class BookmarkPost extends SimplePost {
     required super.metadata,
     required this.bookmark,
     required this.originalPostId,
-  });
+    List<Bookmark>? copies,
+  }) : copies = copies ?? [bookmark];
 
   final PostSource realSourceUrl;
   final Bookmark bookmark;
   final int? originalPostId;
+
+  /// Every bookmark of the same image that is shown as this one, itself
+  /// included.
+  final List<Bookmark> copies;
 
   @override
   String? get sitePostId => bookmark.sitePostId;
@@ -154,6 +159,7 @@ class BookmarkPost extends SimplePost {
 extension BookmarkToPost on Bookmark {
   BookmarkPost toPost({
     int? overridePostId,
+    List<Bookmark>? copies,
   }) => BookmarkPost(
     id: overridePostId ?? id,
     thumbnailImageUrl: thumbnailUrl,
@@ -180,5 +186,6 @@ extension BookmarkToPost on Bookmark {
     metadata: null,
     bookmark: this,
     originalPostId: postId,
+    copies: copies,
   );
 }

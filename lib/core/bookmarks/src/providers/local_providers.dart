@@ -9,7 +9,9 @@ import '../../../../boorus/gelbooru_v2/tags/providers.dart';
 import '../../../../boorus/hybooru/tags/providers.dart';
 import '../../../../foundation/riverpod/riverpod.dart';
 import '../../../boorus/booru/types.dart';
+import '../../../cache/providers.dart';
 import '../../../configs/config/types.dart';
+import '../../../multi_search/types.dart';
 import '../../../search/local/types.dart';
 import '../../../tags/local/providers.dart';
 import '../../../tags/tag/providers.dart';
@@ -26,8 +28,29 @@ enum BookmarkSortType {
   random,
 }
 
-List<Bookmark> filterBookmarks({
+/// Bookmarks of the same image, the oldest first.
+typedef BookmarkGroup = List<Bookmark>;
+
+/// Puts bookmarks of the same image together. Those without an MD5 stay alone.
+List<BookmarkGroup> groupBookmarks(Iterable<Bookmark> bookmarks) {
+  final groups = <Object, BookmarkGroup>{};
+  for (final bookmark in bookmarks) {
+    final key = parseMd5(bookmark.md5) ?? bookmark.id;
+    (groups[key] ??= []).add(bookmark);
+  }
+  return [
+    for (final group in groups.values)
+      group.sorted((a, b) => a.createdAt.compareTo(b.createdAt)),
+  ];
+}
+
+Set<String> tagsOfBookmarks(BookmarkGroup group) => group.length == 1
+    ? group.first.tags
+    : {for (final bookmark in group) ...bookmark.tags};
+
+List<BookmarkGroup> filterBookmarks({
   required List<Bookmark> bookmarks,
+  required bool merge,
   required String query,
   required BookmarkSortType sortType,
   String? selectedBooruUrl,
@@ -38,21 +61,29 @@ List<Bookmark> filterBookmarks({
     among: bookmarks.map((e) => e.tags),
   );
 
-  // Filter bookmarks based on URL and tags.
-  final filtered = selectedBooruUrl == null && matcher.isEmpty
+  // The site comes first, so only its own bookmarks are shown and removed.
+  final ofSite = selectedBooruUrl == null
       ? bookmarks
-      : bookmarks.where(
-          (bookmark) =>
-              (selectedBooruUrl == null ||
-                  bookmark.sourceUrl.contains(selectedBooruUrl)) &&
-              matcher.matches(bookmark.tags),
-        );
+      : bookmarks.where((e) => e.sourceUrl.contains(selectedBooruUrl));
+  final groups = merge
+      ? groupBookmarks(ofSite)
+      : [
+          for (final e in ofSite) [e],
+        ];
+  // Sites tag the same image differently, so any of its tags will do.
+  final filtered = matcher.isEmpty
+      ? groups
+      : groups.where((e) => matcher.matches(tagsOfBookmarks(e)));
 
   final sorted = filtered
       .sorted(
         (a, b) => switch (sortType) {
-          BookmarkSortType.newest => b.createdAt.compareTo(a.createdAt),
-          BookmarkSortType.oldest => a.createdAt.compareTo(b.createdAt),
+          BookmarkSortType.newest => b.first.createdAt.compareTo(
+            a.first.createdAt,
+          ),
+          BookmarkSortType.oldest => a.first.createdAt.compareTo(
+            b.first.createdAt,
+          ),
           BookmarkSortType.random => 0, // No initial sorting for random
         },
       )
@@ -64,11 +95,29 @@ List<Bookmark> filterBookmarks({
         : const BookmarkShuffleState().withNewShuffle();
     return activeShuffleState.applyShuffleToList(
       sorted,
-      key: (bookmark) => bookmark.id,
+      key: (group) => group.first.id,
     );
   }
 
   return sorted;
+}
+
+const kMergeBookmarksKey = 'merge_bookmarks';
+
+/// Whether an image that is bookmarked on several sites is listed once.
+final mergeBookmarksProvider = NotifierProvider<MergeBookmarksNotifier, bool>(
+  MergeBookmarksNotifier.new,
+);
+
+class MergeBookmarksNotifier extends Notifier<bool> {
+  @override
+  bool build() =>
+      ref.watch(miscDataStoreProvider).get(kMergeBookmarksKey) != 'false';
+
+  Future<void> set({required bool enabled}) {
+    state = enabled;
+    return ref.read(miscDataStoreProvider).put(kMergeBookmarksKey, '$enabled');
+  }
 }
 
 final bookmarkEditProvider = StateProvider.autoDispose<bool>((ref) => false);
@@ -92,10 +141,17 @@ final tagMapProvider = FutureProvider.autoDispose<Map<String, int>>((
             ref.read(bookmarkUrlResolverProvider(booruId)),
       );
 
-  return bookmarks.fold<Map<String, int>>(
+  // Counts what the page would show.
+  final groups = ref.watch(mergeBookmarksProvider)
+      ? groupBookmarks(bookmarks)
+      : [
+          for (final bookmark in bookmarks) [bookmark],
+        ];
+
+  return groups.fold<Map<String, int>>(
     {},
-    (map, bookmark) {
-      for (final tag in bookmark.tags) {
+    (map, group) {
+      for (final tag in tagsOfBookmarks(group)) {
         map.update(tag, (value) => value + 1, ifAbsent: () => 1);
       }
       return map;

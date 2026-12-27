@@ -25,6 +25,7 @@ import '../data/bookmark_convert.dart';
 import '../data/providers.dart';
 import '../providers/bookmark_provider.dart';
 import '../providers/bookmark_shuffle_provider.dart';
+import '../providers/bookmarked_sites.dart';
 import '../providers/local_providers.dart';
 import '../routes/route_utils.dart';
 import 'bookmark_appbar.dart';
@@ -69,6 +70,7 @@ class _BookmarkScrollViewState extends ConsumerState<BookmarkScrollView> {
           final selectedBooruUrl = ref.read(selectedBooruUrlProvider);
           final shuffleState = ref.read(bookmarkShuffleProvider);
           final bookmarks = filterBookmarks(
+            merge: ref.read(mergeBookmarksProvider),
             query: widget.searchController.text,
             bookmarks: await (await ref.read(bookmarkRepoProvider.future))
                 .getAllBookmarksOrEmpty(
@@ -79,7 +81,9 @@ class _BookmarkScrollViewState extends ConsumerState<BookmarkScrollView> {
             selectedBooruUrl: selectedBooruUrl,
             shuffleState: shuffleState,
           );
-          final posts = bookmarks.map((bookmark) => bookmark.toPost()).toList();
+          final posts = [
+            for (final group in bookmarks) group.first.toPost(copies: group),
+          ];
 
           return page == 1
               ? PostResult(
@@ -109,6 +113,11 @@ class _BookmarkScrollViewState extends ConsumerState<BookmarkScrollView> {
 
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (context.mounted) controller.refresh();
+              });
+            })
+            ..listen(mergeBookmarksProvider, (_, _) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                controller.refresh();
               });
             })
             ..listen(selectedBookmarkSortTypeProvider, (_, _) {
@@ -148,7 +157,7 @@ class _BookmarkScrollViewState extends ConsumerState<BookmarkScrollView> {
                       ? () {
                           ref.bookmarks.removeWithUndo(
                             context,
-                            selectedPosts.map((post) => post.bookmark).toList(),
+                            selectedPosts.expand((e) => e.copies).toList(),
                           );
                           _selectionModeController.disable();
                         }
@@ -269,10 +278,15 @@ class _BookmarkScrollViewState extends ConsumerState<BookmarkScrollView> {
                     )
                     ?.auth,
                 leadingIcons: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: ConfigAwareWebsiteLogo(url: post.bookmark.sourceUrl),
-                  ),
+                  // One for each site.
+                  for (final url in {
+                    for (final copy in post.copies)
+                      siteHostOf(copy.sourceUrl): copy.sourceUrl,
+                  }.values)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: ConfigAwareWebsiteLogo(url: url),
+                    ),
                 ],
                 onTap: () {
                   goToBookmarkDetailsPage(
@@ -294,7 +308,7 @@ class _BookmarkScrollViewState extends ConsumerState<BookmarkScrollView> {
                   padding: const EdgeInsets.all(4),
                   icon: const KurumiIcon(KurumiIcons.close),
                   onPressed: () =>
-                      ref.bookmarks.removeWithUndo(context, [post.bookmark]),
+                      ref.bookmarks.removeWithUndo(context, post.copies),
                 ),
               ),
           ],
@@ -336,8 +350,10 @@ class BookmarkContextMenu extends ConsumerWidget {
           ),
         ),
         KurumiContextMenuTile(
-          title: context.t.post.detail.remove_from_bookmark,
-          onTap: () => ref.bookmarks.removeWithUndo(context, [post.bookmark]),
+          title: post.copies.length > 1
+              ? context.t.bookmark.remove_copies(n: post.copies.length)
+              : context.t.post.detail.remove_from_bookmark,
+          onTap: () => ref.bookmarks.removeWithUndo(context, post.copies),
         ),
         if (!loginDetails.hasStrictSFW)
           KurumiContextMenuTile(
@@ -347,6 +363,18 @@ class BookmarkContextMenu extends ConsumerWidget {
               launcher: ref.read(externalUrlLauncherProvider),
             ),
           ),
+        // The one above opens the first.
+        if (!loginDetails.hasStrictSFW)
+          for (final copy in post.copies.skip(1))
+            KurumiContextMenuTile(
+              title: context.t.bookmark.open_on(
+                site: siteHostOf(copy.sourceUrl),
+              ),
+              onTap: () => launchExternalUrlString(
+                copy.sourceUrl,
+                launcher: ref.read(externalUrlLauncherProvider),
+              ),
+            ),
         if (ref.watch(isDevEnvironmentProvider))
           if (post.bookmark.booruId == auth.booruId)
             if (ref.watch(booruBuilderProvider(auth))?.sessionRestoreBuilder

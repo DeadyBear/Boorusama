@@ -16,11 +16,15 @@ class BookmarkPostButton extends ConsumerWidget {
   const BookmarkPostButton({
     required this.post,
     required this.config,
+    this.onRemove,
     super.key,
   });
 
   final Post post;
   final BooruConfigAuth config;
+
+  /// Removes the bookmark in another way.
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -43,11 +47,15 @@ class BookmarkPostButton extends ConsumerWidget {
               splashRadius: 16,
               onPressed: isLoading
                   ? null
-                  : () {
-                      ref.bookmarks.removeBookmarkWithToast(
-                        BookmarkUniqueId.fromPost(post, config.booruIdHint),
-                      );
-                    },
+                  : onRemove ??
+                        () {
+                          ref.bookmarks.removeBookmarkWithToast(
+                            BookmarkUniqueId.fromPost(
+                              post,
+                              config.booruIdHint,
+                            ),
+                          );
+                        },
               icon: KurumiIcon(
                 KurumiIcons.bookmark,
                 filled: true,

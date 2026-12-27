@@ -215,6 +215,12 @@ class BookmarkPostActionToolbar extends ConsumerWidget {
                   widget: BookmarkPostButton(
                     post: post,
                     config: config.auth,
+                    onRemove: post.copies.length > 1
+                        ? () => ref.bookmarks.removeWithUndo(
+                            context,
+                            post.copies,
+                          )
+                        : null,
                   ),
                   title: context.t.post.action.bookmark,
                 ),

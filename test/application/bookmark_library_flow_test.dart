@@ -1,8 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kurumi/kurumi.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:boorusama/core/account_sync/providers.dart';
+import 'package:boorusama/core/bookmarks/src/widgets/bookmark_scroll_view.dart';
 import 'package:boorusama/core/bookmarks/src/data/bookmark_convert.dart';
 import 'package:boorusama/core/bookmarks/src/pages/bookmark_page.dart';
 import 'package:boorusama/core/bookmarks/src/widgets/bookmark_appbar.dart';
@@ -201,6 +204,79 @@ void main() {
       expect(requestA.filename, endsWith('.png'));
     },
   );
+
+  testWidgets('an image bookmarked on two sites is listed once', (
+    tester,
+  ) async {
+    const md5 = '0123456789abcdef0123456789abcdef';
+    final backend = FakeBooruBackend(strictPostScripts: true);
+    final posts = [
+      for (final (id, site) in [(101, 'a'), (202, 'b')])
+        _post(
+          id,
+          tags: {'site_${site}_marker'},
+          sourceUrl: 'https://source.test/$id',
+          imageUrl: 'https://images.test/$id.png',
+          md5: md5,
+        ),
+    ];
+    _queueHome(backend, backend.config.url, posts.first);
+    final store = ApplicationTestStore.withProfiles(
+      backend.config,
+      additional: [backend.configB],
+    );
+    final harness = await _mount(tester, backend, store);
+    await _waitForSourcePost(harness, 101);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(PostGrid<Post>).first),
+    );
+    for (final (index, site) in [backend.config, backend.configB].indexed) {
+      await container.read(syncSiteProvider(site)).bookmark(posts[index]);
+    }
+    final repository = store.bookmarkRepository;
+    expect(repository.bookmarks, hasLength(2));
+
+    await harness.driver.openBookmarks();
+    final tiles = find.descendant(
+      of: find.byType(PostGrid<BookmarkPost>),
+      matching: find.byType(BookmarkContextMenu),
+    );
+    await harness.pumpUntil(() => tiles.evaluate().length == 1);
+    await harness.settle();
+    final t = appStrings(tester).bookmark;
+
+    Future<void> choose(String item) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BookmarkAppBar),
+          matching: find.byType(KurumiPopupMenuButton),
+        ),
+      );
+      await harness.pumpUntilFound(find.text(item));
+      await harness.settle();
+      await tester.tap(find.text(item));
+      await harness.settle();
+    }
+
+    await choose(t.show_duplicates);
+    await harness.pumpUntil(() => tiles.evaluate().length == 2);
+    await choose(t.merge_duplicates);
+    await harness.pumpUntil(() => tiles.evaluate().length == 1);
+
+    // Removing it in the viewer removes both, and Undo brings both back.
+    await tester.tap(tiles);
+    await harness.pumpUntilFound(find.byType(BookmarkPostButton));
+    await harness.settle();
+    await _tapBookmark(tester);
+    await harness.pumpUntil(() => repository.bookmarks.isEmpty);
+    final undo = find.text(appStrings(tester).favorite_tags.undo);
+    await harness.pumpUntilFound(undo);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(undo);
+    await harness.pumpUntil(() => repository.bookmarks.length == 2);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('bookmark library data survives an app remount', (
     tester,

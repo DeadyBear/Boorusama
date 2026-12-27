@@ -22,6 +22,7 @@ class BookmarkAppBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final edit = ref.watch(bookmarkEditProvider);
+    final merge = ref.watch(mergeBookmarksProvider);
     final auth = ref.watchConfigAuth;
     final download = ref.watchConfigDownload;
 
@@ -49,6 +50,18 @@ class BookmarkAppBar extends ConsumerWidget {
                         title: Text(context.t.generic.action.edit),
                         onTap: () {
                           ref.read(bookmarkEditProvider.notifier).state = true;
+                        },
+                      ),
+                      KurumiPopupMenuItem(
+                        title: Text(
+                          merge
+                              ? context.t.bookmark.show_duplicates
+                              : context.t.bookmark.merge_duplicates,
+                        ),
+                        onTap: () {
+                          ref
+                              .read(mergeBookmarksProvider.notifier)
+                              .set(enabled: !merge);
                         },
                       ),
                       KurumiPopupMenuItem(
