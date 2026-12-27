@@ -26,6 +26,7 @@ class MultiSearchResults extends ConsumerWidget {
     required this.fetcher,
     this.header,
     this.badgeBuilder,
+    this.reloads,
     super.key,
   });
 
@@ -41,6 +42,9 @@ class MultiSearchResults extends ConsumerWidget {
   /// Shown on top of an image, unless it's null.
   final Widget? Function(BuildContext context, MultiSearchPost post)?
   badgeBuilder;
+
+  /// Lists the posts again whenever it notifies.
+  final Listenable? reloads;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -67,21 +71,25 @@ class MultiSearchResults extends ConsumerWidget {
       builder: (context, controller) => _HiddenPostsListener(
         sites: sites,
         controller: controller,
-        child: PostGrid<MultiSearchPost>(
-          controller: controller,
-          sliverHeaders: [
-            if (header case final header?) SliverToBoxAdapter(child: header),
-          ],
-          multiSelectActions: MultiSearchSelectionActions(
+        child: _ReloadListener(
+          reloads: reloads,
+          onReload: controller.refresh,
+          child: PostGrid<MultiSearchPost>(
             controller: controller,
-          ),
-          itemBuilder: (context, index, scrollController, _) => _withBadge(
-            context,
-            controller.posts[index],
-            MultiSearchGridItem(
-              index: index,
+            sliverHeaders: [
+              if (header case final header?) SliverToBoxAdapter(child: header),
+            ],
+            multiSelectActions: MultiSearchSelectionActions(
               controller: controller,
-              scrollController: scrollController,
+            ),
+            itemBuilder: (context, index, scrollController, _) => _withBadge(
+              context,
+              controller.posts[index],
+              MultiSearchGridItem(
+                index: index,
+                controller: controller,
+                scrollController: scrollController,
+              ),
             ),
           ),
         ),
@@ -100,6 +108,48 @@ class MultiSearchResults extends ConsumerWidget {
           ],
         ),
       };
+}
+
+class _ReloadListener extends StatefulWidget {
+  const _ReloadListener({
+    required this.reloads,
+    required this.onReload,
+    required this.child,
+  });
+
+  final Listenable? reloads;
+  final VoidCallback onReload;
+  final Widget child;
+
+  @override
+  State<_ReloadListener> createState() => _ReloadListenerState();
+}
+
+class _ReloadListenerState extends State<_ReloadListener> {
+  void _reload() => widget.onReload();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.reloads?.addListener(_reload);
+  }
+
+  @override
+  void didUpdateWidget(_ReloadListener oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reloads == widget.reloads) return;
+    oldWidget.reloads?.removeListener(_reload);
+    widget.reloads?.addListener(_reload);
+  }
+
+  @override
+  void dispose() {
+    widget.reloads?.removeListener(_reload);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _HiddenPostsListener extends ConsumerWidget {

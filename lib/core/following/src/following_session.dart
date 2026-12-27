@@ -15,13 +15,30 @@ import '../../configs/config/types.dart';
 import '../../errors/types.dart';
 import '../../multi_search/types.dart';
 import '../../posts/post/types.dart';
+import '../../search/local/types.dart';
 import 'followed_artists.dart';
 
 const _kPageSize = 40;
 const _kMaxFailures = 3;
 
+/// A search loads more of the feed until it has this many posts.
+const _kMinMatches = 20;
+
+/// But not more pages than this at a time.
+const _kSearchPages = 3;
+
 /// Groups this small are taken at their word when they find nothing.
 const _kSmallGroup = 5;
+
+/// How far a search got. Only posts that are loaded can be found.
+typedef FollowingSearchStatus = ({
+  int found,
+  int loaded,
+  bool searching,
+
+  /// Whether there is nothing more to load.
+  bool ended,
+});
 
 typedef FollowingFetcher = PostsOrErrorCore<Post> Function(
   BooruConfig site,
@@ -42,7 +59,8 @@ class FollowingSession {
     this.onSeen,
     this.pause = const Duration(milliseconds: 700),
     this.timeout = const Duration(seconds: 20),
-  });
+    TagMatcher? matcher,
+  }) : _matcher = matcher;
 
   final List<FollowingSource> sources;
   final FollowingFetcher fetcher;
@@ -61,6 +79,20 @@ class FollowingSession {
   /// New posts found so far.
   final newCount = ValueNotifier(0);
   final failedSites = ValueNotifier<Set<String>>({});
+
+  /// Null when nothing is searched for.
+  final searchStatus = ValueNotifier<FollowingSearchStatus?>(null);
+
+  /// Asks the grid to start over, without loading the feed again.
+  Listenable get reloads => _reloads;
+  final _reloads = _Signal();
+
+  /// What is searched for, if anything.
+  TagMatcher? get matcher => _matcher;
+  TagMatcher? _matcher;
+  final _shown = <int>{};
+  var _keepLoaded = false;
+  var _further = false;
 
   final _ids = <(int, int), int>{};
   final _lastRequests = <int, DateTime>{};
@@ -83,13 +115,100 @@ class FollowingSession {
     null => false,
   };
 
+  static Set<String> tagsOf(MultiSearchPost post) => {
+    for (final copy in post.copies.all) ...copy.post.tags,
+  };
+
+  /// Only lists posts with these tags, starting with those that are loaded.
+  void search(String query) {
+    final matcher = TagMatcher.parse(query, among: posts.map(tagsOf));
+    _matcher = matcher.isEmpty ? null : matcher;
+    _keepLoaded = true;
+    _reloads.send();
+  }
+
+  /// Goes on with a search that stopped.
+  void searchFurther() {
+    _keepLoaded = true;
+    _further = true;
+    _reloads.send();
+  }
+
   PostsOrErrorCore<MultiSearchPost> fetch(int page) => TaskEither(() {
-    if (page <= 1) _run = _createRun();
+    final isFirst = page <= 1;
+    final further = _further;
+    if (isFirst) {
+      if (!_keepLoaded) _run = _createRun();
+      _keepLoaded = false;
+      _further = false;
+    }
     final run = _run;
     // The grid asks for its first page while building, too early for the
-    // notifiers.
-    return Future.microtask(() => _fetchNext(run, isFirst: page <= 1));
+    // notifiers. Only one page can be loaded at a time.
+    final result = run.last.then(
+      (_) => _list(run, isFirst: isFirst, further: further),
+    );
+    run.last = result.then((_) {}, onError: (_) {});
+    return result;
   });
+
+  Future<Either<BooruError, PostResult<MultiSearchPost>>> _list(
+    _Run run, {
+    required bool isFirst,
+    required bool further,
+  }) async {
+    if (isFirst) _shown.clear();
+
+    List<MultiSearchPost> fresh() => [
+      for (final post in run.posts)
+        if (!_shown.contains(post.id) &&
+            (_matcher?.matches(tagsOf(post)) ?? true))
+          post,
+    ];
+    void report({required bool searching}) {
+      if (_disposed || !identical(run, _run)) return;
+      searchStatus.value = _matcher == null
+          ? null
+          : (
+              found: run.posts
+                  .where((e) => _matcher!.matches(tagsOf(e)))
+                  .length,
+              loaded: run.posts.length,
+              searching: searching,
+              ended: run.ended,
+            );
+    }
+
+    BooruError? error;
+    final before = fresh().length;
+    bool isEnough() {
+      final count = fresh().length;
+      if (further) return count >= before + _kMinMatches;
+      if (_matcher == null) return count > 0;
+      return count >= (isFirst ? _kMinMatches : 1);
+    }
+
+    for (
+      var pages = 0;
+      pages < (_matcher == null ? 1 : _kSearchPages) &&
+          !isEnough() &&
+          !run.ended;
+      pages++
+    ) {
+      report(searching: true);
+      final loaded = await _fetchNext(run, isFirst: !run.started);
+      if (_disposed || !identical(run, _run)) break;
+      error = loaded.fold((e) => e, (_) => null);
+      if (error != null) break;
+    }
+    report(searching: false);
+
+    final result = fresh();
+    if (result.isEmpty && error != null) return Either.left(error);
+
+    _shown.addAll(result.map((e) => e.id));
+    return Either.of(PostResult(posts: result, total: null));
+  }
 
   _Run _createRun() => _Run([
     for (final (:site, :groups) in sources)
@@ -100,6 +219,7 @@ class FollowingSession {
     _Run run, {
     required bool isFirst,
   }) async {
+    run.started = true;
     final fresh = <MultiSearchPost>[];
     final errors = <int, BooruError>{};
 
@@ -268,7 +388,13 @@ class FollowingSession {
     _disposed = true;
     newCount.dispose();
     failedSites.dispose();
+    searchStatus.dispose();
+    _reloads.dispose();
   }
+}
+
+class _Signal extends ChangeNotifier {
+  void send() => notifyListeners();
 }
 
 class _Run {
@@ -279,6 +405,13 @@ class _Run {
   final byMd5 = <String?, MultiSearchPost>{};
   final byCopy = <(int, int), MultiSearchPost>{};
   DateTime? _last;
+
+  /// The page being loaded, if any.
+  Future<void> last = Future.value();
+  var started = false;
+
+  bool get ended =>
+      started && cursors.every((e) => e.finished && e.buffer.isEmpty);
 
   void split(_Cursor cursor) {
     final half = cursor.artists.length ~/ 2;

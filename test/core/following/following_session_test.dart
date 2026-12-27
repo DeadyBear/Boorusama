@@ -236,6 +236,58 @@ void main() {
     expect(reported, {'site1.test': 12, 'site2.test': 12});
   });
 
+  test('searches what is loaded, and loads more if that is not much', () async {
+    // Every page has one post that fits, up to page 10.
+    final s = session(
+      {
+        1: [
+          ['a'],
+        ],
+      },
+      (site, artists, page) => [
+        if (page <= 10) ...[
+          _Post(1000 - page * 50, 'red_hat'),
+          for (var i = 1; i < 40; i++) _Post(1000 - page * 50 - i, 'other'),
+        ],
+      ],
+    );
+    expect(await load(s, 1), hasLength(40));
+    expect(requests, hasLength(1));
+
+    s.search('hat');
+    expect(await load(s, 1), [950, 900, 850, 800]);
+    expect(requests, hasLength(4));
+    expect(s.searchStatus.value, (
+      found: 4,
+      loaded: 160,
+      searching: false,
+      ended: false,
+    ));
+    // Scrolling goes on.
+    expect(await load(s, 2), [750]);
+
+    s.searchFurther();
+    expect(await load(s, 1), hasLength(8));
+
+    // The other posts are still there.
+    requests.clear();
+    s.search('');
+    expect(await load(s, 1), hasLength(320));
+    expect(requests, isEmpty);
+    expect(s.searchStatus.value, isNull);
+
+    s.search('nothing');
+    expect(await load(s, 1), isEmpty);
+    expect(s.searchStatus.value?.ended, isTrue);
+
+    // Pulling down gets new posts, and keeps the search.
+    s.search('-other');
+    await load(s, 1);
+    requests.clear();
+    expect(await load(s, 1), hasLength(3));
+    expect(requests.first, (1, 'a', 1));
+  });
+
   test('writes searches for any of several artists', () {
     List<String> on(SearchDialect? dialect) =>
         anyArtistTags(dialect, ['a', 'b_(c)']);

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:boorusama/core/bookmarks/src/data/bookmark_convert.dart';
 import 'package:boorusama/core/bookmarks/src/pages/bookmark_page.dart';
 import 'package:boorusama/core/bookmarks/src/widgets/bookmark_appbar.dart';
+import 'package:boorusama/core/bookmarks/src/widgets/bookmark_search_bar.dart';
 import 'package:boorusama/core/configs/config/types.dart';
 import 'package:boorusama/core/downloads/sidecar/types.dart';
 import 'package:boorusama/core/posts/details_parts/widgets.dart';
@@ -228,6 +229,27 @@ void main() {
     await _waitForSourcePost(remounted, 101);
     final driver = remounted.driver;
     await driver.openBookmarks();
+
+    final tile = bookmarkTile(postId: 101, booruId: saved.booruId);
+    final field = find.descendant(
+      of: find.byType(BookmarkSearchBar),
+      matching: find.byType(EditableText),
+    );
+    Future<void> search(String query) async {
+      await tester.showKeyboard(field);
+      await tester.enterText(field, query);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await remounted.settle();
+    }
+
+    await remounted.pumpUntilFound(tile);
+    await search('-persisted');
+    await remounted.pumpUntil(() => tile.evaluate().isEmpty);
+    await search('persisted');
+    await remounted.pumpUntilFound(tile);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await remounted.settle();
+
     await driver.openBookmarkDetails(
       postId: 101,
       booruId: saved.booruId,

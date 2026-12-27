@@ -17,6 +17,7 @@ import '../../multi_search/types.dart';
 import '../../posts/post/providers.dart';
 import '../../search/queries/providers.dart';
 import '../../search/selected_tags/types.dart';
+import '../../search/local/types.dart';
 import '../../tags/autocompletes/providers.dart';
 import '../../tags/autocompletes/types.dart';
 import 'followed_artists.dart';
@@ -194,6 +195,7 @@ FollowingSession createFollowingSession(
   WidgetRef ref,
   List<FollowedArtist> artists, {
   required bool isWholeFeed,
+  TagMatcher? matcher,
 }) {
   final settings = ref.read(followingSettingsProvider);
   final settingsNotifier = ref.read(followingSettingsProvider.notifier);
@@ -210,6 +212,7 @@ FollowingSession createFollowingSession(
   }
 
   return FollowingSession(
+    matcher: matcher,
     sources: [
       for (final site in ref.read(followingSitesProvider))
         (

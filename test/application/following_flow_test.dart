@@ -16,6 +16,7 @@ import 'package:boorusama/core/following/widgets.dart';
 import 'package:boorusama/core/multi_search/widgets.dart';
 import 'package:boorusama/core/posts/listing/widgets.dart';
 import 'package:boorusama/core/router.dart';
+import 'package:boorusama/core/search/local/widgets.dart';
 import 'package:boorusama/core/search/queries/types.dart';
 import 'package:boorusama/core/tags/categories/types.dart';
 import 'package:boorusama/core/tags/tag/providers.dart';
@@ -316,6 +317,47 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text(strings.multi_search.blacklists.global), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('searches the feed', (tester) async {
+    final harness = await mount(tester, followed: ['other', 'some_artist']);
+    final t = appStrings(tester).following;
+
+    await openFeed(tester, harness);
+    await harness.pumpUntil(() => tiles.evaluate().length == 2);
+    final field = find.descendant(
+      of: find.byType(LocalSearchBar),
+      matching: find.byType(EditableText),
+    );
+
+    // By a tag, on the device.
+    await tester.tap(field);
+    await harness.settle();
+    await tester.enterText(field, '-oth');
+    await harness.settle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(FollowingSuggestions),
+        matching: find.widgetWithText(ListTile, '1'),
+      ),
+    );
+    await harness.pumpUntil(() => tiles.evaluate().length == 1);
+    expect(tester.widget<EditableText>(field).controller.text, '-other ');
+    expect(find.text(t.search.status(found: 1, loaded: 2)), findsOneWidget);
+
+    // By an artist, which keeps the tags before it.
+    await tester.enterText(field, '-other some');
+    await harness.settle();
+    fake.requests.clear();
+    await tester.tap(find.widgetWithText(ListTile, t.search.artist));
+    await harness.pumpUntil(() => fake.postQueries.contains('some_artist'));
+    await harness.pumpUntil(() => tiles.evaluate().length == 1);
+    await harness.settle();
+    expect(tester.widget<EditableText>(field).controller.text, '-other ');
+    expect(find.byType(FollowingSuggestions), findsNothing);
+    expect(tiles, findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
   });

@@ -1177,6 +1177,15 @@
     "slow_site": "Slower, as it takes more searches",
     "new_posts": "${n} new since your last visit",
     "new_badge": "New",
+    "search": {
+      "hint": "Search artists and tags",
+      "status": "${found} of ${loaded} loaded posts match",
+      "searching": "Searching…",
+      "load_more": "Load more",
+      "end": "End of the feed",
+      "artist": "Followed artist",
+      "help": "Type an artist or a tag. Put - in front of a tag to leave it out."
+    },
     "suggestions": {
       "title": "Suggested artists",
       "description": "The artists you bookmark most, with recent bookmarks counting more. Tap one to see their posts.",

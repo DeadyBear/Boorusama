@@ -10,10 +10,13 @@ import 'package:kurumi/material.dart';
 
 // Project imports:
 import '../../multi_search/widgets.dart';
+import '../../search/local/types.dart';
+import '../../search/local/widgets.dart';
 import 'followed_artists.dart';
 import 'following_session.dart';
 import 'following_settings.dart';
 import 'following_sheet.dart';
+import 'following_suggestions.dart';
 import 'routes.dart';
 
 /// New posts of the followed artists.
@@ -26,6 +29,7 @@ class FollowingPage extends ConsumerStatefulWidget {
 
 class _FollowingPageState extends ConsumerState<FollowingPage> {
   FollowingSession? _session;
+  final _search = TextEditingController();
 
   /// Shows only this artist.
   String? _selected;
@@ -52,6 +56,7 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
   @override
   void dispose() {
     _session?.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -70,6 +75,8 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
       ref,
       artists,
       isWholeFeed: _selected == null,
+      // Another artist or site doesn't end the search.
+      matcher: _session?.matcher,
     );
   }
 
@@ -89,6 +96,14 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
     } else {
       _outdated = true;
     }
+  }
+
+  /// Shows only an artist from the suggestions.
+  void _pick(FollowedArtist artist) {
+    final text = _search.text;
+    _search.text = text.substring(0, text.lastIndexOf(RegExp(r'\s')) + 1);
+    _session?.search(_search.text);
+    _select(artist.name);
   }
 
   void _select(String? artist) {
@@ -142,6 +157,25 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
       ),
       body: Column(
         children: [
+          if (session != null)
+            LocalSearchBar(
+              controller: _search,
+              hintText: t.search.hint,
+              onSearch: () => _session?.search(_search.text),
+              suggestionsBuilder: (context, close) => FollowingSuggestions(
+                controller: _search,
+                artists: artists,
+                posts: session.posts,
+                onArtist: (artist) {
+                  close();
+                  _pick(artist);
+                },
+                onTag: (tag) {
+                  _search.text = completeLastTag(_search.text, tag);
+                  _session?.search(_search.text);
+                },
+              ),
+            ),
           if (artists.length > 1)
             SizedBox(
               height: 48,
@@ -164,6 +198,7 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
                 },
               ),
             ),
+          if (session != null) _SearchStatus(session: session),
           Expanded(
             child: session == null
                 ? _Empty(
@@ -179,6 +214,7 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
                     posts: () => session.posts,
                     fetcher: session.fetch,
                     header: _Header(session: session),
+                    reloads: session.reloads,
                     badgeBuilder: (context, post) =>
                         session.isNew(post) ? const _NewBadge() : null,
                   ),
@@ -187,6 +223,49 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
       ),
     );
   }
+}
+
+/// Says how far the search got, as it only covers what is loaded.
+class _SearchStatus extends StatelessWidget {
+  const _SearchStatus({required this.session});
+
+  final FollowingSession session;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: session.searchStatus,
+    builder: (context, status, _) {
+      if (status == null) return const SizedBox.shrink();
+      final t = context.t.following.search;
+
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                t.status(found: status.found, loaded: status.loaded),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            if (status.ended && !status.searching)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  t.end,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              )
+            else
+              TextButton(
+                onPressed: status.searching ? null : session.searchFurther,
+                child: Text(status.searching ? t.searching : t.load_more),
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 class _Header extends StatelessWidget {
