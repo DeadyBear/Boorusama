@@ -14,7 +14,7 @@ import '../../tags/metatag/providers.dart';
 import 'multi_search_query.dart';
 import 'multi_search_translation.dart';
 
-const _kTranslationKey = 'multi_search_translation';
+const kMultiSearchTranslationKey = 'multi_search_translation';
 
 class TranslationSettings extends Equatable {
   const TranslationSettings({this.enabled = true, this.tagNames = const []});
@@ -36,7 +36,7 @@ final translationSettingsProvider =
 class TranslationSettingsNotifier extends Notifier<TranslationSettings> {
   @override
   TranslationSettings build() =>
-      _decode(ref.watch(miscDataStoreProvider).get(_kTranslationKey));
+      _decode(ref.watch(miscDataStoreProvider).get(kMultiSearchTranslationKey));
 
   Future<void> setEnabled({required bool enabled}) =>
       _save(TranslationSettings(enabled: enabled, tagNames: state.tagNames));
@@ -66,7 +66,7 @@ class TranslationSettingsNotifier extends Notifier<TranslationSettings> {
     return ref
         .read(miscDataStoreProvider)
         .put(
-          _kTranslationKey,
+          kMultiSearchTranslationKey,
           jsonEncode({
             'enabled': settings.enabled,
             'tag_names': settings.tagNames,

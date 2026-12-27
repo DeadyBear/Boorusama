@@ -9,7 +9,7 @@ import '../../cache/providers.dart';
 import '../../configs/config/types.dart';
 import '../../configs/manage/providers.dart';
 
-const _kSitesKey = 'multi_search_sites';
+const kMultiSearchSitesKey = 'multi_search_sites';
 
 /// Profiles picked for multi-search, in profile order. All of them by default.
 final multiSearchSitesProvider =
@@ -21,7 +21,9 @@ class MultiSearchSitesNotifier extends Notifier<List<BooruConfig>> {
   @override
   List<BooruConfig> build() {
     final all = ref.watch(booruConfigProvider);
-    final saved = _decode(ref.watch(miscDataStoreProvider).get(_kSitesKey));
+    final saved = _decode(
+      ref.watch(miscDataStoreProvider).get(kMultiSearchSitesKey),
+    );
     if (saved == null) return all.toList();
 
     return [
@@ -41,7 +43,7 @@ class MultiSearchSitesNotifier extends Notifier<List<BooruConfig>> {
 
     return ref
         .read(miscDataStoreProvider)
-        .put(_kSitesKey, jsonEncode(ids.toList()));
+        .put(kMultiSearchSitesKey, jsonEncode(ids.toList()));
   }
 
   Set<int>? _decode(String? value) {

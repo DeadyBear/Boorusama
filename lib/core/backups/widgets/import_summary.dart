@@ -27,7 +27,11 @@ class ImportSummary extends StatelessWidget {
 String importEffect(BuildContext context, String id) {
   final t = context.t.settings.backup_and_restore;
   return switch (id) {
-    'profiles' || 'settings' || 'search_histories' || 'downloads' => t.replace,
+    'profiles' ||
+    'settings' ||
+    'search_histories' ||
+    'downloads' ||
+    'choices' => t.replace,
     'bookmarks' ||
     'favorite_tags' ||
     'blacklisted_tags' ||

@@ -23,7 +23,7 @@ import 'followed_artists.dart';
 import 'following_query.dart';
 import 'following_session.dart';
 
-const _kSettingsKey = 'following_feed';
+const kFollowingFeedKey = 'following_feed';
 const _kLookupPause = Duration(milliseconds: 500);
 
 class FollowingSettings extends Equatable {
@@ -47,7 +47,7 @@ final followingSettingsProvider =
 class FollowingSettingsNotifier extends Notifier<FollowingSettings> {
   @override
   FollowingSettings build() =>
-      _decode(ref.watch(miscDataStoreProvider).get(_kSettingsKey));
+      _decode(ref.watch(miscDataStoreProvider).get(kFollowingFeedKey));
 
   Future<void> setSite(BooruConfig site, {required bool enabled}) => _save(
     FollowingSettings(
@@ -65,7 +65,7 @@ class FollowingSettingsNotifier extends Notifier<FollowingSettings> {
     return ref
         .read(miscDataStoreProvider)
         .put(
-          _kSettingsKey,
+          kFollowingFeedKey,
           jsonEncode({'sites': settings.sites, 'seen': settings.seen}),
         );
   }

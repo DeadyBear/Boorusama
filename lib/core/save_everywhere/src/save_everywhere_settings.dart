@@ -10,7 +10,7 @@ import '../../cache/providers.dart';
 import '../../configs/config/types.dart';
 import '../../configs/manage/providers.dart';
 
-const _kSettingsKey = 'save_everywhere';
+const kSaveEverywhereKey = 'save_everywhere';
 
 class SaveEverywhereSettings extends Equatable {
   const SaveEverywhereSettings({
@@ -56,7 +56,7 @@ final saveEverywhereSettingsProvider =
 class SaveEverywhereSettingsNotifier extends Notifier<SaveEverywhereSettings?> {
   @override
   SaveEverywhereSettings? build() =>
-      _decode(ref.watch(miscDataStoreProvider).get(_kSettingsKey));
+      _decode(ref.watch(miscDataStoreProvider).get(kSaveEverywhereKey));
 
   Future<void> toggleSite(BooruConfig site) {
     final settings = state ?? const SaveEverywhereSettings();
@@ -74,7 +74,7 @@ class SaveEverywhereSettingsNotifier extends Notifier<SaveEverywhereSettings?> {
     return ref
         .read(miscDataStoreProvider)
         .put(
-          _kSettingsKey,
+          kSaveEverywhereKey,
           jsonEncode({
             'sites': settings.siteIds?.toList(),
             'likes': settings.likes,

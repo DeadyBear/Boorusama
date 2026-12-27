@@ -14,7 +14,7 @@ import '../../configs/search/types.dart';
 import '../../posts/hidden/providers.dart';
 import 'multi_search_sites.dart';
 
-const _kBlacklistsKey = 'multi_search_blacklists';
+const kMultiSearchBlacklistsKey = 'multi_search_blacklists';
 
 /// A blacklist that can be turned on or off for multi-search.
 sealed class MultiSearchBlacklist extends Equatable {
@@ -79,13 +79,13 @@ final multiSearchBlacklistChoicesProvider =
 class MultiSearchBlacklistChoicesNotifier extends Notifier<Map<String, bool>> {
   @override
   Map<String, bool> build() =>
-      _decode(ref.watch(miscDataStoreProvider).get(_kBlacklistsKey));
+      _decode(ref.watch(miscDataStoreProvider).get(kMultiSearchBlacklistsKey));
 
   Future<void> set(MultiSearchBlacklist list, {required bool enabled}) {
     state = {...state, list.id: enabled};
     return ref
         .read(miscDataStoreProvider)
-        .put(_kBlacklistsKey, jsonEncode(state));
+        .put(kMultiSearchBlacklistsKey, jsonEncode(state));
   }
 
   Map<String, bool> _decode(String? value) {

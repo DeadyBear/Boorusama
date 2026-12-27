@@ -17,7 +17,7 @@ import 'multi_search_post.dart';
 import 'multi_search_post_actions.dart';
 import 'routes.dart';
 
-const _kThumbnailActionsKey = 'multi_search_thumbnail_actions';
+const kMultiSearchThumbnailActionsKey = 'multi_search_thumbnail_actions';
 
 enum MultiSearchThumbnailAction { favorite, bookmark, download, hide, artist }
 
@@ -31,8 +31,9 @@ final multiSearchThumbnailActionsProvider =
 class MultiSearchThumbnailActionsNotifier
     extends Notifier<List<MultiSearchThumbnailAction>> {
   @override
-  List<MultiSearchThumbnailAction> build() =>
-      _decode(ref.watch(miscDataStoreProvider).get(_kThumbnailActionsKey));
+  List<MultiSearchThumbnailAction> build() => _decode(
+    ref.watch(miscDataStoreProvider).get(kMultiSearchThumbnailActionsKey),
+  );
 
   /// Without a [first] button there is no second one either.
   Future<void> setFirst(MultiSearchThumbnailAction? first) => _save([
@@ -53,7 +54,7 @@ class MultiSearchThumbnailActionsNotifier
     return ref
         .read(miscDataStoreProvider)
         .put(
-          _kThumbnailActionsKey,
+          kMultiSearchThumbnailActionsKey,
           jsonEncode([for (final action in actions) action.name]),
         );
   }

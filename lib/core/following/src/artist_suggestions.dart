@@ -23,7 +23,7 @@ import '../../tags/tag/providers.dart';
 import '../../tags/tag/types.dart';
 import 'followed_artists.dart';
 
-const _kDismissedKey = 'dismissed_artist_suggestions';
+const kDismissedArtistsKey = 'dismissed_artist_suggestions';
 const _kMaxSuggestions = 30;
 const _kTagsPerLookup = 100;
 const _kSuspiciousTags = 20;
@@ -109,7 +109,7 @@ final dismissedArtistsProvider =
 class DismissedArtistsNotifier extends Notifier<Set<String>> {
   @override
   Set<String> build() {
-    final saved = ref.watch(miscDataStoreProvider).get(_kDismissedKey);
+    final saved = ref.watch(miscDataStoreProvider).get(kDismissedArtistsKey);
     if (saved == null) return const {};
 
     try {
@@ -126,7 +126,7 @@ class DismissedArtistsNotifier extends Notifier<Set<String>> {
     state = {...state, artist};
     return ref
         .read(miscDataStoreProvider)
-        .put(_kDismissedKey, jsonEncode(state.toList()));
+        .put(kDismissedArtistsKey, jsonEncode(state.toList()));
   }
 }
 

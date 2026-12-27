@@ -14,7 +14,7 @@ import '../../tags/metatag/types.dart';
 import '../../tags/metatag/widgets.dart';
 import 'multi_search_sites.dart';
 
-const _kMetatagsKey = 'multi_search_metatags';
+const kMultiSearchMetatagsKey = 'multi_search_metatags';
 
 typedef SiteMetatags = ({BooruConfig site, MetatagCatalog catalog});
 
@@ -65,17 +65,17 @@ final multiSearchMetatagsProvider = Provider<List<Metatag>>((ref) {
   ];
 });
 
-typedef _MetatagEdits = ({List<String> added, Set<String> removed});
+typedef MetatagEdits = ({List<String> added, Set<String> removed});
 
-final _metatagEditsProvider =
-    NotifierProvider<_MetatagEditsNotifier, _MetatagEdits>(
-      _MetatagEditsNotifier.new,
+final multiSearchMetatagEditsProvider =
+    NotifierProvider<MetatagEditsNotifier, MetatagEdits>(
+      MetatagEditsNotifier.new,
     );
 
 /// Metatags offered above the favorites: the defaults of the selected sites,
 /// with the user's changes.
 final multiSearchPinnedMetatagsProvider = Provider<List<String>>((ref) {
-  final edits = ref.watch(_metatagEditsProvider);
+  final edits = ref.watch(multiSearchMetatagEditsProvider);
   final catalogs = ref.watch(multiSearchCatalogsProvider);
   final known = {
     for (final (site: _, :catalog) in catalogs)
@@ -88,10 +88,10 @@ final multiSearchPinnedMetatagsProvider = Provider<List<String>>((ref) {
   }.where((e) => !edits.removed.contains(e)).toList();
 });
 
-class _MetatagEditsNotifier extends Notifier<_MetatagEdits> {
+class MetatagEditsNotifier extends Notifier<MetatagEdits> {
   @override
-  _MetatagEdits build() =>
-      _decode(ref.watch(miscDataStoreProvider).get(_kMetatagsKey));
+  MetatagEdits build() =>
+      _decode(ref.watch(miscDataStoreProvider).get(kMultiSearchMetatagsKey));
 
   Future<void> add(String tag) => _save((
     added: {...state.added, tag}.toList(),
@@ -106,12 +106,12 @@ class _MetatagEditsNotifier extends Notifier<_MetatagEdits> {
     removed: {...state.removed, tag},
   ));
 
-  Future<void> _save(_MetatagEdits edits) {
+  Future<void> _save(MetatagEdits edits) {
     state = edits;
     return ref
         .read(miscDataStoreProvider)
         .put(
-          _kMetatagsKey,
+          kMultiSearchMetatagsKey,
           jsonEncode({
             'added': edits.added,
             'removed': edits.removed.toList(),
@@ -119,7 +119,7 @@ class _MetatagEditsNotifier extends Notifier<_MetatagEdits> {
         );
   }
 
-  _MetatagEdits _decode(String? value) {
+  MetatagEdits _decode(String? value) {
     const none = (added: <String>[], removed: <String>{});
     if (value == null) return none;
 
@@ -144,7 +144,7 @@ class MultiSearchMetatagsSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final notifier = ref.watch(_metatagEditsProvider.notifier);
+    final notifier = ref.watch(multiSearchMetatagEditsProvider.notifier);
     final metatags = ref.watch(multiSearchMetatagsProvider);
 
     return MetatagsSection(
