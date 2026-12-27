@@ -101,6 +101,10 @@ class BookmarkCheckSheet extends ConsumerWidget {
                       )
                       .length;
 
+                  final liked = check.sites
+                      .where((e) => e.like == LikeCheckStatus.liked)
+                      .length;
+
                   return ListView(
                     shrinkWrap: true,
                     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -111,7 +115,12 @@ class BookmarkCheckSheet extends ConsumerWidget {
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                        child: Text(t.bookmarked_on(n: count)),
+                        child: Text(
+                          [
+                            t.bookmarked_on(n: count),
+                            if (liked > 0) t.liked_on(n: liked),
+                          ].join('\n'),
+                        ),
                       ),
                       for (final site in check.sites)
                         _SiteTile(check: site, status: statusOf(site)),
@@ -149,13 +158,26 @@ class _SiteTile extends ConsumerWidget {
           ? ConfigAwareWebsiteLogo.fromConfig(site.auth)
           : const KurumiIcon(KurumiIcons.bookmark),
       title: Text(check.name),
-      subtitle: Text(switch (status) {
-        BookmarkCheckStatus.bookmarked => t.bookmarked,
-        BookmarkCheckStatus.notBookmarked => t.not_bookmarked,
-        BookmarkCheckStatus.looking => t.looking,
-        BookmarkCheckStatus.missing => t.missing,
-        BookmarkCheckStatus.failed => t.failed,
-      }),
+      subtitle: Text(
+        [
+          switch (status) {
+            BookmarkCheckStatus.bookmarked => t.bookmarked,
+            BookmarkCheckStatus.notBookmarked => t.not_bookmarked,
+            BookmarkCheckStatus.looking => t.looking,
+            BookmarkCheckStatus.missing => t.missing,
+            BookmarkCheckStatus.failed => t.failed,
+          },
+          // Until then the line above says that it's looking.
+          if (status != BookmarkCheckStatus.looking)
+            ?switch (check.like) {
+              LikeCheckStatus.looking => t.checking_like,
+              LikeCheckStatus.liked => t.liked,
+              LikeCheckStatus.notLiked => t.not_liked,
+              LikeCheckStatus.unknown => t.unknown_like,
+              null => null,
+            },
+        ].join('\n'),
+      ),
       trailing: switch (status) {
         BookmarkCheckStatus.bookmarked => KurumiIcon(
           KurumiIcons.bookmark,

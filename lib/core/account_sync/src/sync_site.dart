@@ -51,6 +51,9 @@ abstract interface class SyncSite {
   /// Posts by MD5. Those the site doesn't have are left out.
   Future<Map<String, Post>> findByMd5(List<String> md5s);
 
+  /// Whether the user liked a post, or null if there is no way to tell.
+  Future<bool?> isLiked(Post post);
+
   Future<void> like(Post post);
 
   /// Saved in the app, so this makes no request.

@@ -1234,13 +1234,21 @@
     "get_key": "Get a key"
   },
   "bookmark_check": {
-    "entry": "Check bookmarks on all sites",
-    "title": "Bookmarks of this image",
+    "entry": "Check bookmarks and likes",
+    "title": "This image on your sites",
     "bookmarked_on": {
       "zero": "Not bookmarked on any site",
       "one": "Bookmarked on $n site",
       "other": "Bookmarked on $n sites"
     },
+    "liked_on": {
+      "one": "Liked on $n site",
+      "other": "Liked on $n sites"
+    },
+    "liked": "Liked",
+    "not_liked": "No like found",
+    "unknown_like": "Can't tell if you liked it",
+    "checking_like": "Checking for a like…",
     "bookmarked": "Bookmarked",
     "not_bookmarked": "Not bookmarked",
     "missing": "This site doesn't have the image",

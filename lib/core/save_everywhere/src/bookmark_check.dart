@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Project imports:
+import '../../account_sync/providers.dart';
 import '../../bookmarks/providers.dart';
 import '../../bookmarks/types.dart';
 import '../../configs/config/types.dart';
@@ -23,12 +24,24 @@ enum BookmarkCheckStatus {
   failed,
 }
 
-/// Whether an image is bookmarked on one site.
+enum LikeCheckStatus {
+  looking,
+  liked,
+  notLiked,
+
+  /// The site has no way to tell, or couldn't be asked.
+  unknown,
+}
+
+/// Whether an image is bookmarked and liked on one site.
 typedef SiteBookmarkCheck = ({
   /// Null for a bookmark of a site without a profile.
   BooruConfig? site,
   String name,
   BookmarkCheckStatus status,
+
+  /// Null if the user can't like there, or the site doesn't have the image.
+  LikeCheckStatus? like,
 
   /// The image on that site, to bookmark it there.
   Post? post,
@@ -86,6 +99,7 @@ final bookmarkCheckProvider = StreamProvider.autoDispose
               _ when host == here => BookmarkCheckStatus.notBookmarked,
               _ => BookmarkCheckStatus.looking,
             },
+            like: md5 == null && host != here ? null : LikeCheckStatus.looking,
             post: host == here ? post : null,
           ),
         for (final host in hosts)
@@ -94,6 +108,7 @@ final bookmarkCheckProvider = StreamProvider.autoDispose
               site: null,
               name: host,
               status: BookmarkCheckStatus.bookmarked,
+              like: null,
               post: null,
             ),
       };
@@ -107,43 +122,79 @@ final bookmarkCheckProvider = StreamProvider.autoDispose
           (sites: results.values.toList(), withoutMd5: md5 == null);
       yield check();
 
-      final unknown = results.keys
-          .where((e) => results[e]!.status == BookmarkCheckStatus.looking)
-          .toList();
-      if (md5 == null || unknown.isEmpty) return;
-
       final updates = StreamController<void>();
       ref.onDispose(updates.close);
+
+      Future<void> look(String host) async {
+        final site = sites[host]!;
+        final first = results[host]!;
+        var status = first.status;
+        var found = first.post;
+        void report(LikeCheckStatus? like) {
+          if (cancelled) return;
+          results[host] = (
+            site: site,
+            name: site.name,
+            status: status,
+            like: like,
+            post: found,
+          );
+          updates.add(null);
+        }
+
+        bool canLike;
+        try {
+          canLike = await ref.read(syncCanLikeProvider(site.auth).future);
+        } catch (_) {
+          canLike = false;
+        }
+
+        final wasLooking = status == BookmarkCheckStatus.looking;
+        if (found == null && md5 != null && (wasLooking || canLike)) {
+          try {
+            found = await saver
+                .findOn(site, md5)
+                .timeout(const Duration(seconds: 30));
+            if (wasLooking) {
+              status = switch (found) {
+                null => BookmarkCheckStatus.missing,
+                // Older bookmarks may not have an MD5.
+                final post when isSaved(site.auth, post) =>
+                  BookmarkCheckStatus.bookmarked,
+                _ => BookmarkCheckStatus.notBookmarked,
+              };
+            }
+          } catch (_) {
+            if (wasLooking) status = BookmarkCheckStatus.failed;
+            report(canLike ? LikeCheckStatus.unknown : null);
+            return;
+          }
+        }
+        final copy = found;
+        if (!canLike || copy == null) {
+          report(null);
+          return;
+        }
+
+        report(LikeCheckStatus.looking);
+        try {
+          final liked = await saver
+              .isLiked(site, copy)
+              .timeout(const Duration(seconds: 30));
+          report(switch (liked) {
+            true => LikeCheckStatus.liked,
+            false => LikeCheckStatus.notLiked,
+            null => LikeCheckStatus.unknown,
+          });
+        } catch (_) {
+          report(LikeCheckStatus.unknown);
+        }
+      }
+
       unawaited(
         Future.wait([
-          for (final host in unknown)
-            () async {
-              final site = sites[host]!;
-              Post? found;
-              BookmarkCheckStatus status;
-              try {
-                found = await saver
-                    .findOn(site, md5)
-                    .timeout(const Duration(seconds: 30));
-                status = switch (found) {
-                  null => BookmarkCheckStatus.missing,
-                  // Older bookmarks may not have an MD5.
-                  final post when isSaved(site.auth, post) =>
-                    BookmarkCheckStatus.bookmarked,
-                  _ => BookmarkCheckStatus.notBookmarked,
-                };
-              } catch (_) {
-                status = BookmarkCheckStatus.failed;
-              }
-              if (cancelled) return;
-              results[host] = (
-                site: site,
-                name: site.name,
-                status: status,
-                post: found,
-              );
-              updates.add(null);
-            }(),
+          for (final MapEntry(key: host, value: result) in results.entries)
+            if (result.like != null) look(host),
         ]).whenComplete(() {
           if (!cancelled) updates.close();
         }),

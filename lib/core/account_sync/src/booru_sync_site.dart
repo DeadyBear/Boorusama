@@ -12,12 +12,14 @@ import '../../boorus/engine/types.dart';
 import '../../configs/config/types.dart';
 import '../../errors/types.dart';
 import '../../multi_search/types.dart';
+import '../../posts/favorites/src/data/providers.dart';
 import '../../posts/post/providers.dart';
 import '../../posts/post/types.dart';
 import '../../search/queries/providers.dart';
 import 'sync_site.dart';
 
 const _kTimeout = Duration(seconds: 45);
+const _kLikesPageSize = 50;
 
 /// Creates the site for a profile. Replaced in tests.
 final syncSiteProvider = Provider.family<SyncSite, BooruConfig>(
@@ -117,6 +119,36 @@ class BooruSyncSite implements SyncSite {
       for (final post in posts)
         if (md5KeyOf(post) case final md5? when wanted.contains(md5)) md5: post,
     };
+  });
+
+  @override
+  Future<bool?> isLiked(Post post) => _guard(() async {
+    final login = _auth.login;
+    if (login == null || login.isEmpty) return null;
+
+    final repo = _ref.read(favoriteRepoProvider(_auth));
+    if (repo.isPostFavorited(post)) return true;
+
+    switch (_auth.booruType) {
+      case BooruType.danbooru || BooruType.shimmie2:
+        return (await repo.filterFavoritedPosts([post.id])).contains(post.id);
+      case BooruType.e621:
+        // Its posts say so themselves.
+        return false;
+      case BooruType.gelbooru:
+        final found = await _find('fav:$login id:${post.id}', limit: 1);
+        return found.any((e) => e.id == post.id);
+      case BooruType.gelbooruV2:
+        // Only has a list of all likes, newest first.
+        final newest = await _repo?.favoritePosts(_ref, _search, 1)?.run();
+        final posts = newest?.fold((_) => null, (result) => result.posts);
+        if (posts == null) return null;
+        if (posts.any((e) => e.id == post.id)) return true;
+        return posts.length < _kLikesPageSize ? false : null;
+      // ignore: no_default_cases
+      default:
+        return null;
+    }
   });
 
   @override

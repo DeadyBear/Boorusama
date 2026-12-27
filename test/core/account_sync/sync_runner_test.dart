@@ -92,6 +92,9 @@ class _FakeSite implements SyncSite {
   }
 
   @override
+  Future<bool?> isLiked(Post post) async => null;
+
+  @override
   Future<void> like(Post post) async {
     _log('like ${post.id - _offset}');
     likedPosts.add(post.id - _offset);

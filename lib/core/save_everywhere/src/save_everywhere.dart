@@ -142,6 +142,19 @@ class SaveEverywhere {
         return post;
       });
 
+  /// Whether the user liked [post] on [site], or null if that isn't known.
+  Future<bool?> isLiked(BooruConfig site, Post post) async {
+    if (_ref.read(copyFavoriteStatusProvider((site.auth, post))) ?? false) {
+      return true;
+    }
+    final liked = await _queueOf(site).run(
+      (request) => request((e) => e.isLiked(post)),
+    );
+    if (liked != null) return liked;
+
+    return _ref.read(syncStoreProvider).hadLike(site.id, post.id) ? true : null;
+  }
+
   Future<List<String>> _md5sOf(BooruConfig? source, List<Post> posts) async {
     final md5s = <String>{};
 

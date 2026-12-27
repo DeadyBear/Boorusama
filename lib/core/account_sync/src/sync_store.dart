@@ -46,6 +46,15 @@ class SyncStore {
         _decode(item),
   ];
 
+  /// Whether a post was among the likes the last sync read.
+  bool hadLike(int site, int postId) {
+    for (var page = 1; ; page++) {
+      final items = _list('account_sync_likes_${site}_$page');
+      if (items.isEmpty) return false;
+      if (items.any((item) => _decode(item).postId == postId)) return true;
+    }
+  }
+
   Future<void> saveWork(int step, List<SyncWork> work) async {
     for (var i = 0; i * _kWorkChunkSize < work.length; i++) {
       await _write('account_sync_work_${step}_$i', [

@@ -149,11 +149,13 @@ void main() {
     await choose(harness, 1, t.entry);
     await harness.pumpUntilFound(sheet);
     await harness.pumpUntil(
-      () => find.text(t.not_bookmarked).evaluate().length == 2,
+      () => find.textContaining('${t.not_bookmarked}\n').evaluate().length == 2,
     );
     expect(find.text(t.bookmarked_on(n: 0)), findsOneWidget);
+    // The first site can't tell, as the app only asks some of them.
+    await harness.pumpUntilFound(find.textContaining(t.unknown_like));
     await tester.tap(find.widgetWithText(OutlinedButton, t.add).last);
-    await harness.pumpUntilFound(find.text(t.bookmarked));
+    await harness.pumpUntilFound(find.textContaining('${t.bookmarked}\n'));
     expect(bookmarkIds(), [11]);
     expect(find.text(t.bookmarked_on(n: 1)), findsOneWidget);
     await close();
@@ -167,12 +169,16 @@ void main() {
         .firstWhere((e) => e.url == FakeBooruBackend.siteUrlB);
     final other = container.read(syncSiteProvider(siteB)) as _OtherSite;
     final lookups = other.lookups;
+    other.liked = true;
     await choose(harness, 1, t.entry);
-    await harness.pumpUntilFound(find.text(t.bookmarked));
+    await harness.pumpUntilFound(find.textContaining('${t.bookmarked}\n'));
+    await harness.pumpUntilFound(
+      find.text('${t.bookmarked_on(n: 1)}\n${t.liked_on(n: 1)}'),
+    );
     expect(
       find.descendant(
         of: find.widgetWithText(ListTile, 'Headless Booru B'),
-        matching: find.text(t.bookmarked),
+        matching: find.text('${t.bookmarked}\n${t.liked}'),
       ),
       findsOneWidget,
     );
@@ -252,6 +258,7 @@ class _OtherSite implements SyncSite {
   final SyncSite _site;
   final failures = <SyncFailure>[];
   var lookups = 0;
+  bool? liked;
 
   @override
   Future<Map<String, Post>> findByMd5(List<String> md5s) async {
@@ -279,6 +286,9 @@ class _OtherSite implements SyncSite {
 
   @override
   Future<String?> md5Of(int postId) => _site.md5Of(postId);
+
+  @override
+  Future<bool?> isLiked(Post post) async => liked;
 
   @override
   Future<void> like(Post post) => _site.like(post);
