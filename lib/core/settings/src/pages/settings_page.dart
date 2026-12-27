@@ -26,7 +26,9 @@ import '../providers/settings_navigation_provider.dart';
 import '../providers/settings_provider.dart';
 import '../routes/settings_adaptive_page.dart';
 import '../types/settings_navigation_state.dart';
+import '../widgets/setting_highlight.dart';
 import '../widgets/settings_page_scaffold.dart';
+import '../widgets/settings_search.dart';
 import 'about_page.dart';
 import 'accessibility_page.dart';
 import 'app_lock_settings_page.dart';
@@ -229,7 +231,10 @@ class _SettingsAdaptiveShellState
   late final SettingsNavigationSeed _seed;
   var _compactScrollHandled = false;
   var _sidebarScrollHandled = false;
+  final _compactSearch = TextEditingController();
+  final _sidebarSearch = TextEditingController();
   var _closing = false;
+  SettingHighlight? _highlight;
 
   @override
   void initState() {
@@ -263,7 +268,27 @@ class _SettingsAdaptiveShellState
     }
   }
 
+  void _openFound(SettingsSearchItem item) {
+    final id = item.destinationId!;
+    setState(
+      () => _highlight = SettingHighlight(
+        destinationId: id,
+        title: item.title,
+      ),
+    );
+    _notifier.open(id);
+    if (widget.destinations[id] case final entry?) {
+      ref.read(analyticsProvider).whenData((a) => a?.logScreenView(entry.name));
+    }
+  }
+
+  void _openDestination(String id) {
+    setState(() => _highlight = null);
+    _notifier.open(id);
+  }
+
   void _selectCategory(SettingEntry entry) {
+    if (_highlight != null) setState(() => _highlight = null);
     if (!_notifier.open(entry.id)) return;
     ref.read(analyticsProvider).whenData((a) => a?.logScreenView(entry.name));
   }
@@ -282,7 +307,7 @@ class _SettingsAdaptiveShellState
     _handleRequestedScroll(presentation);
 
     return SettingsPageNavigationScope(
-      openDestination: _notifier.open,
+      openDestination: _openDestination,
       applicationNavigator: Navigator.of(context),
       child: SettingsPageScope(
         options: SettingsPageOptions(showIcon: true, dense: wide),
@@ -306,6 +331,8 @@ class _SettingsAdaptiveShellState
                           entries: entries,
                           selectedId: visiblePath.firstOrNull,
                           scrollController: _sidebarScrollController,
+                          search: _sidebarSearch,
+                          onFound: _openFound,
                           onSelected: _selectCategory,
                           onClose: _closeHost,
                         ),
@@ -376,6 +403,8 @@ class _SettingsAdaptiveShellState
               storageKey: const PageStorageKey('settings-compact-index-scroll'),
               entries: widget.entries,
               scrollController: _compactIndexScrollController,
+              search: _compactSearch,
+              onFound: _openFound,
               onSelected: _selectCategory,
             ),
           ),
@@ -391,7 +420,10 @@ class _SettingsAdaptiveShellState
                   ? BackButton(onPressed: _notifier.back)
                   : null,
               showDivider: wide,
-              child: entry.content,
+              child: SettingHighlightScope(
+                highlight: _highlight?.destinationId == id ? _highlight : null,
+                child: entry.content,
+              ),
             ),
           ),
     ];
@@ -436,6 +468,8 @@ class _SettingsAdaptiveShellState
   void dispose() {
     _compactIndexScrollController.dispose();
     _sidebarScrollController.dispose();
+    _compactSearch.dispose();
+    _sidebarSearch.dispose();
     super.dispose();
   }
 }
@@ -445,6 +479,8 @@ class _SettingsSidebar extends StatelessWidget {
     required this.entries,
     required this.selectedId,
     required this.scrollController,
+    required this.search,
+    required this.onFound,
     required this.onSelected,
     required this.onClose,
   });
@@ -452,6 +488,8 @@ class _SettingsSidebar extends StatelessWidget {
   final List<SettingEntry> entries;
   final String? selectedId;
   final ScrollController scrollController;
+  final TextEditingController search;
+  final ValueChanged<SettingsSearchItem> onFound;
   final ValueChanged<SettingEntry> onSelected;
   final VoidCallback onClose;
 
@@ -477,6 +515,8 @@ class _SettingsSidebar extends StatelessWidget {
             entries: entries,
             selectedId: selectedId,
             scrollController: scrollController,
+            search: search,
+            onFound: onFound,
             onSelected: onSelected,
           ),
         ),
@@ -489,6 +529,8 @@ class _SettingsNavigationList extends StatelessWidget {
   const _SettingsNavigationList({
     required this.entries,
     required this.scrollController,
+    required this.search,
+    required this.onFound,
     required this.onSelected,
     required this.storageKey,
     this.selectedId,
@@ -498,6 +540,8 @@ class _SettingsNavigationList extends StatelessWidget {
   final List<SettingEntry> entries;
   final String? selectedId;
   final ScrollController scrollController;
+  final TextEditingController search;
+  final ValueChanged<SettingsSearchItem> onFound;
   final ValueChanged<SettingEntry> onSelected;
   final PageStorageKey<String> storageKey;
 
@@ -514,21 +558,33 @@ class _SettingsNavigationList extends StatelessWidget {
         left: MediaQuery.paddingOf(context).left,
         right: MediaQuery.paddingOf(context).right,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SettingsSection(label: context.t.settings.app_settings),
-          for (final entry in entries)
-            SettingTile(
-              title: entry.title,
-              leading: SettingEntryIcon(icon: entry.icon),
-              selected: selectedId == entry.id,
-              onTap: () => onSelected(entry),
-            ),
-          const SettingsPageOtherSection(),
-          const _Divider(),
-          const _Footer(),
-        ],
+      child: ListenableBuilder(
+        listenable: search,
+        builder: (context, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsSearchField(controller: search),
+            if (search.text.trim().isNotEmpty)
+              SettingsSearchResults(
+                query: search.text,
+                pages: entries,
+                onOpenPage: onFound,
+              )
+            else ...[
+              _SettingsSection(label: context.t.settings.app_settings),
+              for (final entry in entries)
+                SettingTile(
+                  title: entry.title,
+                  leading: SettingEntryIcon(icon: entry.icon),
+                  selected: selectedId == entry.id,
+                  onTap: () => onSelected(entry),
+                ),
+              const SettingsPageOtherSection(),
+              const _Divider(),
+              const _Footer(),
+            ],
+          ],
+        ),
       ),
     ),
   );

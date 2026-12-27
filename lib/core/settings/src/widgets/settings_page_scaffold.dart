@@ -5,6 +5,7 @@ import 'package:kurumi/material.dart';
 
 // Project imports:
 import '../../../widgets/widgets.dart';
+import 'setting_highlight.dart';
 
 class SettingsPageScaffold extends StatelessWidget {
   const SettingsPageScaffold({
@@ -41,16 +42,19 @@ class SettingsPageScaffold extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
               ),
             ),
-            child: ListView(
-              padding: (padding ?? const EdgeInsets.symmetric(horizontal: 16))
-                  .add(
-                    EdgeInsets.only(
-                      bottom: MediaQuery.paddingOf(context).bottom,
+            child: SettingHighlighter(
+              builder: (controller) => ListView(
+                controller: controller,
+                padding: (padding ?? const EdgeInsets.symmetric(horizontal: 16))
+                    .add(
+                      EdgeInsets.only(
+                        bottom: MediaQuery.paddingOf(context).bottom,
+                      ),
                     ),
-                  ),
-              shrinkWrap: true,
-              primary: false,
-              children: children,
+                shrinkWrap: true,
+                primary: false,
+                children: children,
+              ),
             ),
           ),
         ),
