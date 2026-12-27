@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/configs/config/types.dart';
 import '../../../core/search/queries/types.dart';
 import '../../../core/tags/autocompletes/types.dart';
+import '../../../core/tags/edit/providers.dart';
 import '../../../core/tags/local/providers.dart';
 import '../../../core/tags/metatag/types.dart';
 import '../../../core/tags/tag/providers.dart';
@@ -75,7 +76,9 @@ final gelbooruTagExtractorProvider =
           fetcher: (post, options) {
             final tagResolver = ref.read(gelbooruTagResolverProvider(config));
 
-            final tagList = post.tags;
+            final tagList =
+                ref.read(editedTagsProvider)[(config.url, post.id)] ??
+                post.tags;
 
             return resolveGelbooruRawTags(
               tagList,

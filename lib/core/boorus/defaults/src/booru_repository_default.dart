@@ -43,6 +43,7 @@ import '../../../search/queries/providers.dart';
 import '../../../search/queries/types.dart';
 import '../../../settings/providers.dart';
 import '../../../tags/autocompletes/autocomplete_repository.dart';
+import '../../../tags/edit/types.dart';
 import '../../../tags/local/providers.dart';
 import '../../../tags/metatag/types.dart';
 import '../../../tags/show/routes.dart';
@@ -57,6 +58,9 @@ abstract class BooruRepositoryDefault implements BooruRepository {
 
   @override
   AutocompleteRepository autocomplete(BooruConfigAuth config);
+
+  @override
+  TagEditor? tagEditor(BooruConfigAuth config) => null;
 
   @override
   bool? canSearchByImage(BooruConfigAuth config) => null;

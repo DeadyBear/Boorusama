@@ -1199,6 +1199,30 @@
       "failed": "The artists in your bookmarks couldn't be looked up. Check your connection and try again."
     }
   },
+  "tag_edit": {
+    "entry": "Edit tags",
+    "entry_on": "Edit tags on ${site}",
+    "title": "Edit tags on ${site}",
+    "public_note": "Changes are saved to ${site} under your account, for everyone.",
+    "hint": "Add tags, separated by spaces",
+    "add": "Add \"${tag}\"",
+    "remove": "Remove tag",
+    "restore": "Keep tag",
+    "save": "Save",
+    "save_changes": "Save (+${added} −${removed})",
+    "saved": "Tags saved",
+    "needs_tags": "A post needs at least one tag",
+    "discard_title": "Discard your tag changes?",
+    "discard": "Discard",
+    "keep_editing": "Keep editing",
+    "retry": "Try again",
+    "open_site": "Open the post in the browser",
+    "not_signed_in": "Editing tags needs you to sign in to ${site} itself, the same way as liking posts. You can do that in the profile's settings.",
+    "not_editable": "${site} didn't offer a way to edit this post. The post may be locked, your sign-in may have expired, or your account may not be allowed to edit.",
+    "not_saved": "${site} kept the tags as they were. The post may be locked, your sign-in may have expired, or your account may not be allowed to edit.",
+    "load_failed": "Couldn't load the tags from ${site}",
+    "save_failed": "Couldn't confirm that ${site} saved the tags. Check your connection and try again."
+  },
   "image_search": {
     "title": "Search by image",
     "short_title": "Image",

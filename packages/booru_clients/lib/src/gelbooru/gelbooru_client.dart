@@ -10,6 +10,7 @@ import 'package:xml/xml.dart';
 
 // Project imports:
 import 'gelbooru_client_favorites.dart';
+import 'gelbooru_client_tag_edit.dart';
 import 'types/types.dart';
 
 const _kGelbooruUrl = 'https://gelbooru.com/';
@@ -17,7 +18,10 @@ const _kGelbooruUrl = 'https://gelbooru.com/';
 typedef GelbooruPosts = ({List<PostDto> posts, int? count, int? lastId});
 
 class GelbooruClient
-    with GelbooruClientFavorites, RequestDeduplicator<GelbooruPosts> {
+    with
+        GelbooruClientFavorites,
+        GelbooruClientTagEdit,
+        RequestDeduplicator<GelbooruPosts> {
   GelbooruClient({
     String? baseUrl,
     Map<String, String>? headers,

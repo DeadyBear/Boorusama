@@ -12,6 +12,7 @@ import 'package:rich_text_controller/rich_text_controller.dart';
 
 // Project imports:
 import 'tags/metatags.dart';
+import '../../core/bookmarks/providers.dart';
 import '../../core/boorus/defaults/types.dart';
 import '../../core/comments/types.dart';
 import '../../core/configs/config/types.dart';
@@ -28,8 +29,10 @@ import '../../core/posts/post/types.dart';
 import '../../core/search/queries/types.dart';
 import '../../core/settings/providers.dart';
 import '../../core/tags/autocompletes/types.dart';
+import '../../core/tags/edit/types.dart';
 import '../../core/tags/metatag/types.dart';
 import '../../core/tags/tag/types.dart';
+import '../gelbooru/tags/editor.dart';
 import 'client_provider.dart';
 import 'comments/providers.dart';
 import 'configs/providers.dart';
@@ -145,6 +148,17 @@ class GelbooruV2Repository extends BooruRepositoryDefault {
       ],
     );
   }
+
+  // Other sites run the same software, but editing was only made for this one.
+  @override
+  TagEditor? tagEditor(BooruConfigAuth config) =>
+      siteHostOf(config.url) == 'rule34.xxx'
+      ? GelbooruTagEditor(
+          ref.watch(gelbooruV2ClientProvider(config)),
+          onSaved: (postId) =>
+              ref.invalidate(gelbooruV2TagsFromIdProvider((config, postId))),
+        )
+      : null;
 
   @override
   TagExtractor tagExtractor(BooruConfigAuth config) {

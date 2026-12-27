@@ -23,6 +23,7 @@ import '../../posts/listing/providers.dart';
 import '../../posts/post/providers.dart';
 import '../../posts/selection/widgets.dart';
 import '../../save_everywhere/widgets.dart';
+import '../../tags/edit/widgets.dart';
 import '../../widgets/widgets.dart';
 import 'multi_search_actions.dart';
 import 'multi_search_bulk_actions.dart';
@@ -406,6 +407,12 @@ class _LinkTiles extends ConsumerWidget {
         KurumiContextMenuTile(
           title: context.t.multi_search.open_on(site: site),
           onTap: () => commands.openInBrowser(url),
+        ),
+      for (final copy in post.copies.all)
+        TagEditContextMenuTile(
+          post: copy.post,
+          config: copy.site.auth,
+          siteName: copy.site.name,
         ),
     ],
   );

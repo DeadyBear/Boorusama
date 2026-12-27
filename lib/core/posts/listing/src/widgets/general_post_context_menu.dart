@@ -15,6 +15,7 @@ import '../../../../boorus/engine/providers.dart';
 import '../../../../configs/config/providers.dart';
 import '../../../../downloads/downloader/providers.dart';
 import '../../../../router.dart';
+import '../../../../tags/edit/widgets.dart';
 import '../../../../tags/show/routes.dart';
 import '../../../favorites/widgets.dart';
 import '../../../../image_search/widgets.dart';
@@ -165,6 +166,7 @@ class GeneralPostContextMenu extends ConsumerWidget {
                 );
               },
             ),
+            TagEditContextMenuTile(post: post),
             const KurumiContextMenuDivider(),
             if (selectionModeController case final controller?)
               KurumiContextMenuTile(

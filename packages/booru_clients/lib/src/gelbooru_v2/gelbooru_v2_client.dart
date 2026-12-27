@@ -7,11 +7,12 @@ import '../common/feature.dart';
 import '../common/feature_sort.dart';
 import '../common/request_handler.dart';
 import '../gelbooru/gelbooru_client_favorites.dart';
+import '../gelbooru/gelbooru_client_tag_edit.dart';
 import '../gelbooru/types/types.dart';
 import 'parsers/parsers.dart';
 import 'types.dart';
 
-class GelbooruV2Client with GelbooruClientFavorites {
+class GelbooruV2Client with GelbooruClientFavorites, GelbooruClientTagEdit {
   static EndpointConfig defaultEndpoints({
     Map<String, String>? globalUserParams,
   }) {

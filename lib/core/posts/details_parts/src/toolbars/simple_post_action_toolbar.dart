@@ -14,6 +14,7 @@ import '../../../favorites/providers.dart';
 import '../../../favorites/widgets.dart';
 import '../../../../image_search/widgets.dart';
 import '../../../../save_everywhere/widgets.dart';
+import '../../../../tags/edit/widgets.dart';
 import '../../../hidden/widgets.dart';
 import '../../../post/types.dart';
 import '../../../shares/widgets.dart';
@@ -93,6 +94,7 @@ class SimplePostActionToolbar extends ConsumerWidget {
             hidePostButtonData(context, ref, post: post, config: auth),
             hideArtistButtonData(context, ref, post: post, config: auth),
             imageSearchButtonData(context, ref, post: post, config: auth),
+            ?tagEditButtonData(context, ref, post: post, config: auth),
             ...buttons,
           ],
         );

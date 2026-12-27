@@ -48,6 +48,7 @@ import 'package:boorusama/core/search/selected_tags/types.dart';
 import 'package:boorusama/core/settings/types.dart';
 import 'package:boorusama/core/settings/src/types/settings_repository.dart';
 import 'package:boorusama/core/tags/autocompletes/types.dart';
+import 'package:boorusama/core/tags/edit/types.dart';
 import 'package:boorusama/core/tags/favorites/types.dart';
 import 'package:boorusama/core/tags/tag/types.dart';
 import 'package:boorusama/foundation/filesystem.dart';
@@ -296,6 +297,9 @@ final class FakeBooruBackend {
   /// Results of the site's own search by image. Null if it has none.
   List<ImageMatch>? imageMatches;
   final searchedImages = <Uint8List>[];
+
+  /// Edits the tags of posts. Null if the site can't.
+  TagEditor? tagEditor;
 
   /// Pictures the site finds behind links to other sites.
   var linkedImages = <String>[];
@@ -684,6 +688,10 @@ final class _FakeBooruRepository extends BooruRepositoryDefault {
               AutocompleteData(label: tag, value: tag),
         ],
       );
+
+  @override
+  TagEditor? tagEditor(BooruConfigAuth config) =>
+      config.url == FakeBooruBackend.siteUrl ? backend.tagEditor : null;
 
   @override
   bool? canSearchByImage(BooruConfigAuth config) =>

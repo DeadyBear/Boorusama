@@ -11,6 +11,7 @@ import 'package:rich_text_controller/rich_text_controller.dart';
 
 // Project imports:
 import 'tags/metatags.dart';
+import '../../core/bookmarks/providers.dart';
 import '../../core/boorus/defaults/types.dart';
 import '../../core/comments/types.dart';
 import '../../core/configs/config/types.dart';
@@ -27,6 +28,7 @@ import '../../core/posts/rating/types.dart';
 import '../../core/search/queries/types.dart';
 import '../../core/settings/providers.dart';
 import '../../core/tags/autocompletes/types.dart';
+import '../../core/tags/edit/types.dart';
 import '../../core/tags/metatag/types.dart';
 import '../../core/tags/tag/types.dart';
 import 'client_provider.dart';
@@ -37,6 +39,7 @@ import 'notes/providers.dart';
 import 'posts/providers.dart';
 import 'posts/types.dart';
 import 'syntax/providers.dart';
+import 'tags/editor.dart';
 import 'tags/providers.dart';
 import 'tags/query_language.dart';
 
@@ -154,6 +157,12 @@ class GelbooruRepository extends BooruRepositoryDefault {
       ],
     );
   }
+
+  @override
+  TagEditor? tagEditor(BooruConfigAuth config) =>
+      siteHostOf(config.url) == 'gelbooru.com'
+      ? GelbooruTagEditor(ref.watch(gelbooruClientProvider(config)))
+      : null;
 
   @override
   TagExtractor tagExtractor(BooruConfigAuth config) {

@@ -24,6 +24,7 @@ import '../../../posts/post/types.dart';
 import '../../../posts/rating/types.dart';
 import '../../../search/queries/types.dart';
 import '../../../tags/autocompletes/types.dart';
+import '../../../tags/edit/types.dart';
 import '../../../tags/metatag/types.dart';
 import '../../../tags/tag/colors.dart';
 import '../../../tags/tag/types.dart';
@@ -63,6 +64,9 @@ abstract class BooruRepository {
     BooruConfigAuth config,
     Post post,
   );
+
+  /// Null if the tags of posts can't be edited.
+  TagEditor? tagEditor(BooruConfigAuth config);
 
   Future<bool> canAddToFavorites(Ref ref, BooruConfigAuth config);
 
