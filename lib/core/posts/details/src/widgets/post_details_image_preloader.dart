@@ -40,6 +40,7 @@ class _PostDetailsImagePreloaderState<T extends Post>
 
   PostDetailsPageViewController? _pageViewController;
   PostDetailsController<T>? _detailsController;
+  LazyPostFeed<T>? _lazyFeed;
 
   final _position = PreloadPosition();
   final _directionHistory = DirectionHistory();
@@ -51,6 +52,7 @@ class _PostDetailsImagePreloaderState<T extends Post>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _lazyFeed = PostDetails.maybeOf<T>(context)?.lazyFeed;
 
     if (_pageViewController == null) {
       final controller = _controller;
@@ -120,6 +122,11 @@ class _PostDetailsImagePreloaderState<T extends Post>
       currentPage: sequence.currentIndex,
       itemCount: sequence.length,
       mediaBuilder: (index) => switch (sequence.itemAt(index)) {
+        // Its real links aren't known yet.
+        final post
+            when (_lazyFeed?.statusOf(post) ?? PostLoadStatus.ready) !=
+                PostLoadStatus.ready =>
+          ImageMedia.fromUrl(_lazyFeed?.previewUrlOf?.call(post) ?? ''),
         // Treat video as image for now, it will be changed when video preload is implemented
         final post when post.isVideo => ImageMedia.fromUrl(
           post.videoThumbnailUrl,

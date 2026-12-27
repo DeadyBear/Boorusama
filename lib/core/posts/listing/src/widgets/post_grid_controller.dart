@@ -667,7 +667,7 @@ List<T> _filterPosts<T extends Post>(
       }
     }
 
-    if (blacklistedUrls.contains(e.originalImageUrl)) {
+    if (blacklistedUrls.contains(stableMediaLink(e.originalImageUrl))) {
       return false;
     }
     return isBlacklisted == onlyBlacklisted;

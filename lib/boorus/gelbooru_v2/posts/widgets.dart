@@ -1,11 +1,12 @@
 // Package imports:
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:foundation/foundation.dart';
-import 'package:i18n/i18n.dart';
 import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
+import '../../../core/boorus/engine/providers.dart';
+import '../../../core/boorus/engine/types.dart';
 import '../../../core/configs/config/providers.dart';
 import '../../../core/configs/config/types.dart';
 import '../../../core/posts/details/routes.dart';
@@ -48,17 +49,9 @@ class GelbooruV2PostDetailsPage extends ConsumerWidget {
         false;
 
     if (thumbnailOnly) {
-      return _PostDetailsDataLoadingTransitionPage(
-        postId: NumericPostId(postId),
-        configSearch: configSearch,
-        pageBuilder: (context, detailsContext) {
-          final widget = InheritedDetailsContext(
-            context: detailsContext,
-            child: const _PayloadPostDetailsPage(),
-          );
-
-          return widget;
-        },
+      return _LazyPostDetailsPage(
+        payload: payload,
+        config: configSearch.auth,
       );
     }
 
@@ -72,75 +65,53 @@ class GelbooruV2PostDetailsPage extends ConsumerWidget {
   }
 }
 
-class _PayloadPostDetailsPage<T extends Post> extends ConsumerWidget {
-  const _PayloadPostDetailsPage({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final payload = InheritedDetailsContext.of<T>(context);
-    final configSearch = payload.configSearch;
-
-    if (configSearch == null) {
-      return const UnimplementedPage();
-    }
-
-    return PostDetailsScope(
-      initialIndex: payload.initialIndex,
-      initialThumbnailUrl: payload.initialThumbnailUrl,
-      feed: payload.feedOf<GelbooruV2Post>(),
-      dislclaimer: payload.dislclaimer,
-      child: const DefaultPostDetailsPage<GelbooruV2Post>(),
-    );
-  }
-}
-
-class _PostDetailsDataLoadingTransitionPage extends ConsumerWidget {
-  const _PostDetailsDataLoadingTransitionPage({
-    required this.pageBuilder,
-    required this.postId,
-    required this.configSearch,
+/// For sites that list posts without the links of their files. Those come from
+/// the page of each post, which is loaded when swiping to it.
+class _LazyPostDetailsPage extends ConsumerStatefulWidget {
+  const _LazyPostDetailsPage({
+    required this.payload,
+    required this.config,
   });
 
-  final PostId postId;
-  final BooruConfigSearch configSearch;
-
-  final Widget Function(
-    BuildContext context,
-    DetailsRouteContext<Post> detailsContext,
-  )
-  pageBuilder;
+  final DetailsRouteContext payload;
+  final BooruConfigAuth config;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final params = (postId, configSearch);
-    return ref
-        .watch(gelbooruV2PostProvider(params))
-        .when(
-          data: (post) {
-            if (post == null) {
-              return InvalidPage(message: 'Invalid post: $post');
-            }
+  ConsumerState<_LazyPostDetailsPage> createState() =>
+      _LazyPostDetailsPageState();
+}
 
-            final detailsContext = DetailsRouteContext(
-              initialIndex: 0,
-              feed: FixedPostFeed([post]),
-              isDesktop: false,
-              hero: false,
-              initialThumbnailUrl: null,
-              dislclaimer:
-                  'This site only supports viewing one post at a time.'.hc,
-              configSearch: configSearch,
-            );
-            return pageBuilder(context, detailsContext);
-          },
-          error: (error, stackTrace) => InvalidPage(message: error.toString()),
-          loading: () => const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(),
-            ),
-          ),
-        );
+class _LazyPostDetailsPageState extends ConsumerState<_LazyPostDetailsPage> {
+  late final BooruRepository? _repository = ref
+      .read(booruEngineRegistryProvider)
+      .getRepository(widget.config.booruType);
+
+  late final _feed = LazyPostFeed<GelbooruV2Post>(
+    widget.payload.feedOf<GelbooruV2Post>(),
+    needsLoad: (post) =>
+        _repository?.isPartialPost(widget.config, post) ?? false,
+    load: (post) async =>
+        switch (await _repository?.fetchPost(widget.config, post.sitePostId)) {
+          final GelbooruV2Post full => full.withListedDetails(post),
+          _ => throw StateError('Post ${post.id} not found'),
+        },
+    previewUrlOf: (post) => post.thumbnailImageUrl,
+  );
+
+  @override
+  void dispose() {
+    _feed.dispose();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => PostDetailsScope(
+    initialIndex: widget.payload.initialIndex,
+    initialThumbnailUrl: widget.payload.initialThumbnailUrl,
+    feed: _feed,
+    dislclaimer: widget.payload.dislclaimer,
+    child: const DefaultPostDetailsPage<GelbooruV2Post>(),
+  );
 }
 
 class GelbooruV2UploaderFileDetailTile extends ConsumerWidget {

@@ -279,15 +279,17 @@ enum BookmarkGetError {
 typedef BookmarksOrError = TaskEither<BookmarkGetError, List<Bookmark>>;
 
 class BookmarkUniqueId extends Equatable {
-  const BookmarkUniqueId({
+  BookmarkUniqueId({
     required this.booruId,
-    required this.url,
-  });
+    required String url,
+  }) : url = stableMediaLink(url);
 
   BookmarkUniqueId.fromPost(Post post, this.booruId)
-    : url = post.originalImageUrl;
+    : url = stableMediaLink(post.originalImageUrl);
 
   final int booruId;
+
+  /// Made comparable with [stableMediaLink], so not for loading.
   final String url;
 
   @override

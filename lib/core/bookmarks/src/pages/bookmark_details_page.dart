@@ -21,10 +21,11 @@ import '../../../widgets/adaptive_button_row.dart';
 import '../../../widgets/booru_menu_button_row.dart';
 import '../data/bookmark_convert.dart';
 import '../data/providers.dart';
+import '../providers/bookmark_links.dart';
 import '../providers/bookmark_provider.dart';
 import '../widgets/bookmark_tag_tiles.dart';
 
-class BookmarkDetailsPage extends ConsumerWidget {
+class BookmarkDetailsPage extends ConsumerStatefulWidget {
   const BookmarkDetailsPage({
     required this.initialIndex,
     required this.initialThumbnailUrl,
@@ -37,11 +38,43 @@ class BookmarkDetailsPage extends ConsumerWidget {
   final PostGridController<BookmarkPost> controller;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BookmarkDetailsPage> createState() =>
+      _BookmarkDetailsPageScopeState();
+}
+
+class _BookmarkDetailsPageScopeState
+    extends ConsumerState<BookmarkDetailsPage> {
+  late final _links = ref.read(bookmarkLinksProvider);
+
+  /// Links that expired are renewed when their bookmark is opened.
+  late final _feed = LazyPostFeed<BookmarkPost>(
+    widget.controller,
+    needsLoad: (post) => _links.hasOldLinks(post.bookmark),
+    load: (post) async => (await _links.usable(
+      post.bookmark,
+      // Only images are stored.
+      shownUrl: post.isVideo ? '' : post.originalImageUrl,
+    )).toPost(copies: post.copies),
+    previewUrlOf: (post) => isExpiredMediaLink(post.thumbnailImageUrl)
+        ? null
+        : post.thumbnailImageUrl,
+  );
+
+  @override
+  void dispose() {
+    _feed.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return PostDetailsScope(
-      initialIndex: initialIndex,
-      initialThumbnailUrl: initialThumbnailUrl,
-      feed: controller,
+      initialIndex: widget.initialIndex,
+      initialThumbnailUrl: switch (widget.initialThumbnailUrl) {
+        '' => null,
+        final url => url,
+      },
+      feed: _feed,
       dislclaimer: null,
       child: const BookmarkDetailsPageInternal(),
     );

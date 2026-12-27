@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../foundation/filesystem.dart';
 import '../../../../foundation/path.dart';
 import '../../../../foundation/platform.dart';
+import '../../../posts/post/types.dart';
 
 final bookmarkImageCacheManagerProvider = Provider<BookmarkImageCacheManager?>(
   (ref) => !isWeb()
@@ -178,10 +179,26 @@ class BookmarkImageCacheManager implements ImageCacheManager {
       return customKey;
     }
 
-    final md5Hash = keyToMd5(url);
-    final ext = _extractExtension(url);
+    final key = _keyOf(stableMediaLink(url), url);
+    // An expired link gives a picture that says so. That must not be kept as
+    // the image itself, unless the image is already here.
+    if (isExpiredMediaLink(url)) {
+      final dir = _cacheDirPath;
+      if (dir == null || !_fs.fileExistsSync(join(dir, key))) {
+        return _keyOf(url, url);
+      }
+    }
 
-    return '$md5Hash$ext';
+    return key;
+  }
+
+  String _keyOf(String link, String url) =>
+      '${keyToMd5(link)}${_extractExtension(url)}';
+
+  /// Whether the image is stored, no matter if its link still works.
+  Future<bool> hasImage(String url) async {
+    final dir = await getCacheDirectory();
+    return _fs.fileExistsSync(join(dir, _keyOf(stableMediaLink(url), url)));
   }
 
   @override

@@ -28,7 +28,7 @@ class PostDetailsController<T extends Post> extends ChangeNotifier {
   }) : currentPage = ValueNotifier(initialPage),
        _initialPage = initialPage,
        _posts = posts,
-       currentPost = ValueNotifier(posts()[initialPage]),
+       currentPost = _CurrentPost(posts()[initialPage]),
        selectedPages = ValueNotifier(const {}),
        _playback = VideoPlaybackManager(),
        currentSettledPage = ValueNotifier(null);
@@ -44,7 +44,7 @@ class PostDetailsController<T extends Post> extends ChangeNotifier {
 
   late ValueNotifier<int?> currentSettledPage;
   late ValueNotifier<int> currentPage;
-  late ValueNotifier<T> currentPost;
+  final ValueNotifier<T> currentPost;
   final ValueNotifier<Map<int, int>> selectedPages;
   final VideoPlaybackManager _playback;
 
@@ -62,6 +62,20 @@ class PostDetailsController<T extends Post> extends ChangeNotifier {
     };
     if (post != null && currentPost.value != post) {
       currentPost.value = post;
+    }
+  }
+
+  /// Takes over the current post if a more complete one replaced it.
+  void refreshCurrentPost() {
+    final id = currentPost.value.id;
+    final post = posts.where((e) => e.id == id).firstOrNull;
+    if (post == null) return;
+    if (currentPost case final _CurrentPost<T> current) {
+      final resolved = resolvePage(post);
+      if (identical(resolved, current.value)) return;
+      current.replace(resolved);
+      // It may have turned out to be a video.
+      if (id == _settledPostId) _onMediaChanged(resolved);
     }
   }
 
@@ -284,5 +298,26 @@ class PostDetailsController<T extends Post> extends ChangeNotifier {
     currentSettledPage.dispose();
 
     super.dispose();
+  }
+}
+
+/// Posts are equal by ID, which would keep a more complete one out.
+class _CurrentPost<T> extends ValueNotifier<T> {
+  _CurrentPost(T value) : _latest = value, super(value);
+
+  T _latest;
+
+  @override
+  T get value => _latest;
+
+  @override
+  set value(T value) {
+    if (_latest != value) replace(value);
+  }
+
+  void replace(T value) {
+    if (identical(_latest, value)) return;
+    _latest = value;
+    notifyListeners();
   }
 }

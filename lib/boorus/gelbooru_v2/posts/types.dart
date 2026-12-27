@@ -65,6 +65,33 @@ class GelbooruV2Post extends Equatable
     status: null,
   );
 
+  /// Some details are only in the listing, not on the page of the post.
+  GelbooruV2Post withListedDetails(GelbooruV2Post listed) => GelbooruV2Post(
+    format: format,
+    height: height,
+    id: id,
+    md5: md5.isEmpty ? listed.md5 : md5,
+    originalImageUrl: originalImageUrl,
+    rating: listed.rating,
+    sampleImageUrl: _sampleImageUrl,
+    source: source,
+    tags: tags.isEmpty ? listed.tags : tags,
+    thumbnailImageUrl: listed.thumbnailImageUrl,
+    width: width,
+    hasComment: hasComment,
+    hasParentOrChildren: hasParentOrChildren,
+    fileSize: fileSize,
+    score: score == 0 ? listed.score : score,
+    createdAt: createdAt,
+    parentId: parentId,
+    uploaderId: uploaderId,
+    uploaderName: uploaderName,
+    hasNotes: hasNotes,
+    metadata: metadata,
+    status: status,
+    changedAt: changedAt,
+  );
+
   final String _sampleImageUrl;
 
   @override

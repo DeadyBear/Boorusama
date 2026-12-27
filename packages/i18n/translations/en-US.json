@@ -171,6 +171,7 @@
       "source_label": "Source",
       "related_posts": "Related posts",
       "add_to_bookmark": "Add to bookmark",
+      "load_failed_retry": "Couldn't load this post. Try again",
       "remove_from_bookmark": "Remove from bookmark",
       "widgets": {
         "toolbar": "Toolbar",

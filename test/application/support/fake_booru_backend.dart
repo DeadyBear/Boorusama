@@ -48,6 +48,7 @@ import 'package:boorusama/core/search/selected_tags/types.dart';
 import 'package:boorusama/core/settings/types.dart';
 import 'package:boorusama/core/settings/src/types/settings_repository.dart';
 import 'package:boorusama/core/tags/autocompletes/types.dart';
+import 'package:boorusama/core/bookmarks/src/data/bookmark_convert.dart';
 import 'package:boorusama/core/tags/edit/types.dart';
 import 'package:boorusama/core/tags/favorites/types.dart';
 import 'package:boorusama/core/tags/tag/types.dart';
@@ -298,6 +299,13 @@ final class FakeBooruBackend {
   /// Results of the site's own search by image. Null if it has none.
   List<ImageMatch>? imageMatches;
   final searchedImages = <Uint8List>[];
+
+  /// Posts that are listed without the link of their file.
+  final partialPosts = <int>{};
+
+  /// What loading a single post gives, by ID.
+  final fullPosts = <String, Post>{};
+  final fetchedPosts = <String>[];
 
   /// Edits the tags of posts. Null if the site can't.
   TagEditor? tagEditor;
@@ -691,6 +699,16 @@ final class _FakeBooruRepository extends BooruRepositoryDefault {
               AutocompleteData(label: tag, value: tag),
         ],
       );
+
+  @override
+  bool isPartialPost(BooruConfigAuth config, Post post) =>
+      post is! BookmarkPost && backend.partialPosts.contains(post.id);
+
+  @override
+  Future<Post?> fetchPost(BooruConfigAuth config, String sitePostId) async {
+    backend.fetchedPosts.add(sitePostId);
+    return backend.fullPosts[sitePostId];
+  }
 
   @override
   TagEditor? tagEditor(BooruConfigAuth config) =>

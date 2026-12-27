@@ -98,6 +98,11 @@ class _PostDetailsLayoutSwitcherState<T extends Post>
 
     final id = _controller.currentPost.value.id;
     final index = _posts.indexToFollow(next, id);
+    if (_feed is LazyPostFeed<T> && _posts.hasSamePosts(next)) {
+      setState(() => _posts = List.unmodifiable(next));
+      _controller.refreshCurrentPost();
+      return;
+    }
     if (index == null) return;
 
     final previousIndex = _posts.indexWhere((post) => post.id == id);
@@ -361,6 +366,10 @@ class _PostDetailsLayoutSwitcherState<T extends Post>
         data: PostDetailsData(
           posts: _posts,
           controller: _controller,
+          lazyFeed: switch (_feed) {
+            final LazyPostFeed<T> feed => feed,
+            _ => null,
+          },
         ),
         child: Stack(
           fit: StackFit.passthrough,

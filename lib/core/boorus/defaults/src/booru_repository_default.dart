@@ -60,6 +60,13 @@ abstract class BooruRepositoryDefault implements BooruRepository {
   AutocompleteRepository autocomplete(BooruConfigAuth config);
 
   @override
+  bool isPartialPost(BooruConfigAuth config, Post post) => false;
+
+  @override
+  Future<Post?> fetchPost(BooruConfigAuth config, String sitePostId) async =>
+      null;
+
+  @override
   TagEditor? tagEditor(BooruConfigAuth config) => null;
 
   @override

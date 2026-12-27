@@ -16,6 +16,8 @@ import '../../core/bookmarks/providers.dart';
 import '../../core/boorus/defaults/types.dart';
 import '../../core/comments/types.dart';
 import '../../core/configs/config/types.dart';
+import '../../core/downloads/urls/providers.dart';
+import '../../core/downloads/urls/types.dart';
 import '../../core/configs/create/create.dart';
 import '../../core/configs/gesture/types.dart';
 import '../../core/downloads/filename/types.dart';
@@ -39,6 +41,7 @@ import 'configs/providers.dart';
 import 'favorites/providers.dart';
 import 'gelbooru_v2_provider.dart';
 import 'notes/providers.dart';
+import 'posts/parser.dart';
 import 'posts/providers.dart';
 import 'posts/types.dart';
 import 'syntax/providers.dart';
@@ -175,14 +178,43 @@ class GelbooruV2Repository extends BooruRepositoryDefault {
     return ref.watch(gelbooruV2FavoriteRepoProvider(config));
   }
 
+  bool _listsThumbnailsOnly(BooruConfigAuth config) =>
+      ref
+          .watch(gelbooruV2Provider)
+          .getCapabilitiesForSite(config.url)
+          ?.posts
+          ?.thumbnailOnly ??
+      false;
+
+  // Only listed posts know which page they were on.
+  @override
+  bool isPartialPost(BooruConfigAuth config, Post post) =>
+      post.metadata != null && _listsThumbnailsOnly(config);
+
+  @override
+  Future<Post?> fetchPost(BooruConfigAuth config, String sitePostId) async {
+    final id = int.tryParse(sitePostId);
+    if (id == null) return null;
+
+    final post = await ref.read(gelbooruV2ClientProvider(config)).getPost(id);
+
+    return post == null
+        ? null
+        : gelbooruV2PostDtoToGelbooruPostNoMetadata(
+            post,
+            ref.read(gelbooruV2PostImageUrlResolverProvider),
+          );
+  }
+
+  @override
+  DownloadFileUrlExtractor downloadFileUrlExtractor(BooruConfigAuth config) =>
+      _listsThumbnailsOnly(config)
+      ? _FullPostUrlExtractor(this, config)
+      : super.downloadFileUrlExtractor(config);
+
   @override
   GridThumbnailUrlGenerator gridThumbnailUrlGenerator(BooruConfigAuth config) {
-    final gelbooruV2 = ref.watch(gelbooruV2Provider);
-    final thumbnailOnly =
-        gelbooruV2.getCapabilitiesForSite(config.url)?.posts?.thumbnailOnly ??
-        false;
-
-    return thumbnailOnly
+    return _listsThumbnailsOnly(config)
         ? const DefaultGridThumbnailUrlGenerator.thumbnailOnly()
         : const DefaultGridThumbnailUrlGenerator();
   }
@@ -241,4 +273,30 @@ bool handleGelbooruV2GestureAction(
   }
 
   return true;
+}
+
+class _FullPostUrlExtractor implements DownloadFileUrlExtractor {
+  const _FullPostUrlExtractor(this._repository, this._config);
+
+  final GelbooruV2Repository _repository;
+  final BooruConfigAuth _config;
+
+  @override
+  Future<DownloadUrlData?> getDownloadFileUrl({
+    required Post post,
+    required String quality,
+  }) async {
+    final id = post.sitePostId;
+    final full =
+        quality != 'preview' &&
+            id != null &&
+            _repository.isPartialPost(_config, post)
+        ? await _repository.fetchPost(_config, id)
+        : null;
+
+    return const UrlInsidePostExtractor().getDownloadFileUrl(
+      post: full ?? post,
+      quality: quality,
+    );
+  }
 }

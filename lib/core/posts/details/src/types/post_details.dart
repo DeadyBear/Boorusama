@@ -11,8 +11,11 @@ class PostDetailsData<T extends Post> {
   const PostDetailsData({
     required this.posts,
     required this.controller,
+    this.lazyFeed,
   });
 
+  /// Set if posts are only completed when they are about to be seen.
+  final LazyPostFeed<T>? lazyFeed;
   final List<T> posts;
   final PostDetailsController<T> controller;
 }

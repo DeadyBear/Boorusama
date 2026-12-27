@@ -29,6 +29,7 @@ class InheritedPost<T extends Post> extends InheritedWidget {
 
   @override
   bool updateShouldNotify(InheritedPost<T> oldWidget) {
-    return post != oldWidget.post;
+    // The same post can be replaced by a more complete one.
+    return !identical(post, oldWidget.post);
   }
 }

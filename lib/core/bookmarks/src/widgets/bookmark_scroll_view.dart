@@ -24,6 +24,7 @@ import '../../../widgets/widgets.dart';
 import '../../types.dart';
 import '../data/bookmark_convert.dart';
 import '../data/providers.dart';
+import '../providers/bookmark_links.dart';
 import '../providers/bookmark_provider.dart';
 import '../providers/bookmark_shuffle_provider.dart';
 import '../providers/bookmarked_sites.dart';
@@ -257,73 +258,87 @@ class _BookmarkScrollViewState extends ConsumerState<BookmarkScrollView> {
 
     return ValueListenableBuilder(
       valueListenable: controller.itemsNotifier,
-      builder: (_, posts, _) {
-        final post = posts[index];
+      // Has its own ref, so that links are only renewed while it's visible.
+      builder: (_, posts, _) => Consumer(
+        builder: (context, ref, _) {
+          final listed = posts[index];
+          // Null until links that expired are renewed.
+          final links = ref.watch(bookmarkLinksProvider);
+          final shown = links.isStale(listed.bookmark)
+              ? ref.watch(shownBookmarkProvider(listed.bookmark)).valueOrNull
+              : links.latest(listed.bookmark);
+          final post = shown?.toPost(copies: listed.copies) ?? listed;
+          final imageUrl = switch (shown) {
+            final e? => e.isVideo ? e.thumbnailUrl : e.sampleUrl,
+            null => _workingUrl(listed.thumbnailImageUrl),
+          };
 
-        return Stack(
-          children: [
-            BookmarkContextMenu(
-              post: post,
-              index: index,
-              controller: controller,
-              child: DefaultImageGridItem(
+          return Stack(
+            children: [
+              BookmarkContextMenu(
+                post: post,
                 index: index,
-                autoScrollController: widget.scrollController,
                 controller: controller,
-                imageUrl: post.isVideo
-                    ? post.thumbnailImageUrl
-                    : post.sampleImageUrl,
-                imageCacheManager: ref.watch(bookmarkImageCacheManagerProvider),
-                useHero: false,
-                config: auth,
-                imageConfig: ref
-                    .watch(
-                      firstMatchingConfigByBooruTypeProvider((
-                        post.bookmark.booruId,
-                        Uri.tryParse(post.bookmark.sourceUrl)?.host ?? '',
-                      )),
-                    )
-                    ?.auth,
-                leadingIcons: [
-                  // One for each site.
-                  for (final url in {
-                    for (final copy in post.copies)
-                      siteHostOf(copy.sourceUrl): copy.sourceUrl,
-                  }.values)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: ConfigAwareWebsiteLogo(url: url),
-                    ),
-                ],
-                onTap: () {
-                  goToBookmarkDetailsPage(
-                    ref,
-                    index,
-                    initialThumbnailUrl: post.isVideo
-                        ? post.bookmark.thumbnailUrl
-                        : post.sampleImageUrl,
-                    controller: controller,
-                  );
-                },
-              ),
-            ),
-            if (edit)
-              Positioned(
-                top: 5,
-                right: 5,
-                child: KurumiCircularIconButton(
-                  padding: const EdgeInsets.all(4),
-                  icon: const KurumiIcon(KurumiIcons.close),
-                  onPressed: () =>
-                      ref.bookmarks.removeWithUndo(context, post.copies),
+                child: DefaultImageGridItem(
+                  index: index,
+                  autoScrollController: widget.scrollController,
+                  controller: controller,
+                  imageUrl: imageUrl,
+                  placeholderUrl: _workingUrl(post.thumbnailImageUrl),
+                  imageCacheManager: ref.watch(
+                    bookmarkImageCacheManagerProvider,
+                  ),
+                  useHero: false,
+                  config: auth,
+                  imageConfig: ref
+                      .watch(
+                        firstMatchingConfigByBooruTypeProvider((
+                          post.bookmark.booruId,
+                          Uri.tryParse(post.bookmark.sourceUrl)?.host ?? '',
+                        )),
+                      )
+                      ?.auth,
+                  leadingIcons: [
+                    // One for each site.
+                    for (final url in {
+                      for (final copy in post.copies)
+                        siteHostOf(copy.sourceUrl): copy.sourceUrl,
+                    }.values)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: ConfigAwareWebsiteLogo(url: url),
+                      ),
+                  ],
+                  onTap: () {
+                    goToBookmarkDetailsPage(
+                      ref,
+                      index,
+                      initialThumbnailUrl: imageUrl,
+                      controller: controller,
+                    );
+                  },
                 ),
               ),
-          ],
-        );
-      },
+              if (edit)
+                Positioned(
+                  top: 5,
+                  right: 5,
+                  child: KurumiCircularIconButton(
+                    padding: const EdgeInsets.all(4),
+                    icon: const KurumiIcon(KurumiIcons.close),
+                    onPressed: () =>
+                        ref.bookmarks.removeWithUndo(context, post.copies),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
+
+String _workingUrl(String url) => isExpiredMediaLink(url) ? '' : url;
 
 class BookmarkContextMenu extends ConsumerWidget {
   const BookmarkContextMenu({

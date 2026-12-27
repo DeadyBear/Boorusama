@@ -62,9 +62,10 @@ class MultiSearchResults extends ConsumerWidget {
       bookmarkedUrlsResolver: (urls) => {
         for (final post in posts())
           if (post.copies.all.any(
-            (copy) => urls.contains(copy.post.originalImageUrl),
+            (copy) =>
+                urls.contains(stableMediaLink(copy.post.originalImageUrl)),
           ))
-            post.originalImageUrl,
+            stableMediaLink(post.originalImageUrl),
       },
       blacklistedTagsFetcher: () =>
           ref.read(multiSearchBlacklistedTagsProvider.future),

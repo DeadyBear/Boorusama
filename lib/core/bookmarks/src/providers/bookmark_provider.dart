@@ -35,6 +35,7 @@ import '../data/bookmark_convert.dart';
 import '../data/providers.dart';
 import '../types/bookmark.dart';
 import '../types/bookmark_repository.dart';
+import 'bookmark_links.dart';
 
 final bookmarkProvider = AsyncNotifierProvider<BookmarkNotifier, BookmarkState>(
   BookmarkNotifier.new,
@@ -94,9 +95,14 @@ class BookmarkNotifier extends AsyncNotifier<BookmarkState> {
       final currentState = await future;
 
       // filter out already bookmarked posts
-      final filtered = posts.where(
-        (post) => !currentState.isBookmarked(post, booruId),
-      );
+      final wanted = [
+        for (final post in posts)
+          if (!currentState.isBookmarked(post, booruId)) post,
+      ];
+      final filtered = await _complete(config, wanted);
+      if (wanted.isNotEmpty && filtered.isEmpty) {
+        throw StateError('No post could be loaded');
+      }
 
       await (await bookmarkRepository).addBookmarks(
         booruId,
@@ -123,6 +129,31 @@ class BookmarkNotifier extends AsyncNotifier<BookmarkState> {
     }
   }
 
+  /// Loads what the listing of a site left out, so that the bookmark has the
+  /// real file. Leaves out posts that can't be loaded.
+  Future<List<Post>> _complete(BooruConfigAuth config, List<Post> posts) async {
+    final repo = ref
+        .read(booruEngineRegistryProvider)
+        .getRepository(config.booruType);
+    final completed = <Post>[];
+    for (final post in posts) {
+      final id = post.sitePostId;
+      if (repo == null || id == null || !repo.isPartialPost(config, post)) {
+        completed.add(post);
+        continue;
+      }
+      try {
+        final full = await repo.fetchPost(config, id);
+        if (full != null && full.originalImageUrl.isNotEmpty) {
+          completed.add(full);
+        }
+      } catch (_) {
+        // Counted as not added.
+      }
+    }
+    return completed;
+  }
+
   Future<void> addBookmark(
     BooruConfigAuth config,
     Post post, {
@@ -140,7 +171,7 @@ class BookmarkNotifier extends AsyncNotifier<BookmarkState> {
 
       final bookmark = await (await bookmarkRepository).addBookmark(
         booruId,
-        post,
+        (await _complete(config, [post])).single,
         imageUrlResolver: (booruId) =>
             ref.read(bookmarkUrlResolverProvider(booruId)),
         postLinkGenerator: (booruId) =>
@@ -235,7 +266,11 @@ class BookmarkNotifier extends AsyncNotifier<BookmarkState> {
     final fileNameBuilder = fallbackFileNameBuilder;
 
     final tasks = bookmarks.map(
-      (bookmark) async {
+      (saved) async {
+        final bookmark = await ref
+            .read(bookmarkLinksProvider)
+            .renew(saved)
+            .catchError((_) => saved);
         final (auth: bookmarkAuth, download: bookmarkDownload) = switch (ref
             .read(
               firstMatchingConfigBySourceUrlProvider((

@@ -31,6 +31,7 @@ class DefaultImageGridItem<T extends Post> extends StatelessWidget {
     super.key,
     this.leadingIcons,
     this.imageUrl,
+    this.placeholderUrl,
     this.imageCacheManager,
     this.imageConfig,
   });
@@ -42,6 +43,9 @@ class DefaultImageGridItem<T extends Post> extends StatelessWidget {
   final VoidCallback? onTap;
   final List<Widget>? leadingIcons;
   final String? imageUrl;
+
+  /// Shown until [imageUrl] is loaded, the thumbnail by default.
+  final String? placeholderUrl;
   final ImageCacheManager? imageCacheManager;
   final BooruConfigAuth config;
   final BooruConfigAuth? imageConfig;
@@ -80,7 +84,8 @@ class DefaultImageGridItem<T extends Post> extends StatelessWidget {
                             ? GridThumbnailMedia(
                                 url: imageUrl!,
                                 aspectRatio: post.aspectRatio,
-                                placeholderUrl: post.thumbnailImageUrl,
+                                placeholderUrl:
+                                    placeholderUrl ?? post.thumbnailImageUrl,
                                 placeholderAspectRatio: post.aspectRatio,
                               )
                             : gridThumbnailUrlBuilder.resolve(

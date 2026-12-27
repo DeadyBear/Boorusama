@@ -17,8 +17,10 @@ import '../../core/search/queries/types.dart';
 import '../../core/tags/autocompletes/types.dart';
 import '../../core/tags/metatag/types.dart';
 import '../../core/tags/tag/types.dart';
+import 'client_provider.dart';
 import 'errors/error_translator.dart';
 import 'favorites/providers.dart';
+import 'posts/parser.dart';
 import 'posts/providers.dart';
 import 'posts/types.dart';
 import 'search/tag_query_composer.dart';
@@ -41,6 +43,17 @@ class SankakuRepository extends BooruRepositoryDefault {
   @override
   PostRepository<Post> post(BooruConfigSearch config) {
     return ref.read(sankakuPostRepoProvider(config));
+  }
+
+  @override
+  Future<Post?> fetchPost(BooruConfigAuth config, String sitePostId) async {
+    final post = await ref
+        .read(sankakuClientProvider(config))
+        .getPost(id: sitePostId);
+
+    return post == null
+        ? null
+        : postDtoToPost(post, ref.read(sankakuPseudoIdGeneratorProvider), null);
   }
 
   @override

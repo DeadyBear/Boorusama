@@ -97,7 +97,20 @@ class PostMedia<T extends Post> extends ConsumerWidget {
       }
     }
 
-    return MediaScope.requested(child: _buildMedia(context, ref, heroTag));
+    final lazyFeed = PostDetails.of<T>(context).lazyFeed;
+    final status = lazyFeed?.statusOf(post) ?? PostLoadStatus.ready;
+
+    return MediaScope.requested(
+      child: lazyFeed != null && status != PostLoadStatus.ready
+          ? _LoadingPostMedia(
+              previewUrl: lazyFeed.previewUrlOf?.call(post),
+              aspectRatio: post.effectiveThumbnailAspectRatio,
+              config: config,
+              failed: status == PostLoadStatus.failed,
+              onRetry: () => lazyFeed.retry(post),
+            )
+          : _buildMedia(context, ref, heroTag),
+    );
   }
 
   Widget _buildMedia(BuildContext context, WidgetRef ref, String? heroTag) {
@@ -218,5 +231,49 @@ class PostMedia<T extends Post> extends ConsumerWidget {
             post: post,
             config: config,
           );
+  }
+}
+
+class _LoadingPostMedia extends StatelessWidget {
+  const _LoadingPostMedia({
+    required this.previewUrl,
+    required this.aspectRatio,
+    required this.config,
+    required this.failed,
+    required this.onRetry,
+  });
+
+  final String? previewUrl;
+  final double? aspectRatio;
+  final BooruConfigAuth config;
+  final bool failed;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t.post.detail;
+
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        if (previewUrl case final url? when url.isNotEmpty)
+          Positioned.fill(
+            child: BooruImage(
+              config: config,
+              borderRadius: BorderRadius.zero,
+              aspectRatio: aspectRatio,
+              imageUrl: url,
+              fit: BoxFit.contain,
+            ),
+          ),
+        if (failed)
+          FilledButton(
+            onPressed: onRetry,
+            child: Text(t.load_failed_retry),
+          )
+        else
+          const CircularProgressIndicator(),
+      ],
+    );
   }
 }
