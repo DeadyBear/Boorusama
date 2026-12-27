@@ -1258,6 +1258,9 @@
   "bookmark_check": {
     "entry": "Check bookmarks and likes",
     "title": "This image on your sites",
+    "options": "Choose what to check",
+    "include_likes": "Check likes too",
+    "sites_description": "Sites to ask. The one the post is from is always checked. Bookmarks on this device are shown for every site.",
     "bookmarked_on": {
       "zero": "Not bookmarked on any site",
       "one": "Bookmarked on $n site",

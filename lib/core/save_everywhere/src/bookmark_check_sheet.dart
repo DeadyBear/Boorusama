@@ -13,8 +13,10 @@ import '../../bookmarks/providers.dart';
 import '../../config_widgets/website_logo.dart';
 import '../../configs/config/providers.dart';
 import '../../configs/config/types.dart';
+import '../../configs/manage/providers.dart';
 import '../../posts/post/types.dart';
 import 'bookmark_check.dart';
+import 'bookmark_check_settings.dart';
 
 /// Shows which sites the same image is bookmarked on.
 class BookmarkCheckContextMenuTile extends ConsumerWidget {
@@ -53,14 +55,21 @@ class BookmarkCheckContextMenuTile extends ConsumerWidget {
   }
 }
 
-class BookmarkCheckSheet extends ConsumerWidget {
+class BookmarkCheckSheet extends ConsumerStatefulWidget {
   const BookmarkCheckSheet({required this.auth, required this.post, super.key});
 
   final BooruConfigAuth auth;
   final Post post;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BookmarkCheckSheet> createState() => _BookmarkCheckSheetState();
+}
+
+class _BookmarkCheckSheetState extends ConsumerState<BookmarkCheckSheet> {
+  var _showsOptions = false;
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.t.bookmark_check;
     final theme = Theme.of(context);
     final bookmarks = ref.watch(bookmarkProvider).valueOrNull;
@@ -84,8 +93,10 @@ class BookmarkCheckSheet extends ConsumerWidget {
         child: Material(
           type: MaterialType.transparency,
           child: ref
-              .watch(bookmarkCheckProvider((auth, post)))
+              .watch(bookmarkCheckProvider((widget.auth, widget.post)))
               .when(
+                // Changing what to check keeps the list.
+                skipLoadingOnReload: true,
                 loading: () => const SizedBox(
                   height: 160,
                   child: Center(child: CircularProgressIndicator()),
@@ -110,9 +121,27 @@ class BookmarkCheckSheet extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     children: [
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(t.title, style: theme.textTheme.titleLarge),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                t.title,
+                                style: theme.textTheme.titleLarge,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: t.options,
+                              isSelected: _showsOptions,
+                              onPressed: () => setState(
+                                () => _showsOptions = !_showsOptions,
+                              ),
+                              icon: const KurumiIcon(KurumiIcons.options),
+                            ),
+                          ],
+                        ),
                       ),
+                      if (_showsOptions) _Options(auth: widget.auth),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                         child: Text(
@@ -137,6 +166,54 @@ class BookmarkCheckSheet extends ConsumerWidget {
               ),
         ),
       ),
+    );
+  }
+}
+
+/// Which sites to ask, and whether to ask about likes.
+class _Options extends ConsumerWidget {
+  const _Options({required this.auth});
+
+  final BooruConfigAuth auth;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t.bookmark_check;
+    final settings = ref.watch(bookmarkCheckSettingsProvider);
+    final notifier = ref.watch(bookmarkCheckSettingsProvider.notifier);
+    final here = siteHostOf(auth.url);
+    final sites = {
+      for (final site in ref.watch(booruConfigProvider).toList().reversed)
+        siteHostOf(site.url): site,
+    }.entries.toList().reversed;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          title: Text(t.include_likes),
+          value: settings.likes,
+          onChanged: (value) => notifier.setLikes(enabled: value),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Text(
+            t.sites_description,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        for (final MapEntry(key: host, value: site) in sites)
+          CheckboxListTile(
+            secondary: ConfigAwareWebsiteLogo.fromConfig(site.auth),
+            title: Text(site.name),
+            // The post is from there, so it's known already.
+            value: host == here || !settings.excluded.contains(host),
+            onChanged: host == here
+                ? null
+                : (value) => notifier.setSite(host, enabled: value ?? false),
+          ),
+        const Divider(),
+      ],
     );
   }
 }

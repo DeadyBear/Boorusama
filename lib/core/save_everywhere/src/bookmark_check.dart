@@ -12,6 +12,7 @@ import '../../configs/config/types.dart';
 import '../../configs/manage/providers.dart';
 import '../../multi_search/types.dart';
 import '../../posts/post/types.dart';
+import 'bookmark_check_settings.dart';
 import 'save_everywhere.dart';
 
 enum BookmarkCheckStatus {
@@ -54,6 +55,7 @@ typedef BookmarkCheck = ({List<SiteBookmarkCheck> sites, bool withoutMd5});
 final bookmarkCheckProvider = StreamProvider.autoDispose
     .family<BookmarkCheck, (BooruConfigAuth, Post)>((ref, params) async* {
       final (auth, post) = params;
+      final settings = ref.watch(bookmarkCheckSettingsProvider);
       var cancelled = false;
       ref.onDispose(() => cancelled = true);
 
@@ -81,6 +83,8 @@ final bookmarkCheckProvider = StreamProvider.autoDispose
         for (final site in ref.read(booruConfigProvider).toList().reversed)
           siteHostOf(site.url): site,
       };
+      bool isAsked(String host) =>
+          host == here || !settings.excluded.contains(host);
       final order = [
         if (sites.containsKey(here)) here,
         ...sites.keys.where((e) => e != here).toList().reversed,
@@ -99,7 +103,12 @@ final bookmarkCheckProvider = StreamProvider.autoDispose
               _ when host == here => BookmarkCheckStatus.notBookmarked,
               _ => BookmarkCheckStatus.looking,
             },
-            like: md5 == null && host != here ? null : LikeCheckStatus.looking,
+            like:
+                !settings.likes ||
+                    !isAsked(host) ||
+                    (md5 == null && host != here)
+                ? null
+                : LikeCheckStatus.looking,
             post: host == here ? post : null,
           ),
         for (final host in hosts)
@@ -112,11 +121,12 @@ final bookmarkCheckProvider = StreamProvider.autoDispose
               post: null,
             ),
       };
-      if (md5 == null) {
-        results.removeWhere(
-          (_, e) => e.status == BookmarkCheckStatus.looking,
-        );
-      }
+      // Bookmarks on this device are shown for every site.
+      results.removeWhere(
+        (host, e) =>
+            e.status == BookmarkCheckStatus.looking &&
+            (md5 == null || !isAsked(host)),
+      );
 
       BookmarkCheck check() =>
           (sites: results.values.toList(), withoutMd5: md5 == null);
@@ -142,11 +152,11 @@ final bookmarkCheckProvider = StreamProvider.autoDispose
           updates.add(null);
         }
 
-        bool canLike;
-        try {
-          canLike = await ref.read(syncCanLikeProvider(site.auth).future);
-        } catch (_) {
-          canLike = false;
+        var canLike = false;
+        if (settings.likes) {
+          try {
+            canLike = await ref.read(syncCanLikeProvider(site.auth).future);
+          } catch (_) {}
         }
 
         final wasLooking = status == BookmarkCheckStatus.looking;
@@ -194,7 +204,9 @@ final bookmarkCheckProvider = StreamProvider.autoDispose
       unawaited(
         Future.wait([
           for (final MapEntry(key: host, value: result) in results.entries)
-            if (result.like != null) look(host),
+            if (result.like != null ||
+                result.status == BookmarkCheckStatus.looking)
+              look(host),
         ]).whenComplete(() {
           if (!cancelled) updates.close();
         }),

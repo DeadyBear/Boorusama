@@ -37,6 +37,7 @@ final Map<String, ProviderOrFamily> _choices = {
   kManualImageLoadingKey: manualImageLoadingProvider,
   kMergeBookmarksKey: mergeBookmarksProvider,
   kMarkOtherBookmarksKey: markOtherBookmarksProvider,
+  kBookmarkCheckKey: bookmarkCheckSettingsProvider,
   kSaveEverywhereKey: saveEverywhereSettingsProvider,
   kFollowingFeedKey: followingSettingsProvider,
   kDismissedArtistsKey: dismissedArtistsProvider,

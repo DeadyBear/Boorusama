@@ -193,6 +193,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('only asks the chosen sites, and not about likes', (
+    tester,
+  ) async {
+    final harness = await mount(tester);
+    final t = appStrings(tester).bookmark_check;
+    final container = ProviderScope.containerOf(
+      tester.element(postGrid().first),
+    );
+    final siteB = container
+        .read(booruConfigProvider)
+        .firstWhere((e) => e.url == FakeBooruBackend.siteUrlB);
+    final other = container.read(syncSiteProvider(siteB)) as _OtherSite;
+
+    await choose(harness, 1, t.entry);
+    await harness.pumpUntilFound(find.textContaining(t.unknown_like));
+    await tester.tap(find.byTooltip(t.options));
+    await harness.settle();
+    await tester.tap(find.text(t.include_likes));
+    await harness.pumpUntil(
+      () => find.text(t.not_bookmarked).evaluate().length == 2,
+    );
+    expect(find.textContaining(t.unknown_like), findsNothing);
+
+    await tester.tap(
+      find.widgetWithText(CheckboxListTile, 'Headless Booru B'),
+    );
+    await harness.pumpUntil(
+      () => find.text(t.not_bookmarked).evaluate().length == 1,
+    );
+    await tester.binding.handlePopRoute();
+    await harness.settle();
+
+    // Remembered for other images, without asking the site.
+    final lookups = other.lookups;
+    await choose(harness, 2, t.entry);
+    await harness.pumpUntilFound(find.text(t.not_bookmarked));
+    await harness.settle();
+    expect(find.text('Headless Booru B'), findsNothing);
+    expect(other.lookups, lookups);
+    await tester.binding.handlePopRoute();
+    await harness.settle();
+
+    // A bookmark there is still pointed out.
+    await other.bookmark(_post(11, 'b.test', _shared));
+    await choose(harness, 1, t.entry);
+    await harness.pumpUntilFound(find.text(t.bookmarked));
+    expect(find.text('Headless Booru B'), findsOneWidget);
+    expect(other.lookups, lookups);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('marks images that are bookmarked on another site', (
     tester,
   ) async {
