@@ -107,8 +107,10 @@ extension TagNamesSiteX on BooruConfig {
 /// Metatags of every site the user has a profile for.
 final _knownMetatagsProvider = Provider<Set<String>>(
   (ref) => {
-    for (final site in ref.watch(booruConfigProvider))
+    for (final site in ref.watch(booruConfigProvider)) ...{
       ...?ref.watch(_siteMetatagsProvider(site.auth)),
+      ...?SearchDialect.of(site.auth.booruType)?.otherMetatags,
+    },
   },
 );
 

@@ -10,6 +10,7 @@ import '../../support/fakes/test_post.dart';
 const _danbooru = {'rating', 'order', 'is', 'age', 'score', 'id', 'source'};
 const _gelbooru = {'rating', 'sort', 'score', 'id'};
 const _rule34 = {'rating', 'sort', 'score'};
+const _sankaku = {'rating', 'order', 'score', 'id'};
 
 void main() {
   TranslatedQuery translate(
@@ -19,10 +20,16 @@ void main() {
   }) => QueryTranslator(
     dialect: dialect,
     site: dialect?.name ?? 'else',
-    knownMetatags: {..._danbooru, ..._gelbooru, ..._rule34},
+    knownMetatags: {
+      ..._danbooru,
+      ..._gelbooru,
+      ..._rule34,
+      ...SearchDialect.sankaku.otherMetatags,
+    },
     siteMetatags: switch (dialect) {
       SearchDialect.gelbooru => _gelbooru,
       SearchDialect.gelbooruV2 => _rule34,
+      SearchDialect.sankaku => _sankaku,
       _ => _danbooru,
     },
     tagNames: tagNames,
@@ -112,6 +119,37 @@ void main() {
     expect(translate(null, 'order:score rating:e').tags, [
       'order:score',
       'rating:e',
+    ]);
+  });
+
+  for (final (query, expected) in const [
+    ('sort:score', 'order:score'),
+    ('sort:score:asc', 'order:score_asc'),
+    ('sort:id', 'order:id_desc'),
+    ('order:popular', 'order:popular'),
+    ('sort:updated', ''),
+    ('rating:g', 'rating:safe'),
+    ('rating:s', 'rating:safe'),
+    ('rating:q,e', '-rating:safe'),
+    ('is:sfw', 'rating:safe'),
+    ('score:10..20', 'score:>=10'),
+    // The posts can't be checked, as their numbers are made up.
+    ('id:10..20', 'id:10..20'),
+    ('threshold:4', 'threshold:4'),
+    ('age:<1w', ''),
+  ]) {
+    test(
+      'translates $query for Sankaku',
+      () => expect(
+        translate(SearchDialect.sankaku, query).tags.join(' '),
+        expected,
+      ),
+    );
+  }
+
+  test('keeps what only Sankaku has away from other sites', () {
+    expect(translate(SearchDialect.danbooru, 'cat threshold:4').skipped, [
+      'threshold:4',
     ]);
   });
 }

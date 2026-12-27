@@ -119,6 +119,21 @@ enum SearchDialect {
     hasSensitiveRating: false,
   ),
 
+  /// https://chan.sankakucomplex.com/wiki/help:_quick_guide and
+  /// https://legacy.sankakucomplex.com/wiki/help:cheatsheet
+  sankaku(
+    sortMetatag: 'order',
+    sorts: {
+      'id': 'id',
+      'score': 'score',
+      'mpixels': 'mpixels',
+      'random': 'random',
+    },
+    otherMetatags: {'threshold'},
+    hasSensitiveRating: false,
+    hasNumberedPosts: false,
+  ),
+
   /// Moebooru and e621, as far as they agree.
   other(
     sortMetatag: 'order',
@@ -138,6 +153,7 @@ enum SearchDialect {
     this.otherMetatags = const {},
     this.hasRanges = false,
     this.hasSensitiveRating = true,
+    this.hasNumberedPosts = true,
   });
 
   final String sortMetatag;
@@ -154,11 +170,15 @@ enum SearchDialect {
   /// Whether there is more than safe, questionable and explicit.
   final bool hasSensitiveRating;
 
+  /// Whether posts have the ID the site searches by.
+  final bool hasNumberedPosts;
+
   /// Null for sites whose searches are better left alone.
   static SearchDialect? of(BooruType type) => switch (type) {
     BooruType.danbooru => danbooru,
     BooruType.gelbooru => gelbooru,
     BooruType.gelbooruV2 => gelbooruV2,
+    BooruType.sankaku => sankaku,
     BooruType.moebooru || BooruType.e621 => other,
     _ => null,
   };
@@ -215,7 +235,9 @@ class QueryTranslator {
         (translated != null ? tags : skipped).add(translated ?? tag);
       } else if (_isMissing(tag, dialect)) {
         skipped.add(tag);
-      } else if (!dialect.hasRanges && _Range.parse(tag) != null) {
+      } else if (!dialect.hasRanges &&
+          (dialect.hasNumberedPosts || !tag.startsWith('id:')) &&
+          _Range.parse(tag) != null) {
         final range = _Range.parse(tag)!;
         tags.add(range.lowerEnd);
         if (range.max case final max?) limits.add(max);
