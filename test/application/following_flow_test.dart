@@ -106,6 +106,7 @@ void main() {
           (_) => Stream.value((
             artists: suggestions,
             done: true,
+            hasMore: false,
             incomplete: false,
           )),
         ),

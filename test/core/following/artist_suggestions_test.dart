@@ -118,7 +118,7 @@ void main() {
                 };
                 return [
                   for (final tag in tags)
-                    if (artists.contains(tag))
+                    if (artists.contains(tag) || tag.startsWith('by_'))
                       Tag.noCount(name: tag, category: TagCategory.artist())
                     else if (tag == '1girl')
                       Tag.noCount(name: tag, category: TagCategory.general()),
@@ -132,7 +132,10 @@ void main() {
       return container;
     }
 
-    Future<ArtistSuggestions> suggest(ProviderContainer container) async {
+    Future<ArtistSuggestions> suggest(
+      ProviderContainer container, {
+      bool keep = false,
+    }) async {
       ArtistSuggestions? last;
       final subscription = container.listen(
         artistSuggestionsProvider,
@@ -142,7 +145,7 @@ void main() {
       while (last?.done != true) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
-      subscription.close();
+      if (!keep) subscription.close();
       return last!;
     }
 
@@ -193,6 +196,65 @@ void main() {
       down = false;
       final later = await suggest(container(bookmarks));
       expect(later.artists.single.name, 'someone');
+    });
+
+    test('come a page at a time', () async {
+      // Each is bookmarked more often than the next.
+      final bookmarks = [
+        for (var i = 0; i < 70; i++)
+          _bookmark(i, {for (var j = 0; j <= i; j++) 'by_$j'}),
+      ];
+      final box = container(bookmarks);
+      final states = <ArtistSuggestions>[];
+      box.listen(artistSuggestionsProvider, (_, next) {
+        if (next.valueOrNull case final value?) states.add(value);
+      });
+      Future<ArtistSuggestions> page() async {
+        while (states.lastOrNull?.done != true) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        final last = states.last;
+        states.clear();
+        return last;
+      }
+
+      final first = await page();
+      expect(first.artists, hasLength(30));
+      expect(first.artists.first.name, 'by_0');
+      expect(first.hasMore, isTrue);
+      expect(first.incomplete, isFalse);
+      final asked = lookups.length;
+
+      box.read(suggestionPagerProvider).loadMore();
+      final second = await page();
+      expect(second.artists, hasLength(60));
+      expect(second.artists.take(30), first.artists);
+      // They were known already.
+      expect(lookups, hasLength(asked));
+
+      box.read(suggestionPagerProvider).loadMore();
+      final third = await page();
+      expect(third.artists, hasLength(70));
+      expect(third.hasMore, isFalse);
+    });
+
+    test('try again after a failure when asked for more', () async {
+      down = true;
+      final box = container([
+        _bookmark(1, {'someone', for (var i = 0; i < 30; i++) 'tag_$i'}),
+      ]);
+      expect((await suggest(box, keep: true)).hasMore, isTrue);
+
+      down = false;
+      box.read(suggestionPagerProvider).loadMore();
+      while (box.read(artistSuggestionsProvider).valueOrNull?.artists.isEmpty ??
+          true) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(
+        box.read(artistSuggestionsProvider).value!.artists.single.name,
+        'someone',
+      );
     });
   });
 }

@@ -1,4 +1,5 @@
 // Dart imports:
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -24,7 +25,9 @@ import '../../tags/tag/types.dart';
 import 'followed_artists.dart';
 
 const kDismissedArtistsKey = 'dismissed_artist_suggestions';
-const _kMaxSuggestions = 30;
+
+/// How many artists are shown at a time.
+const _kPageSize = 30;
 const _kTagsPerLookup = 100;
 const _kSuspiciousTags = 20;
 
@@ -50,7 +53,10 @@ class ArtistSuggestion extends Equatable {
 
 typedef ArtistSuggestions = ({
   List<ArtistSuggestion> artists,
+
+  /// Whether it stopped looking, until more are asked for.
   bool done,
+  bool hasMore,
 
   /// Whether some tags couldn't be looked up, so artists may be missing.
   bool incomplete,
@@ -130,12 +136,31 @@ class DismissedArtistsNotifier extends Notifier<Set<String>> {
   }
 }
 
+final suggestionPagerProvider = Provider.autoDispose<SuggestionPager>((ref) {
+  final pager = SuggestionPager();
+  ref.onDispose(pager.loadMore);
+  return pager;
+});
+
+/// Holds the suggestions back until the user wants more.
+class SuggestionPager {
+  Completer<void>? _waiting;
+
+  Future<void> wait() => (_waiting = Completer()).future;
+
+  void loadMore() {
+    _waiting?.complete();
+    _waiting = null;
+  }
+}
+
 /// Artists the user bookmarks most and doesn't follow yet. Grows while tags are
-/// looked up.
+/// looked up, a page at a time.
 final artistSuggestionsProvider = StreamProvider.autoDispose<ArtistSuggestions>(
   (ref) async* {
     var cancelled = false;
     ref.onDispose(() => cancelled = true);
+    final pager = ref.watch(suggestionPagerProvider);
 
     final repo = await ref.read(bookmarkRepoProvider.future);
     final bookmarks = await repo.getAllBookmarksOrEmpty(
@@ -151,33 +176,56 @@ final artistSuggestionsProvider = StreamProvider.autoDispose<ArtistSuggestions>(
         normalizeArtist(artist),
     };
     final lookup = await ArtistTagLookup.create(ref);
-    final artists = <ArtistSuggestion>[];
-
-    for (final tags in rankBookmarkTags(
+    final batches = rankBookmarkTags(
       bookmarks,
       DateTime.now(),
-    ).where((e) => !skipped.contains(e.name)).slices(_kTagsPerLookup)) {
+    ).where((e) => !skipped.contains(e.name)).slices(_kTagsPerLookup).toList();
+    final artists = <String, ArtistSuggestion>{};
+    var limit = _kPageSize;
+    var next = 0;
+
+    ArtistSuggestions page({required bool done, bool hasMore = false}) => (
+      artists: artists.values.take(limit).toList(),
+      done: done,
+      hasMore: hasMore,
+      incomplete: done && lookup.hasFailed && artists.length < limit,
+    );
+
+    while (true) {
+      while (next < batches.length &&
+          artists.length < limit &&
+          !lookup.exhausted) {
+        final tags = batches[next];
+        final found = await lookup.artistsAmong([for (final e in tags) e.name]);
+        if (cancelled) return;
+
+        for (final (:name, score: _, :count) in tags) {
+          if (found.contains(name) && namesArtist(name)) {
+            artists.putIfAbsent(
+              name,
+              () => ArtistSuggestion(name, bookmarks: count),
+            );
+          }
+        }
+        // Otherwise some of its tags may not have been looked up.
+        if (!lookup.exhausted) next++;
+        if (artists.length < limit) yield page(done: false);
+      }
+
+      final hasMore =
+          artists.length > limit || next < batches.length || lookup.hasFailed;
+      yield page(done: true, hasMore: hasMore);
+      if (!hasMore) return;
+
+      await pager.wait();
       if (cancelled) return;
 
-      final found = await lookup.artistsAmong([for (final e in tags) e.name]);
-      for (final (:name, score: _, :count) in tags) {
-        if (found.contains(name) && namesArtist(name)) {
-          artists.add(ArtistSuggestion(name, bookmarks: count));
-        }
-      }
-      // The tags that are left are less relevant than these.
-      if (artists.length >= _kMaxSuggestions || lookup.exhausted) break;
-
-      yield (artists: [...artists], done: false, incomplete: false);
+      if (artists.length >= limit) limit += _kPageSize;
+      // The answers are kept, so only what is missing is asked again.
+      if (next >= batches.length && lookup.hasFailed) next = 0;
+      lookup.retry();
+      yield page(done: false);
     }
-
-    yield (
-      artists: artists.take(_kMaxSuggestions).toList(),
-      done: true,
-      incomplete:
-          (lookup.exhausted || lookup.hasFailed) &&
-          artists.length < _kMaxSuggestions,
-    );
   },
 );
 
@@ -216,6 +264,12 @@ class ArtistTagLookup {
       (_sites.isNotEmpty && _down.length == _sites.length);
 
   bool get hasFailed => _down.isNotEmpty;
+
+  /// Asks sites that were down again.
+  void retry() {
+    _lookups = 0;
+    _down.clear();
+  }
 
   Future<Set<String>> artistsAmong(List<String> tags) async {
     final artists = <String>{};

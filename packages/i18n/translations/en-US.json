@@ -1183,7 +1183,10 @@
       "bookmarks": "In ${n} bookmark(s)",
       "dismiss": "Don't suggest",
       "empty": "No suggestions yet. Bookmark posts you like, and their artists will show up here.",
-      "incomplete": "Some tags couldn't be looked up, so artists may be missing. Open this page again to go on.",
+      "incomplete": "Some tags couldn't be looked up, so artists may be missing. Tap Load more to try again.",
+      "load_more": "Load more",
+      "loading": "Loading…",
+      "end": "That's every artist in your bookmarks.",
       "failed": "The artists in your bookmarks couldn't be looked up. Check your connection and try again."
     }
   },

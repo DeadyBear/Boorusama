@@ -34,7 +34,10 @@ class SuggestedArtistsPage extends ConsumerWidget {
               if (!dismissed.contains(artist.name)) artist,
           ];
           if (artists.isEmpty && data.done) {
-            return _Message(data.incomplete ? t.failed : t.empty);
+            return _Message(
+              data.incomplete ? t.failed : t.empty,
+              action: data.hasMore ? _MoreButton(data: data) : null,
+            );
           }
 
           return ListView(
@@ -52,10 +55,39 @@ class SuggestedArtistsPage extends ConsumerWidget {
               ),
               for (final artist in artists)
                 _ArtistTile(key: ValueKey(artist.name), artist: artist),
+              if (artists.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Center(
+                    child: data.done && !data.hasMore
+                        ? Text(
+                            t.end,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          )
+                        : _MoreButton(data: data),
+                  ),
+                ),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+class _MoreButton extends ConsumerWidget {
+  const _MoreButton({required this.data});
+
+  final ArtistSuggestions data;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t.following.suggestions;
+    final pager = ref.watch(suggestionPagerProvider);
+
+    return OutlinedButton(
+      onPressed: data.done ? pager.loadMore : null,
+      child: Text(data.done ? t.load_more : t.loading),
     );
   }
 }
@@ -109,15 +141,23 @@ class _ArtistTile extends ConsumerWidget {
 }
 
 class _Message extends StatelessWidget {
-  const _Message(this.text);
+  const _Message(this.text, {this.action});
 
   final String text;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
-      child: Text(text, textAlign: TextAlign.center),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 16,
+        children: [
+          Text(text, textAlign: TextAlign.center),
+          ?action,
+        ],
+      ),
     ),
   );
 }
