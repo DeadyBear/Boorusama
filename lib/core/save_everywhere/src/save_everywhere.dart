@@ -67,15 +67,17 @@ class SaveEverywhere {
       const SaveEverywhereSettings();
 
   /// Sites other than the one with [auth] that posts are saved on.
-  List<BooruConfig> otherSites(BooruConfigAuth auth) {
+  List<BooruConfig> otherSites(BooruConfigAuth auth) => _sitesExcept([auth]);
+
+  List<BooruConfig> _sitesExcept(Iterable<BooruConfigAuth> auths) {
     final settings = _settings;
-    final host = _hostOf(auth);
+    final hosts = {for (final auth in auths) _hostOf(auth)};
     final seen = <(String, String?)>{};
 
     return [
       for (final site in _ref.read(booruConfigProvider))
         if (settings.includes(site) &&
-            _hostOf(site.auth) != host &&
+            !hosts.contains(_hostOf(site.auth)) &&
             // Two profiles can share an account.
             seen.add((_hostOf(site.auth), site.auth.login)))
           site,
@@ -97,28 +99,64 @@ class SaveEverywhere {
     );
   }
 
-  Future<void> _saveAutomatically(
-    BooruConfigAuth auth,
-    List<Post> posts,
+  /// Called after the user saved images on several sites at once. [posts] holds
+  /// a copy of each image, and [savedOn] the sites that were taken care of.
+  void onSavedOnSites(
+    List<BooruConfig> savedOn,
+    List<({BooruConfigAuth auth, Post post})> posts, {
+    bool likes = true,
+    bool bookmarks = true,
+  }) {
+    if (!_settings.automatic || posts.isEmpty) return;
+    unawaited(
+      _saveOnRemaining(savedOn, posts, (likes: likes, bookmarks: bookmarks)),
+    );
+  }
+
+  Future<void> _saveOnRemaining(
+    List<BooruConfig> savedOn,
+    List<({BooruConfigAuth auth, Post post})> posts,
     _Kinds kinds,
   ) async {
-    final nothingToSave =
-        !(_settings.likes && kinds.likes) &&
-        !(_settings.bookmarks && kinds.bookmarks);
-    if (nothingToSave || otherSites(auth).isEmpty) return;
+    final others = _sitesExcept(savedOn.map((e) => e.auth));
+    if (_savesNothing(kinds) || others.isEmpty) return;
 
-    final outcome = await _save(
-      auth,
-      posts,
-      includeSource: false,
-      kinds: kinds,
-    );
+    final md5s = <String>{
+      for (final (:auth, :post) in posts) ?await md5Of(auth, post),
+    }.toList();
+    _showAutomatic((
+      sites: md5s.isEmpty
+          ? const <SiteSave>[]
+          : await Future.wait([
+              for (final site in others) _saveOn(site, md5s, kinds),
+            ]),
+      withoutMd5: md5s.isEmpty,
+    ));
+  }
+
+  bool _savesNothing(_Kinds kinds) =>
+      !(_settings.likes && kinds.likes) &&
+      !(_settings.bookmarks && kinds.bookmarks);
+
+  void _showAutomatic(SaveEverywhereOutcome outcome) {
     final unchanged = outcome.sites.every(
       (e) => e.status == SiteSaveStatus.unchanged,
     );
     if (unchanged && !outcome.withoutMd5) return;
 
     _ref.read(saveEverywhereFeedbackProvider).showOutcome(outcome);
+  }
+
+  Future<void> _saveAutomatically(
+    BooruConfigAuth auth,
+    List<Post> posts,
+    _Kinds kinds,
+  ) async {
+    if (_savesNothing(kinds) || otherSites(auth).isEmpty) return;
+
+    _showAutomatic(
+      await _save(auth, posts, includeSource: false, kinds: kinds),
+    );
   }
 
   /// Saves [posts] of the site with [auth] on the other sites, and also on

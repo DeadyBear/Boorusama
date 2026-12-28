@@ -24,7 +24,7 @@ Mostly made for and used with Danbooru, Gelbooru and Rule34.
 - **Multi-search:** search all your sites together, with the same image listed once. Likes, bookmarks, downloads and hiding apply to every copy.
 - **Tag translation:** searches are rewritten for each site's syntax, and you can match tags that sites name differently.
 - **Sync:** copy likes and bookmarks from one site to another. It can be paused and continued later.
-- **Save everywhere:** like and bookmark an image on your other sites too, by hand or automatically.
+- **Save everywhere:** like and bookmark an image on your other sites too, by hand or automatically. Multi-search can add these sites to the ones you searched.
 - **Check bookmarks and likes:** see which of your sites an image is already saved on. Thumbnails also mark images bookmarked on another site.
 - **Remembered likes:** keeps your likes for Gelbooru-based sites on the device, as those sites don't report them.
 

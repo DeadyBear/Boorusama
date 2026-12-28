@@ -81,6 +81,7 @@ class MultiSearchCommands {
     final outcome = favorite
         ? await _actions.unfavorite(post)
         : await _actions.favorite(post);
+    if (!favorite && outcome.done.isNotEmpty) _actions.saveElsewhere([post]);
     if (!context.mounted) return;
 
     final t = context.t.multi_search;
@@ -103,6 +104,7 @@ class MultiSearchCommands {
     }
 
     final outcome = await _actions.saveBookmark(post);
+    if (outcome.done.isNotEmpty) _actions.saveElsewhere([post]);
     if (!context.mounted) return;
     _report(outcome, success: context.t.multi_search.bookmarked);
   }

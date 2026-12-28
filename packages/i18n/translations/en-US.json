@@ -1336,7 +1336,7 @@
     "entry": "Like and bookmark a post on your other sites too",
     "description": "Finds the same image on your other sites by MD5, then likes and bookmarks it there. Nothing is ever unliked or removed there.",
     "automatic": "Do it automatically",
-    "automatic_description": "When you like, bookmark or download a post, save it on the other sites too",
+    "automatic_description": "When you like, bookmark or download a post, save it on the other sites too. In multi-search, that adds the sites below to the ones you searched",
     "sites": "Sites",
     "save_now": "Save everywhere",
     "options": "Options",

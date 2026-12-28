@@ -1,4 +1,5 @@
 // Dart imports:
+import 'dart:async';
 import 'dart:typed_data';
 
 // Flutter imports:
@@ -11,6 +12,8 @@ import 'package:kurumi/kurumi.dart';
 import 'package:material_ui/material_ui.dart' show SnackBarAction;
 
 // Project imports:
+import 'package:boorusama/core/account_sync/providers.dart';
+import 'package:boorusama/core/account_sync/types.dart';
 import 'package:boorusama/core/configs/config/providers.dart';
 import 'package:boorusama/core/configs/config/types.dart';
 import 'package:boorusama/core/downloads/downloader/providers.dart';
@@ -18,6 +21,7 @@ import 'package:boorusama/core/image_search/providers.dart';
 import 'package:boorusama/core/image_search/types.dart';
 import 'package:boorusama/core/multi_search/providers.dart';
 import 'package:boorusama/core/multi_search/src/multi_search_post.dart';
+import 'package:boorusama/core/multi_search/src/multi_search_sites.dart';
 import 'package:boorusama/core/multi_search/widgets.dart';
 import 'package:boorusama/core/widgets/widgets.dart';
 import 'package:boorusama/core/posts/favorites/src/data/providers.dart';
@@ -25,6 +29,7 @@ import 'package:boorusama/core/posts/favorites/src/data/repository.dart';
 import 'package:boorusama/core/posts/favorites/types.dart';
 import 'package:boorusama/core/posts/post/types.dart';
 import 'package:boorusama/core/router.dart';
+import 'package:boorusama/core/save_everywhere/providers.dart';
 
 import '../support/boorusama_test_runtime.dart';
 import 'support/app_flow_finders.dart';
@@ -42,19 +47,24 @@ TestPost _post(int id, String host, [String md5 = '']) => TestPost(
   sampleImageUrl: 'https://$host/$id-sample.jpg',
 );
 
+const _thirdUrl = 'https://third.booru.test/';
+
 final _tiles = find.byType(MultiSearchGridItem);
 
 void main() {
   late MemoryBookmarkRepository bookmarks;
   late MemoryDownloadService downloads;
   late Set<(String, int)> liked;
+  _ThirdSite? third;
 
   Future<HeadlessAppHarness> openSearch(
     WidgetTester tester, {
     List<ImageMatch>? imageMatches,
     bool samePicture = true,
     void Function(FakeBooruBackend backend)? setUp,
+    bool withThirdSite = false,
   }) async {
+    final store = MemoryMiscDataStore();
     tester.view
       ..physicalSize = const Size(1080, 2340)
       ..devicePixelRatio = 3;
@@ -62,6 +72,7 @@ void main() {
     bookmarks = MemoryBookmarkRepository();
     downloads = MemoryDownloadService();
     liked = {};
+    third = null;
     final harness = await HeadlessAppHarness.mount(
       tester,
       createRuntime: (backend) {
@@ -85,8 +96,24 @@ void main() {
         page(FakeBooruBackend.siteUrlB, 'md5:$_single', [
           _post(77, 'b.test', _single),
         ]);
+        if (withThirdSite) {
+          final searched = [backend.config.id, backend.configB.id];
+          unawaited(store.put(kMultiSearchSitesKey, '$searched'));
+        }
         return backend.createRuntime(
-          configs: [backend.config, backend.configB],
+          configs: [
+            backend.config,
+            backend.configB,
+            if (withThirdSite)
+              BooruConfig.fromJson({
+                ...backend.config.toJson(),
+                'id': 3,
+                'url': _thirdUrl,
+                'name': 'Third',
+              }),
+          ],
+          // The third one isn't searched.
+          miscDataStore: store,
           bookmarkRepository: bookmarks,
           downloadService: downloads,
         );
@@ -94,6 +121,11 @@ void main() {
       additionalOverrides: [
         imageQueryProvider.overrideWith(
           (ref, _) async => (images: [Uint8List(1)], md5: null),
+        ),
+        syncSiteProvider.overrideWith(
+          (ref, config) => config.url == _thirdUrl
+              ? third = _ThirdSite(BooruSyncSite(ref, config))
+              : BooruSyncSite(ref, config),
         ),
         samePictureProvider.overrideWithValue((_, _) async => samePicture),
         booruLoginDetailsProvider.overrideWith(
@@ -383,6 +415,78 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('sites of save everywhere', () {
+    testWidgets('are added to the searched ones', (tester) async {
+      final harness = await openSearch(tester, withThirdSite: true);
+      final t = appStrings(tester).post;
+      final settings = harness.read(saveEverywhereSettingsProvider.notifier);
+      Iterable<String> urls() => bookmarks.bookmarks.map((e) => e.originalUrl);
+
+      // Not unless it's automatic.
+      await settings.save(const SaveEverywhereSettings(likes: false));
+      await choose(tester, harness, 0, t.detail.add_to_bookmark);
+      await tester.pump(const Duration(seconds: 6));
+      expect(urls(), hasLength(2));
+      await choose(tester, harness, 0, t.detail.remove_from_bookmark);
+      await tester.pump(const Duration(seconds: 6));
+      expect(urls(), isEmpty);
+
+      await settings.save(
+        const SaveEverywhereSettings(likes: false, automatic: true),
+      );
+      await choose(tester, harness, 0, t.detail.add_to_bookmark);
+      await tester.pump(const Duration(seconds: 6));
+      // Each site once, even though the searched ones are chosen there too.
+      expect(urls(), [
+        'https://a.test/1.jpg',
+        'https://b.test/9.jpg',
+        'https://third.test/31.jpg',
+      ]);
+      expect(liked, isEmpty);
+      await tester.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('get several images in one go, and follow the switches', (
+      tester,
+    ) async {
+      final harness = await openSearch(tester, withThirdSite: true);
+      final t = appStrings(tester);
+      await harness
+          .read(saveEverywhereSettingsProvider.notifier)
+          .save(const SaveEverywhereSettings(automatic: true));
+      await harness
+          .read(bookmarkOnDownloadProvider.notifier)
+          .set(enabled: false);
+
+      Future<void> downloadTwo() async {
+        await choose(tester, harness, 0, t.generic.action.select);
+        await tester.tap(_tiles.at(2));
+        await harness.settle();
+        await tester.tap(
+          find.widgetWithText(MultiSelectButton, t.download.download),
+        );
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+      }
+
+      await downloadTwo();
+      expect(liked, contains((_thirdUrl, 31)));
+      expect(liked, contains((FakeBooruBackend.siteUrlB, 77)));
+      expect(third!.lookups, [
+        [_shared, _single],
+      ]);
+      expect(bookmarks.bookmarks, isEmpty);
+
+      await harness.read(likeOnDownloadProvider.notifier).set(enabled: false);
+      liked.clear();
+      await downloadTwo();
+      expect(downloads.requests, hasLength(4));
+      expect(third!.lookups, hasLength(1));
+      expect(liked, isEmpty);
+    });
+  });
+
   testWidgets('downloads one copy of each selected image', (tester) async {
     final harness = await openSearch(tester);
     final t = appStrings(tester);
@@ -465,4 +569,46 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
     expect(tester.takeException(), isNull);
   });
+}
+
+class _ThirdSite implements SyncSite {
+  _ThirdSite(this._site);
+
+  final SyncSite _site;
+  final lookups = <List<String>>[];
+
+  @override
+  Future<Map<String, Post>> findByMd5(List<String> md5s) async {
+    lookups.add(md5s);
+    return {
+      if (md5s.contains(_shared)) _shared: _post(31, 'third.test', _shared),
+    };
+  }
+
+  @override
+  int get id => _site.id;
+
+  @override
+  Duration get pace => const Duration(milliseconds: 100);
+
+  @override
+  int get lookupBatchSize => 10;
+
+  @override
+  Future<List<SyncItem>> likes(int page) => _site.likes(page);
+
+  @override
+  Future<List<SyncItem>> bookmarks() => _site.bookmarks();
+
+  @override
+  Future<String?> md5Of(int postId) => _site.md5Of(postId);
+
+  @override
+  Future<bool?> isLiked(Post post) async => null;
+
+  @override
+  Future<void> like(Post post) => _site.like(post);
+
+  @override
+  Future<void> bookmark(Post post) => _site.bookmark(post);
 }

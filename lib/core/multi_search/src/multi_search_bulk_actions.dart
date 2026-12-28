@@ -72,6 +72,7 @@ class MultiSearchBulkActions {
       pace: likes ? kLikePace : _kBookmarkPace,
     );
     if (result.failedSites.isNotEmpty) _showFailed(result.failedSites);
+    _actions.saveDownloadedElsewhere(result.saved);
   }
 
   Future<Map<MultiSearchPost, PostCopy>> _bestCopies(
@@ -101,13 +102,14 @@ class MultiSearchBulkActions {
     _feedback.show((t) => t.post.bulk.liking(n: posts.length));
 
     final result = await _onEach(posts, _actions.favorite, pace: kLikePace);
-    if (result.done == 0 && result.failedSites.isEmpty) {
+    if (result.saved.isEmpty && result.failedSites.isEmpty) {
       _feedback.show((t) => t.multi_search.login_to_like);
     } else if (result.failedSites.isNotEmpty) {
       _showFailed(result.failedSites);
     } else {
-      _feedback.show((t) => t.post.bulk.liked(n: result.done));
+      _feedback.show((t) => t.post.bulk.liked(n: result.saved.length));
     }
+    _actions.saveElsewhere(result.saved);
   }
 
   Future<void> bookmark(List<MultiSearchPost> posts) async {
@@ -121,8 +123,9 @@ class MultiSearchBulkActions {
     if (result.failedSites.isNotEmpty) {
       _showFailed(result.failedSites);
     } else {
-      _feedback.show((t) => t.post.bulk.bookmarked(n: result.done));
+      _feedback.show((t) => t.post.bulk.bookmarked(n: result.saved.length));
     }
+    _actions.saveElsewhere(result.saved);
   }
 
   Future<void> removeBookmarks(List<MultiSearchPost> posts) async {
@@ -168,13 +171,13 @@ class MultiSearchBulkActions {
   HiddenPostsNotifier _hiddenOn(String site) =>
       _ref.read(hiddenPostsProvider(site).notifier);
 
-  Future<({int done, Set<String> failedSites})> _onEach(
+  Future<({List<MultiSearchPost> saved, Set<String> failedSites})> _onEach(
     List<MultiSearchPost> posts,
     Future<MultiSearchOutcome> Function(MultiSearchPost post) action, {
     required Duration pace,
   }) async {
     final failedSites = <String>{};
-    var done = 0;
+    final saved = <MultiSearchPost>[];
     var failures = 0;
 
     for (final (i, post) in posts.indexed) {
@@ -183,14 +186,14 @@ class MultiSearchBulkActions {
       final outcome = await action(post);
       failedSites.addAll(outcome.failed.map((e) => e.name));
       if (outcome.done.isNotEmpty) {
-        done++;
+        saved.add(post);
         failures = 0;
       } else if (++failures >= kMaxLikeFailures) {
         break;
       }
     }
 
-    return (done: done, failedSites: failedSites);
+    return (saved: saved, failedSites: failedSites);
   }
 
   void _showFailed(Set<String> sites) => _feedback.show(

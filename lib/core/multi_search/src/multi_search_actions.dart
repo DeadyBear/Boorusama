@@ -14,6 +14,7 @@ import '../../posts/hidden/providers.dart';
 import '../../posts/post/providers.dart';
 import '../../posts/post/types.dart';
 import '../../posts/selection/providers.dart';
+import '../../save_everywhere/providers.dart';
 import '../../search/queries/providers.dart';
 import '../../settings/providers.dart';
 import 'best_copy.dart';
@@ -143,7 +144,11 @@ class MultiSearchActions {
     final info = await _ref
         .read(downloadNotifierProvider(params).notifier)
         .download(copy.post, savePost: false);
-    return info != null ? saveDownloaded(post) : null;
+    if (info == null) return null;
+
+    final outcome = await saveDownloaded(post);
+    saveDownloadedElsewhere([post]);
+    return outcome;
   }
 
   /// Bookmarks and likes the image everywhere, as far as that's turned on for
@@ -153,6 +158,37 @@ class MultiSearchActions {
     bookmarks: _ref.read(bookmarkOnDownloadProvider),
     likes: _ref.read(likeOnDownloadProvider),
   );
+
+  /// Saves images that were just saved on the searched sites on the user's other
+  /// sites too, if that is turned on. Goes on in the background.
+  void saveElsewhere(
+    List<MultiSearchPost> posts, {
+    bool likes = true,
+    bool bookmarks = true,
+  }) {
+    if (posts.isEmpty) return;
+
+    _ref
+        .read(saveEverywhereProvider)
+        .onSavedOnSites(
+          posts.first.copies.sites,
+          [
+            for (final post in posts)
+              (auth: post.primary.site.auth, post: post.primary.post),
+          ],
+          likes: likes,
+          bookmarks: bookmarks,
+        );
+  }
+
+  /// [saveElsewhere] for downloads, which have switches of their own.
+  void saveDownloadedElsewhere(List<MultiSearchPost> posts) {
+    final bookmarks = _ref.read(bookmarkOnDownloadProvider);
+    final likes = _ref.read(likeOnDownloadProvider);
+    if (!bookmarks && !likes) return;
+
+    saveElsewhere(posts, likes: likes, bookmarks: bookmarks);
+  }
 
   /// Bookmarks the image, and likes it too if the user turned that on.
   Future<MultiSearchOutcome> saveBookmark(MultiSearchPost post) =>
