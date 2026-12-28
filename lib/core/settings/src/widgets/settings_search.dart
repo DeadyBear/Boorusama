@@ -14,6 +14,7 @@ import '../../../configs/create/routes.dart';
 import '../../../following/routes.dart';
 import '../../../image_search/routes.dart';
 import '../../../multi_search/widgets.dart';
+import '../../../my_lists/routes.dart';
 import '../../../premiums/providers.dart';
 import '../../../save_everywhere/widgets.dart';
 import '../../../upstream_updates/providers.dart';
@@ -280,6 +281,12 @@ List<SettingsSearchItem> settingsSearchItems(
       t.settings,
       'follow artist feed subscribe new posts',
       (_, ref) => goToFollowingPage(ref),
+    ),
+    elsewhere(
+      context.t.my_lists.title,
+      t.settings,
+      'anime games watched played filter only titles import',
+      (_, ref) => goToMyListsPage(ref),
     ),
     elsewhere(
       context.t.image_search.title,

@@ -67,6 +67,9 @@ class MultiSearchResults extends ConsumerWidget {
           ))
             stableMediaLink(post.originalImageUrl),
       },
+      tagsOf: (post) => {
+        for (final copy in post.copies.all) ...copy.post.tags,
+      },
       blacklistedTagsFetcher: () =>
           ref.read(multiSearchBlacklistedTagsProvider.future),
       builder: (context, controller) => _HiddenPostsListener(

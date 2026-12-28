@@ -1,6 +1,9 @@
 // Dart imports:
 import 'dart:async';
 
+// Flutter imports:
+import 'package:flutter/foundation.dart';
+
 // Package imports:
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kurumi/material.dart';
@@ -11,6 +14,7 @@ import '../../../../blacklists/providers.dart';
 import '../../../../bookmarks/providers.dart';
 import '../../../../configs/config/providers.dart';
 import '../../../../settings/providers.dart';
+import '../../../../my_lists/providers.dart';
 import '../../../hidden/providers.dart';
 import '../../../post/types.dart';
 import '../types/page_mode.dart';
@@ -32,6 +36,7 @@ class PostScope<T extends Post> extends ConsumerStatefulWidget {
     this.hiddenPostIdsFetcher,
     this.blacklistedTagsFetcher,
     this.bookmarkedUrlsResolver,
+    this.tagsOf,
   });
 
   final PostGridFetcher<T> fetcher;
@@ -48,6 +53,9 @@ class PostScope<T extends Post> extends ConsumerStatefulWidget {
   /// Turns the URLs of all bookmarks into those of the posts to hide with
   /// them, for posts with more than one image URL.
   final Set<String> Function(Set<String> urls)? bookmarkedUrlsResolver;
+
+  /// All tags of a post, for posts with more than one copy.
+  final Set<String> Function(T post)? tagsOf;
   final PageMode? pageMode;
   final int? initialPage;
   final DuplicateCheckMode duplicateCheckMode;
@@ -81,10 +89,10 @@ class _PostScopeState<T extends Post> extends ConsumerState<PostScope<T>> {
   bool get _hidesBookmarks =>
       ref.read(settingsProvider).bookmarkFilterType.shouldFilterBookmarks;
 
-  /// Loads a few more pages when hiding bookmarks leaves too few posts to
-  /// scroll, as nothing else would load them.
+  /// Loads a few more pages when hiding bookmarks or posts outside the user's
+  /// lists leaves too few to scroll, as nothing else would load them.
   void _fillShortList() {
-    if (!mounted || !_hidesBookmarks) return;
+    if (!mounted || !(_hidesBookmarks || _controller.showsWantedOnly)) return;
     if (_controller.refreshing) {
       _extraPages = 0;
       return;
@@ -155,6 +163,9 @@ class _PostScopeState<T extends Post> extends ConsumerState<PostScope<T>> {
         final notifier = ref.read(disabledBlacklistTagsProvider.notifier);
         unawaited(enabled ? notifier.enable(tags) : notifier.disable(tags));
       },
+      wantedTagsFetcher: () =>
+          mounted ? ref.read(wantedListTagsProvider) : null,
+      tagsOf: widget.tagsOf,
       mountedChecker: () => mounted,
       forcedPageMode: widget.pageMode != null,
       initialPage: widget.initialPage,
@@ -187,6 +198,17 @@ class _PostScopeState<T extends Post> extends ConsumerState<PostScope<T>> {
       ..listen(
         settingsProvider.select((value) => value.bookmarkFilterType),
         (previous, next) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _extraPages = 0;
+            _controller.refreshHiddenPosts();
+          });
+        },
+      )
+      ..listen(
+        wantedListTagsProvider,
+        (previous, next) {
+          if (setEquals(previous, next)) return;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
             _extraPages = 0;

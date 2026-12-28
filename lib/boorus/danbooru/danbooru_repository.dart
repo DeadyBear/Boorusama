@@ -72,6 +72,9 @@ import 'tags/tag/providers.dart';
 import 'tags/user_metatags/providers.dart';
 import 'text_markup/providers.dart';
 
+/// https://danbooru.donmai.us/wiki_pages/howto:tag
+const _kCopyrightCategory = '3';
+
 class DanbooruRepository extends BooruRepositoryDefault {
   const DanbooruRepository({
     required this.ref,
@@ -151,6 +154,31 @@ class DanbooruRepository extends BooruRepositoryDefault {
   bool? canSearchByImage(BooruConfigAuth config) =>
       (config.login?.isNotEmpty ?? false) &&
       (config.apiKey?.isNotEmpty ?? false);
+
+  @override
+  bool get canFindTags => true;
+
+  @override
+  Future<List<FoundTag>> findTags(
+    Ref ref,
+    BooruConfigAuth config,
+    String name,
+  ) async {
+    final tags = await ref
+        .read(danbooruClientProvider(config))
+        .findTags(name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '_'));
+
+    return [
+      for (final tag in tags)
+        if (tag.value case final value? when tag.category != null)
+          (
+            name: value,
+            alias: tag.antecedent,
+            isSeries: '${tag.category}' == _kCopyrightCategory,
+            postCount: tag.postCount ?? 0,
+          ),
+    ];
+  }
 
   @override
   Future<List<ImageMatch>> searchByImage(

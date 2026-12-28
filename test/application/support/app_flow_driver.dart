@@ -137,6 +137,9 @@ final class AppFlowDriver {
       await tester.tap(find.byIcon(Symbols.menu).first);
       await tester.pump();
       await harness.settle();
+      // The menu may be longer than the screen.
+      await tester.ensureVisible(find.text('Settings').last);
+      await tester.pump();
       await tester.tap(find.text('Settings').last);
     }
     await tester.pump();

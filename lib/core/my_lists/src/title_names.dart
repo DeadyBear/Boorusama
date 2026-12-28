@@ -1,0 +1,179 @@
+// Package imports:
+import 'package:collection/collection.dart';
+
+// Project imports:
+import '../../tags/tag/types.dart';
+
+const _kAccents = {
+  'à': 'a', 'á': 'a', 'â': 'a', 'ä': 'a', 'ã': 'a', 'å': 'a', 'ā': 'a', //
+  'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e', 'ē': 'e', //
+  'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i', 'ī': 'i', //
+  'ò': 'o', 'ó': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o', 'ō': 'o', //
+  'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u', 'ū': 'u', //
+  'ç': 'c', 'ñ': 'n', '×': 'x',
+};
+
+final _notInKey = RegExp(r'[^\p{L}\p{N}]', unicode: true);
+final _qualifier = RegExp(r'[\s_]*\([^()]*\)\s*$');
+final _spaces = RegExp(r'\s+');
+
+final _season = RegExp(
+  r'[\s:\-–]+(?:'
+  r'(?:the\s+)?final\s+season'
+  r'|(?:season|part|cour)\s+(?:\d+|[ivx]+)'
+  r'|\d+(?:st|nd|rd|th)\s+season'
+  r')\b.*$',
+  caseSensitive: false,
+);
+final _edition = RegExp(
+  r"[\s:\-–]+(?:(?:the\s+)?[\w']+\s+edition|remastered|remaster|remake"
+  r"|director['’]s\s+cut)\s*$",
+  caseSensitive: false,
+);
+final _sequel = RegExp(r'\s+(?:[2-9]|II|III|IV|V|VI)$');
+final _subtitle = RegExp(r'\s*(?::\s|\s[-–~]).*$');
+
+/// What stays the same however a title is written: with other punctuation, as a
+/// tag, or with a note such as `(TV)` at the end.
+String titleKey(String title) {
+  final name = title.trim().toLowerCase();
+  final short = name.replaceFirst(_qualifier, '');
+
+  for (final text in [short, name]) {
+    final key = text
+        .split('')
+        .map((e) => _kAccents[e] ?? e)
+        .join()
+        .replaceAll(_notInKey, '');
+    if (key.isNotEmpty) return key;
+  }
+  return name;
+}
+
+/// Names to look for, best first. Later seasons and subtitles often share the
+/// tag of the series.
+List<String> searchNamesOf(String title) {
+  final full = title.trim().replaceAll(_spaces, ' ');
+  final name = full.replaceFirst(_qualifier, '');
+  final base = name.isEmpty ? full : name;
+  final short = base.replaceFirst(_edition, '').replaceFirst(_season, '');
+
+  final names = <String>[];
+  for (final candidate in [
+    base,
+    short,
+    short.replaceFirst(_sequel, ''),
+    short.replaceFirst(_subtitle, ''),
+  ]) {
+    final trimmed = candidate.trim();
+    if (trimmed.isNotEmpty &&
+        names.none((e) => titleKey(e) == titleKey(trimmed))) {
+      names.add(trimmed);
+    }
+  }
+  return names;
+}
+
+String normalizeTag(String tag) =>
+    tag.trim().toLowerCase().replaceAll(_spaces, '_');
+
+/// The tags of the series called [name], or none if [found] only has others.
+List<String> tagsNamed(String name, Iterable<FoundTag> found) {
+  final key = titleKey(name);
+  final best = maxBy(
+    found.where(
+      (e) =>
+          e.isSeries &&
+          (titleKey(e.name) == key ||
+              switch (e.alias) {
+                final alias? => titleKey(alias) == key,
+                null => false,
+              }),
+    ),
+    (e) => e.postCount,
+  );
+  if (best == null) return const [];
+
+  return {
+    normalizeTag(best.name),
+    // Other sites may use the other name.
+    if (best.alias case final alias?) normalizeTag(alias),
+  }.toList();
+}
+
+final _bullet = RegExp(r'^(?:[-*•]\s+|\d+[.)]\s+)');
+
+/// Reads titles, one per line, or the title column of a CSV file.
+List<String> parseTitles(String text) {
+  final clean = text.replaceFirst('\uFEFF', '');
+  final titles = _titlesOfCsv(clean) ?? clean.split(RegExp(r'\r?\n'));
+
+  final keys = <String>{};
+  return [
+    for (final title in titles)
+      if (title.trim().replaceFirst(_bullet, '').trim() case final name
+          when name.isNotEmpty && keys.add(titleKey(name)))
+        name,
+  ];
+}
+
+const _kTitleColumns = {'title', 'name', 'game', 'anime', 'game title'};
+
+List<String>? _titlesOfCsv(String text) {
+  final header = text.split(RegExp(r'\r?\n')).first;
+  final separator = [
+    ',',
+    ';',
+    '\t',
+  ].firstWhereOrNull(header.contains);
+  if (separator == null) return null;
+
+  final column = _rowsOf(header, separator).first.indexWhere(
+    (e) => _kTitleColumns.contains(e.trim().toLowerCase()),
+  );
+  if (column < 0) return null;
+
+  return [
+    for (final row in _rowsOf(text, separator).skip(1))
+      if (row.length > column) row[column],
+  ];
+}
+
+List<List<String>> _rowsOf(String text, String separator) {
+  final rows = <List<String>>[];
+  var row = <String>[];
+  final cell = StringBuffer();
+  var quoted = false;
+
+  void endCell() {
+    row.add(cell.toString());
+    cell.clear();
+  }
+
+  for (var i = 0; i < text.length; i++) {
+    final char = text[i];
+    if (quoted) {
+      if (char != '"') {
+        cell.write(char);
+      } else if (i + 1 < text.length && text[i + 1] == '"') {
+        cell.write('"');
+        i++;
+      } else {
+        quoted = false;
+      }
+    } else if (char == '"') {
+      quoted = true;
+    } else if (char == separator) {
+      endCell();
+    } else if (char == '\n') {
+      endCell();
+      rows.add(row);
+      row = [];
+    } else if (char != '\r') {
+      cell.write(char);
+    }
+  }
+  endCell();
+  rows.add(row);
+  return rows;
+}

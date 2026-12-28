@@ -1,0 +1,264 @@
+// Package imports:
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kurumi/material.dart';
+
+// Project imports:
+import 'package:boorusama/core/multi_search/src/multi_search_grid_item.dart';
+import 'package:boorusama/core/my_lists/providers.dart';
+import 'package:boorusama/core/my_lists/src/my_list_page.dart';
+import 'package:boorusama/core/my_lists/widgets.dart';
+import 'package:boorusama/core/router.dart';
+
+import '../support/fakes/memory_app_file_system.dart';
+import '../support/fakes/test_platform_services.dart';
+import 'support/app_flow_finders.dart';
+import 'support/fake_booru_backend.dart';
+import 'support/headless_app_harness.dart';
+
+TestPost _post(int id, Set<String> tags, {String md5 = ''}) =>
+    TestPost(id: id, tags: tags, md5: md5);
+
+const _shared = '0cc175b9c0f1b6a831c399e269772661';
+
+void main() {
+  late FakeBooruBackend backend;
+  late MemoryAppFileSystem files;
+  late List<String> lookups;
+
+  Future<HeadlessAppHarness> mount(WidgetTester tester) async {
+    tester.view
+      ..physicalSize = const Size(1080, 2340)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    lookups = [];
+    files = MemoryAppFileSystem();
+    final harness = await HeadlessAppHarness.mount(
+      tester,
+      createRuntime: (b) {
+        backend = b;
+        void page(String site, String query, int page, List<TestPost> posts) =>
+            b.enqueuePostSuccess(
+              siteUrl: site,
+              query: query,
+              page: page,
+              result: testPostResult(posts),
+            );
+        page(FakeBooruBackend.siteUrl, '', 1, [
+          _post(1, {'1girl', 'Shingeki_no_Kyojin'}),
+          _post(2, {'1girl'}),
+          _post(3, {'elden_ring'}),
+        ]);
+        page(FakeBooruBackend.siteUrl, '', 2, [
+          _post(4, {'attack_on_titan'}),
+          _post(5, {'monster'}),
+        ]);
+        page(FakeBooruBackend.siteUrl, '', 3, []);
+        // Only one of the copies says what it's from.
+        page(FakeBooruBackend.siteUrl, 'cat', 1, [
+          _post(6, {'cat'}, md5: _shared),
+          _post(7, {'cat'}),
+        ]);
+        page(FakeBooruBackend.siteUrlB, 'cat', 1, [
+          _post(8, {'cat', 'elden_ring'}, md5: _shared),
+        ]);
+        b.findTags = (name) async {
+          lookups.add(name);
+          return [
+            if (name == 'Attack on Titan')
+              (
+                name: 'shingeki_no_kyojin',
+                alias: 'attack_on_titan',
+                isSeries: true,
+                postCount: 9,
+              ),
+            if (name == 'Elden Ring')
+              (name: 'elden_ring', alias: null, isSeries: true, postCount: 5),
+            if (name == 'Monster')
+              (name: 'monster', alias: null, isSeries: false, postCount: 99),
+          ];
+        };
+        return b.createRuntime(
+          configs: [b.config, b.configB],
+          appFilePicker: TestAppFilePicker(filePath: '/games.csv'),
+          fileSystem: files,
+        );
+      },
+    );
+    await harness.waitForListing(postId: 1);
+    return harness;
+  }
+
+  final button = find.byType(MyListsButton);
+  final toggle = find.descendant(
+    of: button,
+    matching: find.byType(IconButton),
+  );
+
+  Future<void> addList(
+    HeadlessAppHarness harness,
+    String name,
+    List<String> titles,
+  ) async {
+    final notifier = harness.read(myListsProvider.notifier);
+    final list = await notifier.create(name);
+    await harness
+        .read(myListsFilterProvider.notifier)
+        .select(list.id, selected: true);
+    await notifier.addTitles(list.id, titles);
+    harness.read(titleMatcherProvider.notifier).start().ignore();
+    await harness.pumpUntil(
+      () => harness.read(myListsProvider).pending.isEmpty,
+    );
+    await harness.settle();
+  }
+
+  testWidgets('makes a list and finds the tags of its titles', (tester) async {
+    final harness = await mount(tester);
+    final t = appStrings(tester).my_lists;
+    expect(toggle, findsNothing);
+
+    GoRouter.of(tester.element(postGrid().first)).push('/my_lists').ignore();
+    await harness.pumpUntilFound(find.text(t.new_list));
+    await harness.settle();
+    await tester.tap(find.text(t.new_list));
+    await harness.settle();
+    await tester.enterText(find.byType(TextField).last, 'Watched');
+    await harness.settle();
+    await tester.tap(find.text(t.create));
+    await harness.pumpUntilFound(find.byType(MyListPage));
+    await harness.settle();
+    expect(find.text(t.empty), findsOneWidget);
+
+    await files.writeString('/games.csv', 'id,name\n1,Elden Ring\n2,Monster');
+    await tester.tap(find.text(t.add));
+    await harness.settle();
+    await tester.enterText(
+      find.byType(TextField).last,
+      'Attack on Titan Season 3',
+    );
+    await tester.tap(find.text(t.choose_file));
+    await harness.settle();
+    await tester.tap(find.widgetWithText(FilledButton, t.add));
+    await harness.pumpUntil(
+      () =>
+          harness.read(myListsProvider).pending.isEmpty &&
+          harness.read(myListsProvider).lists.isNotEmpty,
+    );
+    await harness.settle();
+    await tester.pump(const Duration(seconds: 5));
+
+    List<ListTitle> titles() =>
+        harness.read(myListsProvider).lists.single.titles;
+    expect(titles().map((e) => e.name), [
+      'Attack on Titan Season 3',
+      'Elden Ring',
+      'Monster',
+    ]);
+    expect(titles().first.tags, ['shingeki_no_kyojin', 'attack_on_titan']);
+    expect(find.text(t.missing), findsOneWidget);
+    expect(lookups, [
+      'Attack on Titan Season 3',
+      'Attack on Titan',
+      'Elden Ring',
+      'Monster',
+    ]);
+
+    // The user picks the tag instead.
+    await tester.tap(find.text('Monster'));
+    await harness.settle();
+    await tester.enterText(find.byType(TextField).last, 'Monster Manga');
+    await tester.pump(const Duration(seconds: 1));
+    await harness.settle();
+    await tester.tap(find.text(t.add_typed(tag: 'monster_manga')));
+    await harness.settle();
+    expect(titles().last.tags, ['monster_manga']);
+    await tester.tap(find.text(t.remove));
+    await harness.settle();
+    expect(titles(), hasLength(2));
+
+    // Its tag is still known when it comes back.
+    final asked = lookups.length;
+    final notifier = harness.read(myListsProvider.notifier);
+    await notifier.addTitles(1, ['MONSTER']);
+    expect(titles().last.tags, ['monster_manga']);
+    expect(lookups, hasLength(asked));
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows only posts of the chosen lists', (tester) async {
+    final harness = await mount(tester);
+    await addList(harness, 'Anime', ['Attack on Titan']);
+    await addList(harness, 'Games', ['Elden Ring']);
+    final notifier = harness.read(myListsProvider.notifier);
+
+    // Loads more to fill the screen.
+    await tester.tap(toggle.first);
+    await harness.pumpUntilFound(postTile(4));
+    expect(postTile(1), findsOneWidget);
+    expect(postTile(2), findsNothing);
+    expect(postTile(3), findsOneWidget);
+    expect(postTile(5), findsNothing);
+
+    // Turned off titles and lists are left out right away.
+    await notifier.setEnabled(1, 'attackontitan', enabled: false);
+    await harness.pumpUntil(() => postTile(1).evaluate().isEmpty);
+    expect(postTile(3), findsOneWidget);
+    await harness
+        .read(myListsFilterProvider.notifier)
+        .select(2, selected: false);
+    // Nothing is left to filter by.
+    await harness.pumpUntilFound(postTile(2));
+
+    // It says so instead of hiding everything.
+    await tester.tap(toggle.first);
+    await tester.tap(toggle.first);
+    await harness.pumpUntilFound(find.byType(MyListsPage));
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('counts the tags of every copy in multi-search', (tester) async {
+    final harness = await mount(tester);
+    await addList(harness, 'Games', ['Elden Ring']);
+    GoRouter.of(
+      tester.element(postGrid().first),
+    ).push('/multi_search?$kInitialQueryKey=cat').ignore();
+    final tiles = find.byType(MultiSearchGridItem);
+    await harness.pumpUntil(() => tiles.evaluate().length == 2);
+    await harness.settle();
+
+    await tester.tap(toggle.last);
+    await harness.pumpUntil(() => tiles.evaluate().length == 1);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.tap(toggle.last);
+    await harness.pumpUntil(() => tiles.evaluate().length == 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keeps titles for later when the site fails', (tester) async {
+    final harness = await mount(tester);
+    final find = backend.findTags;
+    backend.findTags = (_) async => throw Exception('offline');
+    final notifier = harness.read(myListsProvider.notifier);
+    await notifier.create('Games');
+    await notifier.addTitles(1, ['Elden Ring']);
+    harness.read(titleMatcherProvider.notifier).start().ignore();
+    await harness.pumpUntil(
+      () =>
+          harness.read(titleMatcherProvider).status == TitleMatchStatus.failed,
+    );
+    expect(harness.read(myListsProvider).pending, hasLength(1));
+
+    backend.findTags = find;
+    harness.read(titleMatcherProvider.notifier).start().ignore();
+    await harness.pumpUntil(
+      () => harness.read(myListsProvider).pending.isEmpty,
+    );
+    // Everything is saved.
+    harness.container.invalidate(myListsProvider);
+    expect(harness.read(myListsProvider).lists.single.titles.single.tags, [
+      'elden_ring',
+    ]);
+  });
+}

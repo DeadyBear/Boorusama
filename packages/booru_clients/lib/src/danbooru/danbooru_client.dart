@@ -115,21 +115,26 @@ class DanbooruClient
     int? limit,
   }) async {
     try {
-      final response = await dio.get(
-        '/autocomplete.json',
-        queryParameters: {
-          'search[query]': query,
-          'search[type]': 'tag_query',
-          'limit': limit ?? 20,
-        },
-      );
-
-      return (response.data as List)
-          .map((item) => AutocompleteDto.fromJson(item))
-          .toList();
+      return await findTags(query, limit: limit);
     } on Exception catch (_) {
       return [];
     }
+  }
+
+  /// Like [autocomplete], but fails if the site can't be asked.
+  Future<List<AutocompleteDto>> findTags(String query, {int? limit}) async {
+    final response = await dio.get(
+      '/autocomplete.json',
+      queryParameters: {
+        'search[query]': query,
+        'search[type]': 'tag_query',
+        'limit': limit ?? 20,
+      },
+    );
+
+    return (response.data as List)
+        .map((item) => AutocompleteDto.fromJson(item))
+        .toList();
   }
 
   Future<SourceDto> getSource(String source) async {

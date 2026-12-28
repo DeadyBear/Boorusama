@@ -80,6 +80,14 @@ abstract class BooruRepository {
   /// Null if the tags of posts can't be edited.
   TagEditor? tagEditor(BooruConfigAuth config);
 
+  /// Whether [findTags] works. Only for sites that tell apart what a tag stands
+  /// for, and know other names of it.
+  bool get canFindTags;
+
+  /// Tags that fit a name, also by another name they have. Fails if the site
+  /// can't be asked.
+  Future<List<FoundTag>> findTags(Ref ref, BooruConfigAuth config, String name);
+
   Future<bool> canAddToFavorites(Ref ref, BooruConfigAuth config);
 
   /// Watches whether the post is a favorite. Null while that isn't known.

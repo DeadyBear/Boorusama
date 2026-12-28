@@ -21,6 +21,8 @@ import '../../../following/routes.dart';
 import '../../../following/widgets.dart';
 import '../../../multi_search/routes.dart';
 import '../../../multi_search/widgets.dart';
+import '../../../my_lists/routes.dart';
+import '../../../my_lists/widgets.dart';
 import '../../../premiums/providers.dart';
 import '../../../premiums/routes.dart';
 import '../../../premiums/types.dart';
@@ -57,6 +59,14 @@ final homeLibraryDestinationsProvider = Provider<List<HomeDestination>>((ref) {
       label: (context) => context.t.following.title,
       page: (_) => const FollowingPage(),
       open: (_, ref) => goToFollowingPage(ref),
+      inRail: false,
+    ),
+    HomeDestination(
+      id: 'my_lists',
+      icon: KurumiIcons.bulletedList,
+      label: (context) => context.t.my_lists.title,
+      page: (_) => const MyListsPage(),
+      open: (_, ref) => goToMyListsPage(ref),
       inRail: false,
     ),
     HomeDestination(

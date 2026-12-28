@@ -18,6 +18,7 @@ import '../../following/providers.dart';
 import '../../multi_search/providers.dart';
 import '../../multi_search/types.dart';
 import '../../multi_search/widgets.dart';
+import '../../my_lists/providers.dart';
 import '../../posts/listing/providers.dart';
 import '../../save_everywhere/providers.dart';
 import '../utils/json_handler.dart';
@@ -47,6 +48,8 @@ final Map<String, ProviderOrFamily> _choices = {
   kFollowingFeedKey: followingSettingsProvider,
   kDismissedArtistsKey: dismissedArtistsProvider,
   kDisabledBlacklistTagsKey: disabledBlacklistTagsProvider,
+  kMyListsKey: myListsProvider,
+  kMyListsFilterKey: myListsFilterProvider,
 };
 
 class ChoicesBackupSource extends JsonBackupSource<Map<String, String>> {

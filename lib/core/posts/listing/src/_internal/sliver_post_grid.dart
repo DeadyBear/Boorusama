@@ -192,7 +192,8 @@ class SliverPostGrid<T extends Post> extends StatelessWidget {
                           return const NoDataBox();
                         }
                         if (ids.length != postController.total) {
-                          // Only hidden bookmarks have no tag.
+                          // Hidden bookmarks and posts outside the user's lists have
+                          // no tag.
                           return _HiddenBookmarksBox(
                             controller: postController,
                           );
@@ -225,7 +226,9 @@ class _HiddenBookmarksBox extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     children: [
       NoDataBox(
-        message: context.t.posts.bookmarked_hidden(n: controller.total),
+        message: controller.showsWantedOnly
+            ? context.t.my_lists.none_loaded(n: controller.total)
+            : context.t.posts.bookmarked_hidden(n: controller.total),
       ),
       ListenableBuilder(
         listenable: controller,

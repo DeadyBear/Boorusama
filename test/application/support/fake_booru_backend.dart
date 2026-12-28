@@ -310,6 +310,9 @@ final class FakeBooruBackend {
   /// Edits the tags of posts. Null if the site can't.
   TagEditor? tagEditor;
 
+  /// Finds the tags of a name. Null if the site can't.
+  Future<List<FoundTag>> Function(String name)? findTags;
+
   /// Pictures the site finds behind links to other sites.
   var linkedImages = <String>[];
 
@@ -715,6 +718,16 @@ final class _FakeBooruRepository extends BooruRepositoryDefault {
   @override
   TagEditor? tagEditor(BooruConfigAuth config) =>
       config.url == FakeBooruBackend.siteUrl ? backend.tagEditor : null;
+
+  @override
+  bool get canFindTags => backend.findTags != null;
+
+  @override
+  Future<List<FoundTag>> findTags(
+    Ref ref,
+    BooruConfigAuth config,
+    String name,
+  ) => backend.findTags!(name);
 
   @override
   bool? canSearchByImage(BooruConfigAuth config) =>

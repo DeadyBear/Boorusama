@@ -31,6 +31,10 @@ Mostly made for and used with Danbooru, Gelbooru and Rule34.
 - Suggestions of artists to follow, based on your bookmarks.
 - Search the loaded feed on the device, including `-tag` and parts of a tag.
 
+### My lists
+- Make lists of anime you've watched, games you've played or anything else, and show only images from them with a button in every listing.
+- Paste titles or read them from a text or CSV file. Their tags are found by name through Danbooru, and can be changed by hand.
+
 ### Search by image
 - Find where an image or video was posted, from a file, a post, a pasted link, or a share from another app.
 - Uses Danbooru's own search, which needs a login and API key, and optionally SauceNAO with your own key.

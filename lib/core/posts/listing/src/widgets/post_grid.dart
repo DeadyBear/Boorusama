@@ -17,6 +17,7 @@ import '../../../../configs/config/providers.dart';
 import '../../../../configs/create/routes.dart';
 import '../../../../configs/search/types.dart';
 import '../../../../errors/providers.dart';
+import '../../../../my_lists/widgets.dart';
 import '../../../../settings/providers.dart';
 import '../../../post/types.dart';
 import '../../widgets.dart';
@@ -468,6 +469,7 @@ class _GridHeader<T extends Post> extends ConsumerWidget {
                         children: [
                           LoadAllImagesButton(posts: () => controller.items),
                           OnlyBlacklistedButton(controller: controller),
+                          const MyListsButton(),
                           const HideBookmarkedButton(),
                           PostGridConfigIconButton(
                             postController: controller,

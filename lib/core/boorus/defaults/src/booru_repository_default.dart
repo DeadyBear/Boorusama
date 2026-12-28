@@ -82,6 +82,16 @@ abstract class BooruRepositoryDefault implements BooruRepository {
   TagEditor? tagEditor(BooruConfigAuth config) => null;
 
   @override
+  bool get canFindTags => false;
+
+  @override
+  Future<List<FoundTag>> findTags(
+    Ref ref,
+    BooruConfigAuth config,
+    String name,
+  ) async => const [];
+
+  @override
   bool? canSearchByImage(BooruConfigAuth config) => null;
 
   @override

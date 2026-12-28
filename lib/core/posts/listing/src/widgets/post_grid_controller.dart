@@ -48,6 +48,8 @@ class PostGridController<T extends Post> extends ChangeNotifier
     this.hiddenPostIdsFetcher,
     this.disabledTagsFetcher,
     this.onTagsToggled,
+    this.wantedTagsFetcher,
+    this.tagsOf,
     this.forcedPageMode = false,
     this.initialPage,
   }) : _pageMode = pageMode,
@@ -78,6 +80,15 @@ class PostGridController<T extends Post> extends ChangeNotifier
 
   /// Called when the user turns blacklisted tags on or off.
   final void Function(Set<String> tags, {required bool enabled})? onTagsToggled;
+
+  /// Only posts with one of these tags are listed, unless it's null.
+  final Set<String>? Function()? wantedTagsFetcher;
+
+  /// All tags of a post, if it has more than its own.
+  final Set<String> Function(T post)? tagsOf;
+
+  /// Whether posts are left out for not having one of the wanted tags.
+  bool get showsWantedOnly => wantedTagsFetcher?.call() != null;
 
   // Terrible hack to check if the widget is mounted, should have a better way to do this
   final bool Function() mountedChecker;
@@ -374,6 +385,8 @@ class PostGridController<T extends Post> extends ChangeNotifier
           ? await blacklistedUrlsFetcher!()
           : const {},
       onlyBlacklisted: onlyBlacklisted.value,
+      wantedTags: wantedTagsFetcher?.call(),
+      tagsOf: tagsOf,
     );
 
     _setFilteringItems(filteredItems);
@@ -656,6 +669,8 @@ List<T> _filterPosts<T extends Post>(
   Map<String, bool> activeFilters,
   Set<String> blacklistedUrls, {
   required bool onlyBlacklisted,
+  required Set<String>? wantedTags,
+  required Set<String> Function(T post)? tagsOf,
 }) {
   return items.where((e) {
     var isBlacklisted = false;
@@ -665,6 +680,13 @@ List<T> _filterPosts<T extends Post>(
         if (entry.key == kHiddenPostsFilter) return false;
         isBlacklisted = true;
       }
+    }
+
+    if (wantedTags != null &&
+        !(tagsOf?.call(e) ?? e.tags).any(
+          (tag) => wantedTags.contains(tag.toLowerCase()),
+        )) {
+      return false;
     }
 
     if (blacklistedUrls.contains(stableMediaLink(e.originalImageUrl))) {
