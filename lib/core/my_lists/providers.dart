@@ -1,2 +1,4 @@
+export 'src/list_service.dart';
+export 'src/list_updater.dart';
 export 'src/my_lists.dart';
 export 'src/title_matcher.dart';

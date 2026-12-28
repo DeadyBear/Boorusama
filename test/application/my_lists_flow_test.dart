@@ -18,12 +18,22 @@ import 'support/headless_app_harness.dart';
 TestPost _post(int id, Set<String> tags, {String md5 = ''}) =>
     TestPost(id: id, tags: tags, md5: md5);
 
+ListedAnime _anime(
+  String id,
+  String name,
+  List<String> otherNames, [
+  AnimeStatus status = AnimeStatus.completed,
+]) => (id: id, name: name, otherNames: otherNames, status: status);
+
 const _shared = '0cc175b9c0f1b6a831c399e269772661';
 
 void main() {
   late FakeBooruBackend backend;
   late MemoryAppFileSystem files;
   late List<String> lookups;
+  late List<String> fetches;
+  late List<ListedAnime> watched;
+  ListProblem? problem;
 
   Future<HeadlessAppHarness> mount(WidgetTester tester) async {
     tester.view
@@ -31,6 +41,12 @@ void main() {
       ..devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     lookups = [];
+    fetches = [];
+    problem = null;
+    watched = [
+      _anime('1', 'AoT', ['Attack on Titan']),
+      _anime('2', 'Monster', [], AnimeStatus.planned),
+    ];
     files = MemoryAppFileSystem();
     final harness = await HeadlessAppHarness.mount(
       tester,
@@ -83,6 +99,13 @@ void main() {
           fileSystem: files,
         );
       },
+      additionalOverrides: [
+        listFetcherProvider.overrideWithValue((service, user, {key}) async {
+          fetches.add('${service.name} $user $key');
+          if (problem case final problem?) throw ListServiceException(problem);
+          return watched;
+        }),
+      ],
     );
     await harness.waitForListing(postId: 1);
     return harness;
@@ -139,6 +162,8 @@ void main() {
     await harness.settle();
     expectTextInside(tester);
     await tester.tap(find.text(t.new_list));
+    await harness.settle();
+    await tester.tap(find.text(t.empty_list));
     await harness.settle();
     await tester.enterText(find.byType(TextField).last, 'Watched');
     await harness.settle();
@@ -279,5 +304,136 @@ void main() {
     expect(harness.read(myListsProvider).lists.single.titles.single.tags, [
       'elden_ring',
     ]);
+  });
+
+  testWidgets('connects a list and keeps it up to date', (tester) async {
+    final harness = await mount(tester);
+    final t = appStrings(tester).my_lists;
+    MyList list() => harness.read(myListsProvider).lists.single;
+
+    GoRouter.of(tester.element(postGrid().first)).push('/my_lists').ignore();
+    await harness.pumpUntilFound(find.text(t.new_list));
+    await harness.settle();
+    await tester.tap(find.text(t.new_list));
+    await harness.settle();
+    await tester.tap(find.text(t.sync.from(service: 'AniList')));
+    await harness.settle();
+    await tester.enterText(find.byType(TextField).last, 'someone');
+    await harness.settle();
+
+    // Nothing is made while it doesn't work.
+    problem = ListProblem.private;
+    await tester.tap(find.text(t.sync.connect));
+    await harness.settle();
+    expect(find.text(t.sync.problems.private), findsOneWidget);
+    expect(harness.read(myListsProvider).lists, isEmpty);
+
+    problem = null;
+    await tester.tap(find.text(t.sync.connect));
+    await harness.pumpUntilFound(find.byType(MyListPage));
+    await harness.pumpUntil(
+      () => harness.read(myListsProvider).pending.isEmpty,
+    );
+    await harness.settle();
+    expect(fetches, ['anilist someone null', 'anilist someone null']);
+    // Found by its other name. Planned ones don't count, so nobody asks.
+    expect(list().counted.single.tags, [
+      'shingeki_no_kyojin',
+      'attack_on_titan',
+    ]);
+    expect(lookups, ['AoT', 'Attack on Titan']);
+    expect(find.text('AoT'), findsOneWidget);
+    expect(find.text('Monster'), findsNothing);
+    expect(find.text(t.sync.updated(time: t.sync.just_now)), findsOneWidget);
+
+    // They can count too, without reading the list again.
+    await tester.tap(find.byWidgetPredicate((e) => e is PopupMenuButton));
+    await harness.settle();
+    await tester.tap(find.text(t.sync.settings(service: 'AniList')));
+    await harness.settle();
+    await tester.tap(find.text(t.sync.statuses.planned));
+    await harness.settle();
+    await tester.tap(find.text(appStrings(tester).generic.action.save));
+    await harness.settle();
+    expect(list().counted, hasLength(2));
+    expect(fetches, hasLength(2));
+    await harness.pumpUntil(
+      () => harness.read(myListsProvider).pending.isEmpty,
+    );
+
+    // The user's changes stay when the list changes.
+    final notifier = harness.read(myListsProvider.notifier);
+    await notifier.setTags('monster', ['monster_(manga)']);
+    await notifier.setEnabled(1, 'monster', enabled: false);
+    await notifier.addTitles(1, ['Elden Ring']);
+    watched = [
+      _anime('2', 'MONSTER!', [], AnimeStatus.watching),
+      _anime('3', 'Attack on Titan', []),
+    ];
+    await tester.tap(find.byTooltip(t.sync.refresh));
+    await harness.pumpUntil(() => fetches.length == 3);
+    await harness.pumpUntil(
+      () => harness.read(myListsProvider).pending.isEmpty,
+    );
+    await harness.settle();
+    expect(
+      {for (final e in list().titles) e.name: e.enabled},
+      {'Elden Ring': true, 'Attack on Titan': true, 'MONSTER!': false},
+    );
+    expect(list().titles.last.tags, ['monster_(manga)']);
+
+    // A failed update changes nothing, and says why.
+    final before = list();
+    problem = ListProblem.empty;
+    await tester.tap(find.byTooltip(t.sync.refresh));
+    await harness.pumpUntil(() => fetches.length == 4);
+    await harness.settle();
+    expect(
+      find.text(t.sync.failed(reason: t.sync.problems.empty)),
+      findsOneWidget,
+    );
+    expect(list(), before);
+    harness.container.invalidate(myListsProvider);
+    expect(list(), before);
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('updates a connected list once a day', (tester) async {
+    final harness = await mount(tester);
+    final notifier = harness.read(myListsProvider.notifier);
+    ListSource source(DateTime? updatedAt) => ListSource(
+      service: ListService.mal,
+      user: 'someone',
+      statuses: const {AnimeStatus.completed},
+      updatedAt: updatedAt,
+    );
+    await harness.read(malClientIdProvider.notifier).save(' key ');
+
+    await notifier.create(
+      'Anime',
+      source: source(DateTime.now().subtract(const Duration(hours: 5))),
+    );
+    // The button in the listing starts it.
+    await harness.pumpUntilFound(toggle);
+    await harness.settle();
+    expect(fetches, isEmpty);
+
+    await notifier.setSource(
+      1,
+      source(DateTime.now().subtract(const Duration(hours: 25))),
+    );
+    harness.container.invalidate(listUpdaterProvider);
+    await harness.pumpUntil(() => fetches.isNotEmpty);
+    await harness.pumpUntil(
+      () =>
+          harness.read(myListsProvider).pending.isEmpty &&
+          harness.read(myListsProvider).lists.single.titles.isNotEmpty,
+    );
+    expect(fetches, ['mal someone key']);
+
+    harness.container.invalidate(listUpdaterProvider);
+    await tester.pump(const Duration(seconds: 2));
+    expect(fetches, hasLength(1));
   });
 }

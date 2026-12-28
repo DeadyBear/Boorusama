@@ -74,6 +74,20 @@ List<String> searchNamesOf(String title) {
   return names;
 }
 
+/// [searchNamesOf] for a title with names in several languages.
+List<String> searchNamesOfAll(List<String> titles) {
+  final all = titles.map(searchNamesOf).toList();
+  final keys = <String>{};
+  return [
+    // A whole name says more than a shortened one.
+    for (final name in [
+      for (final names in all) names.first,
+      for (final names in all) ...names.skip(1),
+    ])
+      if (keys.add(titleKey(name))) name,
+  ];
+}
+
 String normalizeTag(String tag) =>
     tag.trim().toLowerCase().replaceAll(_spaces, '_');
 

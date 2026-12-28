@@ -1216,7 +1216,44 @@
     "find_tag": "Find a tag",
     "add_typed": "Use \"${tag}\"",
     "search": "Search in multi-search",
-    "remove": "Remove from list"
+    "remove": "Remove from list",
+    "empty_list": "Empty list",
+    "empty_list_description": "Add titles yourself, or from a file",
+    "sync": {
+      "from": "From ${service}",
+      "from_description": "Your public anime list, kept up to date",
+      "settings": "${service} settings",
+      "user": "Username",
+      "public_note": "Your list has to be public.",
+      "client_id": "Client ID",
+      "client_id_note": "MyAnimeList needs a free client ID. Open its page, choose Create ID, and copy the client ID here. For the redirect URL, http://localhost works.",
+      "get_client_id": "Get a client ID",
+      "count": "Which anime count?",
+      "statuses": {
+        "completed": "Completed",
+        "watching": "Watching",
+        "paused": "Paused",
+        "dropped": "Dropped",
+        "planned": "Planned"
+      },
+      "connect": "Connect",
+      "refresh": "Refresh now",
+      "updating": "Updating…",
+      "updated": "Updated ${time}",
+      "never": "never",
+      "just_now": "just now",
+      "hours_ago": "${n}h ago",
+      "days_ago": "${n}d ago",
+      "none_counted": "No anime here count right now. Change that in the menu at the top.",
+      "failed": "Not updated: ${reason}",
+      "problems": {
+        "user_not_found": "There is no user with that name",
+        "private": "That list is private",
+        "bad_key": "The client ID wasn't accepted",
+        "empty": "That list has no anime",
+        "unavailable": "${service} couldn't be reached"
+      }
+    }
   },
   "following": {
     "title": "Following",

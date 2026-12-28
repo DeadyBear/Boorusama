@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 // Project imports:
 import '../../cache/providers.dart';
 import '../../multi_search/types.dart';
+import 'list_service.dart';
 import 'title_names.dart';
 
 const kMyListsKey = 'my_lists';
@@ -17,7 +18,14 @@ const kMyListsFilterKey = 'my_lists_filter';
 
 /// An anime, a game or anything else that has tags of its own.
 class ListTitle extends Equatable {
-  const ListTitle(this.name, {this.tags, this.enabled = true});
+  const ListTitle(
+    this.name, {
+    this.tags,
+    this.enabled = true,
+    this.otherNames = const [],
+    this.sourceId,
+    this.status,
+  });
 
   final String name;
 
@@ -26,37 +34,104 @@ class ListTitle extends Equatable {
   final List<String>? tags;
   final bool enabled;
 
+  /// The same title in other languages.
+  final List<String> otherNames;
+
+  /// Its ID on the site the list comes from. Null if the user added it.
+  final String? sourceId;
+  final AnimeStatus? status;
+
   String get key => titleKey(name);
   bool get isPending => tags == null;
   bool get needsTag => tags?.isEmpty ?? false;
 
-  ListTitle copyWith({List<String>? tags, bool? enabled}) => ListTitle(
+  ListTitle copyWith({List<String>? tags, bool? enabled}) =>
+      _with(tags ?? this.tags, enabled ?? this.enabled);
+
+  ListTitle withoutTags() => _with(null, enabled);
+
+  ListTitle _with(List<String>? tags, bool enabled) => ListTitle(
     name,
-    tags: tags ?? this.tags,
-    enabled: enabled ?? this.enabled,
+    tags: tags,
+    enabled: enabled,
+    otherNames: otherNames,
+    sourceId: sourceId,
+    status: status,
   );
 
   @override
-  List<Object?> get props => [name, tags, enabled];
+  List<Object?> get props => [
+    name,
+    tags,
+    enabled,
+    otherNames,
+    sourceId,
+    status,
+  ];
+}
+
+/// The list of a user on another site.
+class ListSource extends Equatable {
+  const ListSource({
+    required this.service,
+    required this.user,
+    required this.statuses,
+    this.updatedAt,
+  });
+
+  final ListService service;
+  final String user;
+
+  /// Only titles with these count.
+  final Set<AnimeStatus> statuses;
+  final DateTime? updatedAt;
+
+  @override
+  List<Object?> get props => [service, user, statuses, updatedAt];
 }
 
 class MyList extends Equatable {
-  const MyList({required this.id, required this.name, this.titles = const []});
+  const MyList({
+    required this.id,
+    required this.name,
+    this.titles = const [],
+    this.source,
+  });
 
   final int id;
   final String name;
+
+  /// Also has those that don't count, so they are there when they do.
   final List<ListTitle> titles;
 
-  int get missing => titles.where((e) => e.needsTag).length;
+  /// Null if the user keeps the list in the app.
+  final ListSource? source;
 
-  MyList copyWith({String? name, List<ListTitle>? titles}) => MyList(
+  /// The titles the user wants to see.
+  List<ListTitle> get counted => switch (source) {
+    null => titles,
+    final source => [
+      for (final title in titles)
+        if (title.status == null || source.statuses.contains(title.status))
+          title,
+    ],
+  };
+
+  int get missing => counted.where((e) => e.needsTag).length;
+
+  MyList copyWith({
+    String? name,
+    List<ListTitle>? titles,
+    ListSource? source,
+  }) => MyList(
     id: id,
     name: name ?? this.name,
     titles: titles ?? this.titles,
+    source: source ?? this.source,
   );
 
   @override
-  List<Object?> get props => [id, name, titles];
+  List<Object?> get props => [id, name, titles, source];
 }
 
 class MyLists extends Equatable {
@@ -70,11 +145,11 @@ class MyLists extends Equatable {
 
   MyList? byId(int id) => lists.firstWhereOrNull((e) => e.id == id);
 
-  /// Titles that still have to be looked for, by key.
-  Map<String, String> get pending => {
+  /// Names of the titles that still have to be looked for, by key.
+  Map<String, List<String>> get pending => {
     for (final list in lists)
-      for (final title in list.titles)
-        if (title.isPending) title.key: title.name,
+      for (final title in list.counted)
+        if (title.isPending) title.key: [title.name, ...title.otherNames],
   };
 
   @override
@@ -89,10 +164,11 @@ class MyListsNotifier extends Notifier<MyLists> {
   @override
   MyLists build() => _decode(ref.watch(miscDataStoreProvider).get(kMyListsKey));
 
-  Future<MyList> create(String name) async {
+  Future<MyList> create(String name, {ListSource? source}) async {
     final list = MyList(
       id: state.lists.map((e) => e.id).fold(0, max) + 1,
       name: name,
+      source: source,
     );
     await _save(lists: [...state.lists, list]);
     return list;
@@ -123,6 +199,55 @@ class MyListsNotifier extends Notifier<MyLists> {
     }
     return added.length;
   }
+
+  Future<void> setSource(int id, ListSource source) =>
+      _update(id, (list) => list.copyWith(source: source));
+
+  /// Takes over what is on the site of a list. Keeps the tags and switches of
+  /// titles that were there before, and those the user added.
+  Future<void> takeOver(
+    int id,
+    ListSource source,
+    List<ListedAnime> anime,
+  ) => _update(id, (list) {
+    // The user connected someone else's list meanwhile.
+    if (list.source?.user != source.user) return list;
+
+    final own = list.titles.where((e) => e.sourceId == null).toList();
+    final old = {
+      for (final title in list.titles) ?title.sourceId: title,
+    };
+    final keys = {for (final title in own) title.key};
+
+    return list.copyWith(
+      source: ListSource(
+        service: source.service,
+        user: source.user,
+        // May have been changed meanwhile.
+        statuses: list.source?.statuses ?? source.statuses,
+        updatedAt: DateTime.now(),
+      ),
+      titles: [
+        ...own,
+        // Of two with the same name, the one further along stays.
+        for (final e in anime.sortedBy<num>((e) => e.status.index))
+          if (keys.add(titleKey(e.name)))
+            ListTitle(
+              e.name,
+              otherNames: e.otherNames,
+              sourceId: e.id,
+              status: e.status,
+              enabled: old[e.id]?.enabled ?? true,
+              tags:
+                  old[e.id]?.tags ??
+                  [e.name, ...e.otherNames]
+                      .map((name) => state.known[titleKey(name)])
+                      .nonNulls
+                      .firstOrNull,
+            ),
+      ],
+    );
+  });
 
   Future<void> removeTitle(int id, String key) => _update(
     id,
@@ -183,9 +308,7 @@ class MyListsNotifier extends Notifier<MyLists> {
     (list) => list.copyWith(
       titles: [
         for (final title in list.titles)
-          title.needsTag
-              ? ListTitle(title.name, enabled: title.enabled)
-              : title,
+          title.needsTag ? title.withoutTags() : title,
       ],
     ),
   );
@@ -211,12 +334,23 @@ class MyListsNotifier extends Notifier<MyLists> {
                 {
                   'id': list.id,
                   'name': list.name,
+                  if (list.source case final source?)
+                    'source': {
+                      'service': source.service.name,
+                      'user': source.user,
+                      'statuses': [for (final e in source.statuses) e.name],
+                      'updatedAt': ?source.updatedAt?.toIso8601String(),
+                    },
                   'titles': [
                     for (final title in list.titles)
                       {
                         'name': title.name,
                         'tags': ?title.tags,
                         if (!title.enabled) 'enabled': false,
+                        if (title.otherNames.isNotEmpty)
+                          'otherNames': title.otherNames,
+                        'id': ?title.sourceId,
+                        'status': ?title.status?.name,
                       },
                   ],
                 },
@@ -242,6 +376,7 @@ class MyListsNotifier extends Notifier<MyLists> {
                 MyList(
                   id: id,
                   name: name,
+                  source: _decodeSource(list['source']),
                   titles: [
                     for (final title in titles)
                       if (title case {'name': final String name})
@@ -249,6 +384,13 @@ class MyListsNotifier extends Notifier<MyLists> {
                           name,
                           tags: _decodeTags(title['tags']),
                           enabled: title['enabled'] != false,
+                          otherNames:
+                              _decodeTags(title['otherNames']) ?? const [],
+                          sourceId: switch (title['id']) {
+                            final String id => id,
+                            _ => null,
+                          },
+                          status: AnimeStatus.byName(title['status']),
                         ),
                   ],
                 ),
@@ -269,6 +411,28 @@ class MyListsNotifier extends Notifier<MyLists> {
 
 List<String>? _decodeTags(Object? value) =>
     value is List ? value.whereType<String>().toList() : null;
+
+ListSource? _decodeSource(Object? value) {
+  if (value case {
+    'service': final String name,
+    'user': final String user,
+    'statuses': final List statuses,
+  }) {
+    final service = ListService.byName(name);
+    if (service == null) return null;
+
+    return ListSource(
+      service: service,
+      user: user,
+      statuses: statuses.map(AnimeStatus.byName).nonNulls.toSet(),
+      updatedAt: switch (value['updatedAt']) {
+        final String date => DateTime.tryParse(date),
+        _ => null,
+      },
+    );
+  }
+  return null;
+}
 
 class MyListsFilter extends Equatable {
   const MyListsFilter({this.enabled = false, this.selected = const {}});
@@ -342,7 +506,7 @@ final chosenListTagsProvider = Provider<Set<String>>((ref) {
   final tags = {
     for (final list in lists)
       if (selected.contains(list.id))
-        for (final title in list.titles)
+        for (final title in list.counted)
           if (title.enabled) ...?title.tags,
   };
   if (tags.isEmpty) return const {};

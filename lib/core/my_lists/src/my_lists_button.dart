@@ -9,6 +9,7 @@ import 'package:kurumi/material.dart';
 import 'package:selection_mode/selection_mode.dart';
 
 // Project imports:
+import 'list_updater.dart';
 import 'my_lists.dart';
 import 'routes.dart';
 
@@ -35,6 +36,8 @@ class MyListsButton extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
+    // Updates lists of other sites once a day.
+    ref.listen(listUpdaterProvider, (_, _) {});
     final t = context.t.my_lists;
     final selectionMode = SelectionMode.of(context);
     final active = ref.watch(wantedListTagsProvider.select((e) => e != null));

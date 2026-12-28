@@ -8,6 +8,9 @@ import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
+import 'list_service.dart';
+import 'list_source_dialog.dart';
+import 'list_updater.dart';
 import 'my_lists.dart';
 import 'name_dialog.dart';
 import 'routes.dart';
@@ -33,24 +36,37 @@ class _MyListsPageState extends ConsumerState<MyListsPage> {
 
   Future<void> _create() async {
     final t = context.t.my_lists;
-    final name = await showListNameDialog(
-      context,
-      title: t.new_list,
-      action: t.create,
+    // Null inside stands for a list without a site.
+    final choice = await Kurumi.showModalBottomSheet<({ListService? service})>(
+      context: context,
+      builder: (_) => const _NewListSheet(),
     );
-    if (name == null || !mounted) return;
+    if (choice == null || !mounted) return;
 
-    final list = await ref.read(myListsProvider.notifier).create(name);
-    await ref
-        .read(myListsFilterProvider.notifier)
-        .select(list.id, selected: true);
-    if (mounted) goToMyListPage(ref, list.id);
+    final int? id;
+    if (choice.service case final service?) {
+      id = await showListSourceDialog(context, service: service);
+    } else {
+      final name = await showListNameDialog(
+        context,
+        title: t.new_list,
+        action: t.create,
+      );
+      if (name == null || !mounted) return;
+      id = (await ref.read(myListsProvider.notifier).create(name)).id;
+    }
+    if (id == null || !mounted) return;
+
+    await ref.read(myListsFilterProvider.notifier).select(id, selected: true);
+    if (mounted) goToMyListPage(ref, id);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.t.my_lists;
     final lists = ref.watch(myListsProvider).lists;
+    // Updates lists of other sites once a day.
+    ref.listen(listUpdaterProvider, (_, _) {});
     final selected = ref.watch(myListsFilterProvider).selected;
     final style = Theme.of(context).textTheme.bodySmall;
 
@@ -86,7 +102,8 @@ class _MyListsPageState extends ConsumerState<MyListsPage> {
               title: Text(list.name),
               subtitle: Text(
                 [
-                  t.titles(n: list.titles.length),
+                  ?list.source?.service.title,
+                  t.titles(n: list.counted.length),
                   if (list.missing > 0) t.need_tag(n: list.missing),
                 ].join(' · '),
               ),
@@ -94,6 +111,41 @@ class _MyListsPageState extends ConsumerState<MyListsPage> {
               onTap: () => goToMyListPage(ref, list.id),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _NewListSheet extends StatelessWidget {
+  const _NewListSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t.my_lists;
+
+    return SafeArea(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 16),
+            ListTile(
+              leading: const KurumiIcon(KurumiIcons.edit),
+              title: Text(t.empty_list),
+              subtitle: Text(t.empty_list_description),
+              onTap: () => Navigator.of(context).pop((service: null)),
+            ),
+            for (final service in ListService.values)
+              ListTile(
+                leading: const KurumiIcon(KurumiIcons.refresh),
+                title: Text(t.sync.from(service: service.title)),
+                subtitle: Text(t.sync.from_description),
+                onTap: () => Navigator.of(context).pop((service: service)),
+              ),
+            const SizedBox(height: 16),
+          ],
+        ),
       ),
     );
   }

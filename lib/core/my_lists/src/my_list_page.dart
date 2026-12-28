@@ -9,13 +9,15 @@ import 'package:kurumi/material.dart';
 
 // Project imports:
 import 'add_titles_sheet.dart';
+import 'list_source_dialog.dart';
+import 'list_updater.dart';
 import 'my_lists.dart';
 import 'name_dialog.dart';
 import 'title_matcher.dart';
 import 'title_names.dart';
 import 'title_sheet.dart';
 
-enum _MenuAction { retry, rename, delete }
+enum _MenuAction { source, retry, rename, delete }
 
 /// The titles of a list and the tags they were matched with.
 class MyListPage extends ConsumerStatefulWidget {
@@ -56,6 +58,12 @@ class _MyListPageState extends ConsumerState<MyListPage> {
     final notifier = ref.read(myListsProvider.notifier);
 
     switch (action) {
+      case _MenuAction.source:
+        await showListSourceDialog(
+          context,
+          service: list.source!.service,
+          list: list,
+        );
       case _MenuAction.retry:
         await notifier.retryMissing(list.id);
         if (mounted) unawaited(ref.read(titleMatcherProvider.notifier).start());
@@ -109,6 +117,11 @@ class _MyListPageState extends ConsumerState<MyListPage> {
           PopupMenuButton<_MenuAction>(
             onSelected: (action) => unawaited(_onMenu(action, list)),
             itemBuilder: (_) => [
+              if (list.source case final source?)
+                PopupMenuItem(
+                  value: _MenuAction.source,
+                  child: Text(t.sync.settings(service: source.service.title)),
+                ),
               if (list.missing > 0)
                 PopupMenuItem(
                   value: _MenuAction.retry,
@@ -130,13 +143,18 @@ class _MyListPageState extends ConsumerState<MyListPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (list.source case final source?)
+            _SourceBar(list: list, source: source),
           const _MatchStatus(),
-          if (list.titles.isEmpty)
+          if (list.counted.isEmpty)
             Expanded(
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text(t.empty, textAlign: TextAlign.center),
+                  child: Text(
+                    list.source == null ? t.empty : t.sync.none_counted,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ),
             )
@@ -177,8 +195,11 @@ class _Titles extends ConsumerWidget {
     final t = context.t.my_lists;
     final colors = Theme.of(context).colorScheme;
     final key = query.trim().isEmpty ? '' : titleKey(query);
-    final found = list.titles.where(
-      (e) => e.key.contains(key) || (e.tags ?? []).any((e) => e.contains(key)),
+    final found = list.counted.where(
+      (e) =>
+          e.key.contains(key) ||
+          e.otherNames.any((e) => titleKey(e).contains(key)) ||
+          (e.tags ?? []).any((e) => e.contains(key)),
     );
     // Those that need the user come first.
     final titles = [
@@ -221,6 +242,62 @@ class _Titles extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Where the list comes from, and how old it is.
+class _SourceBar extends ConsumerWidget {
+  const _SourceBar({required this.list, required this.source});
+
+  final MyList list;
+  final ListSource source;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t.my_lists.sync;
+    final updates = ref.watch(listUpdaterProvider);
+    final running = updates.running.contains(list.id);
+    final problem = updates.problems[list.id];
+
+    return ListTile(
+      title: Text('${source.service.title} · ${source.user}'),
+      subtitle: problem != null
+          ? Text(
+              t.failed(
+                reason: listProblemText(context, problem, source.service),
+              ),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            )
+          : Text(
+              running
+                  ? t.updating
+                  : t.updated(time: _timeSince(context, source.updatedAt)),
+            ),
+      trailing: running
+          ? const SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : IconButton(
+              tooltip: t.refresh,
+              onPressed: () => unawaited(
+                ref.read(listUpdaterProvider.notifier).update(list.id),
+              ),
+              icon: const KurumiIcon(KurumiIcons.refresh),
+            ),
+    );
+  }
+}
+
+String _timeSince(BuildContext context, DateTime? date) {
+  final t = context.t.my_lists.sync;
+  final hours = date == null ? null : DateTime.now().difference(date).inHours;
+
+  return switch (hours) {
+    null => t.never,
+    < 1 => t.just_now,
+    < 48 => t.hours_ago(n: hours),
+    _ => t.days_ago(n: hours ~/ 24),
+  };
 }
 
 class _MatchStatus extends ConsumerWidget {

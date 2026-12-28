@@ -197,18 +197,20 @@ class _TitleSheetState extends ConsumerState<TitleSheet> {
                       goToMultiSearchPage(ref, query: tags.first);
                     },
                   ),
-                ListTile(
-                  leading: const KurumiIcon(KurumiIcons.delete),
-                  title: Text(t.remove),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    unawaited(
-                      ref
-                          .read(myListsProvider.notifier)
-                          .removeTitle(widget.listId, widget.titleKey),
-                    );
-                  },
-                ),
+                // It would be back after the next update. The switch hides it.
+                if (title.sourceId == null)
+                  ListTile(
+                    leading: const KurumiIcon(KurumiIcons.delete),
+                    title: Text(t.remove),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      unawaited(
+                        ref
+                            .read(myListsProvider.notifier)
+                            .removeTitle(widget.listId, widget.titleKey),
+                      );
+                    },
+                  ),
               ],
             ),
           ),

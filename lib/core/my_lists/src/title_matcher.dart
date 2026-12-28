@@ -93,8 +93,8 @@ class TitleMatcher extends Notifier<TitleMatchProgress> {
           done: done,
           total: done + pending.length,
         );
-        final MapEntry(:key, value: name) = pending.entries.first;
-        found[key] = await _find(lookup, name);
+        final MapEntry(:key, value: names) = pending.entries.first;
+        found[key] = await _find(lookup, names);
         done++;
         if (found.length >= _kBatchSize) await save();
       }
@@ -107,8 +107,8 @@ class TitleMatcher extends Notifier<TitleMatchProgress> {
     if (!_disposed) state = (status: status, done: done, total: done);
   }
 
-  Future<List<String>> _find(TagLookup lookup, String title) async {
-    for (final name in searchNamesOf(title)) {
+  Future<List<String>> _find(TagLookup lookup, List<String> titles) async {
+    for (final name in searchNamesOfAll(titles)) {
       await _wait();
       if (_disposed) return const [];
 

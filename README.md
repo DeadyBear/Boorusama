@@ -33,6 +33,7 @@ Mostly made for and used with Danbooru, Gelbooru and Rule34.
 
 ### My lists
 - Make lists of anime you've watched, games you've played or anything else, and show only images from them with a button in every listing.
+- Connect a public AniList or MyAnimeList list, choose which anime count, and have it updated once a day.
 - Paste titles or read them from a text or CSV file. Their tags are found by name through Danbooru, and can be changed by hand.
 
 ### Search by image
