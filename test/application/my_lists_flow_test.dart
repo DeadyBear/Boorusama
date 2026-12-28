@@ -94,6 +94,23 @@ void main() {
     matching: find.byType(IconButton),
   );
 
+  /// The label has to be on the button, whatever shape the theme gives it.
+  void expectTextInside(WidgetTester tester) {
+    final button = find.byType(FloatingActionButton);
+    final material = find.descendant(
+      of: button,
+      matching: find.byType(Material),
+    );
+    final label = find.descendant(of: button, matching: find.byType(Text));
+    final outline = tester
+        .widget<Material>(material.first)
+        .shape!
+        .getOuterPath(tester.getRect(material.first));
+    final text = tester.getRect(label);
+    expect(outline.contains(text.centerLeft), isTrue);
+    expect(outline.contains(text.centerRight), isTrue);
+  }
+
   Future<void> addList(
     HeadlessAppHarness harness,
     String name,
@@ -120,6 +137,7 @@ void main() {
     GoRouter.of(tester.element(postGrid().first)).push('/my_lists').ignore();
     await harness.pumpUntilFound(find.text(t.new_list));
     await harness.settle();
+    expectTextInside(tester);
     await tester.tap(find.text(t.new_list));
     await harness.settle();
     await tester.enterText(find.byType(TextField).last, 'Watched');
@@ -128,6 +146,7 @@ void main() {
     await harness.pumpUntilFound(find.byType(MyListPage));
     await harness.settle();
     expect(find.text(t.empty), findsOneWidget);
+    expectTextInside(tester);
 
     await files.writeString('/games.csv', 'id,name\n1,Elden Ring\n2,Monster');
     await tester.tap(find.text(t.add));

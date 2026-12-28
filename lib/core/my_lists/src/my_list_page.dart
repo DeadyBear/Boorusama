@@ -121,6 +121,8 @@ class _MyListPageState extends ConsumerState<MyListPage> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        // The theme's circle is too narrow for the text.
+        shape: const StadiumBorder(),
         onPressed: () => unawaited(_add()),
         icon: const KurumiIcon(KurumiIcons.add),
         label: Text(t.add),

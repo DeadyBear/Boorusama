@@ -57,6 +57,8 @@ class _MyListsPageState extends ConsumerState<MyListsPage> {
     return Scaffold(
       appBar: AppBar(title: Text(t.title)),
       floatingActionButton: FloatingActionButton.extended(
+        // The theme's circle is too narrow for the text.
+        shape: const StadiumBorder(),
         onPressed: () => unawaited(_create()),
         icon: const KurumiIcon(KurumiIcons.add),
         label: Text(t.new_list),
