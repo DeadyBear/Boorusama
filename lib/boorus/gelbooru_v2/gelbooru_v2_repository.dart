@@ -207,6 +207,15 @@ class GelbooruV2Repository extends BooruRepositoryDefault {
   }
 
   @override
+  Future<Post> completePost(BooruConfigAuth config, Post post) async =>
+      switch ((await super.completePost(config, post), post)) {
+        (final GelbooruV2Post full, final GelbooruV2Post listed)
+            when !identical(full, listed) =>
+          full.withListedDetails(listed),
+        (final full, _) => full,
+      };
+
+  @override
   DownloadFileUrlExtractor downloadFileUrlExtractor(BooruConfigAuth config) =>
       _listsThumbnailsOnly(config)
       ? _FullPostUrlExtractor(this, config)

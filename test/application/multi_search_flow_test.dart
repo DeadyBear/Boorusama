@@ -16,6 +16,7 @@ import 'package:boorusama/core/configs/config/types.dart';
 import 'package:boorusama/core/image_search/providers.dart';
 import 'package:boorusama/core/image_search/types.dart';
 import 'package:boorusama/core/multi_search/providers.dart';
+import 'package:boorusama/core/multi_search/src/multi_search_post.dart';
 import 'package:boorusama/core/multi_search/widgets.dart';
 import 'package:boorusama/core/widgets/widgets.dart';
 import 'package:boorusama/core/posts/favorites/src/data/providers.dart';
@@ -51,6 +52,7 @@ void main() {
     WidgetTester tester, {
     List<ImageMatch>? imageMatches,
     bool samePicture = true,
+    void Function(FakeBooruBackend backend)? setUp,
   }) async {
     tester.view
       ..physicalSize = const Size(1080, 2340)
@@ -63,6 +65,7 @@ void main() {
       tester,
       createRuntime: (backend) {
         backend.imageMatches = imageMatches;
+        setUp?.call(backend);
         void page(String site, String query, List<Post> posts) =>
             backend.enqueuePostSuccess(
               siteUrl: site,
@@ -266,6 +269,54 @@ void main() {
     await choose(tester, harness, 0, appStrings(tester).post.action.hide);
     await harness.pumpUntil(() => _tiles.evaluate().length == 2);
     await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('loads the files of posts that were listed without them', (
+    tester,
+  ) async {
+    late FakeBooruBackend backend;
+    final harness = await openSearch(
+      tester,
+      setUp: (b) {
+        backend = b;
+        b.partialPosts.addAll([1, 2]);
+        b.fullPosts['1'] = _post(1, 'files.b.test');
+      },
+    );
+    MultiSearchPost shown() => currentDetailPost(tester) as MultiSearchPost;
+
+    await tester.tap(_tiles.first);
+    await tester.pump();
+    await harness.pumpUntilFound(find.byType(MultiSearchPostToolbar));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    // The other site listed all of it, so nothing is loaded for this one.
+    expect(shown().originalImageUrl, 'https://b.test/9.jpg');
+    expect(shown().copies.all, hasLength(2));
+    expect(backend.fetchedPosts, ['1']);
+
+    await harness.driver.swipeViewer(next: true);
+    await harness.pumpUntil(
+      () => shown().originalImageUrl == 'https://files.b.test/1.jpg',
+      description: 'the full post',
+    );
+    expect(
+      shown().copies.all.single.post.originalImageUrl,
+      'https://files.b.test/1.jpg',
+    );
+
+    final t = appStrings(tester).post.detail;
+    await harness.driver.swipeViewer(next: true);
+    await harness.pumpUntilFound(find.text(t.load_failed_retry));
+    backend.fullPosts['2'] = _post(2, 'files.a.test', _single);
+    await tester.tap(find.text(t.load_failed_retry));
+    await harness.pumpUntil(
+      () => shown().originalImageUrl == 'https://files.a.test/2.jpg',
+      description: 'the full post after trying again',
+    );
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('likes, bookmarks and hides several images at once', (

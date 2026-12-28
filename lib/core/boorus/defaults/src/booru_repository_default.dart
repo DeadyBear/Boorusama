@@ -67,6 +67,18 @@ abstract class BooruRepositoryDefault implements BooruRepository {
       null;
 
   @override
+  Future<Post> completePost(BooruConfigAuth config, Post post) async {
+    if (!isPartialPost(config, post)) return post;
+
+    final id = post.sitePostId;
+    final full = id == null ? null : await fetchPost(config, id);
+    if (full == null || full.originalImageUrl.isEmpty) {
+      throw StateError('Post $id could not be loaded');
+    }
+    return full;
+  }
+
+  @override
   TagEditor? tagEditor(BooruConfigAuth config) => null;
 
   @override

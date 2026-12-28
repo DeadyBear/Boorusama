@@ -137,16 +137,12 @@ class BookmarkNotifier extends AsyncNotifier<BookmarkState> {
         .getRepository(config.booruType);
     final completed = <Post>[];
     for (final post in posts) {
-      final id = post.sitePostId;
-      if (repo == null || id == null || !repo.isPartialPost(config, post)) {
+      if (repo == null || !repo.isPartialPost(config, post)) {
         completed.add(post);
         continue;
       }
       try {
-        final full = await repo.fetchPost(config, id);
-        if (full != null && full.originalImageUrl.isNotEmpty) {
-          completed.add(full);
-        }
+        completed.add(await repo.completePost(config, post));
       } catch (_) {
         // Counted as not added.
       }

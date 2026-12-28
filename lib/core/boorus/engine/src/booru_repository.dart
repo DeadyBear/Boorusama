@@ -66,12 +66,16 @@ abstract class BooruRepository {
   );
 
   /// Whether [post] was listed without the link of its file, which then has to
-  /// come from [fetchPost].
+  /// come from [completePost].
   bool isPartialPost(BooruConfigAuth config, Post post);
 
   /// Loads a single post by its ID on the site. Null if it isn't there, or if
   /// the site isn't one that needs it.
   Future<Post?> fetchPost(BooruConfigAuth config, String sitePostId);
+
+  /// Loads what the listing left out of a [isPartialPost]. Fails if the site
+  /// doesn't have it.
+  Future<Post> completePost(BooruConfigAuth config, Post post);
 
   /// Null if the tags of posts can't be edited.
   TagEditor? tagEditor(BooruConfigAuth config);

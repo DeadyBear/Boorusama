@@ -702,7 +702,9 @@ final class _FakeBooruRepository extends BooruRepositoryDefault {
 
   @override
   bool isPartialPost(BooruConfigAuth config, Post post) =>
-      post is! BookmarkPost && backend.partialPosts.contains(post.id);
+      post is! BookmarkPost &&
+      backend.partialPosts.contains(post.id) &&
+      !identical(post, backend.fullPosts['${post.id}']);
 
   @override
   Future<Post?> fetchPost(BooruConfigAuth config, String sitePostId) async {

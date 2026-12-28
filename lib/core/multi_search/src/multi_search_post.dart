@@ -41,6 +41,17 @@ class PostCopies extends ChangeNotifier {
     _copies.add(copy);
     notifyListeners();
   }
+
+  /// Takes over a more complete version of a known copy.
+  void replace(PostCopy copy) {
+    final index = _copies.indexWhere(
+      (e) => e.site.id == copy.site.id && e.post.id == copy.post.id,
+    );
+    if (index < 0 || identical(_copies[index].post, copy.post)) return;
+
+    _copies[index] = copy;
+    notifyListeners();
+  }
 }
 
 /// One image in the combined results.
@@ -49,11 +60,20 @@ class PostCopies extends ChangeNotifier {
 /// [primary] or [copies] for anything that talks to a site.
 class MultiSearchPost extends SimplePost {
   MultiSearchPost({
+    required int id,
+    required PostCopy primary,
+    required List<BooruConfig> sites,
+  }) : this._(
+         id: id,
+         primary: primary,
+         copies: PostCopies(primary, sites: sites),
+       );
+
+  MultiSearchPost._({
     required super.id,
     required this.primary,
-    required List<BooruConfig> sites,
-  }) : copies = PostCopies(primary, sites: sites),
-       super(
+    required this.copies,
+  }) : super(
          thumbnailImageUrl: primary.post.thumbnailImageUrl,
          sampleImageUrl: primary.post.sampleImageUrl,
          originalImageUrl: primary.post.originalImageUrl,
@@ -80,6 +100,10 @@ class MultiSearchPost extends SimplePost {
          uploaderName: primary.post.uploaderName,
          status: primary.post.status,
        );
+
+  /// The same image, showing another one of its copies.
+  MultiSearchPost withPrimary(PostCopy primary) =>
+      MultiSearchPost._(id: id, primary: primary, copies: copies);
 
   /// The copy that is shown and downloaded.
   final PostCopy primary;

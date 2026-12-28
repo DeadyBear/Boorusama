@@ -8,6 +8,8 @@ import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
+import '../../boorus/engine/providers.dart';
+import '../../boorus/engine/types.dart';
 import '../../configs/config/types.dart';
 import '../../posts/details/providers.dart';
 import '../../posts/details/types.dart';
@@ -16,6 +18,7 @@ import '../../posts/details_parts/types.dart';
 import '../../posts/details_parts/widgets.dart';
 import '../../posts/hidden/widgets.dart';
 import '../../posts/listing/providers.dart';
+import '../../posts/post/types.dart';
 import '../../posts/shares/widgets.dart';
 import '../../tags/tag/providers.dart';
 import '../../tags/tag/types.dart';
@@ -26,7 +29,7 @@ import 'multi_search_post.dart';
 import 'multi_search_post_actions.dart';
 import 'routes.dart';
 
-class MultiSearchDetailsPage extends StatelessWidget {
+class MultiSearchDetailsPage extends ConsumerStatefulWidget {
   const MultiSearchDetailsPage({
     required this.controller,
     required this.initialIndex,
@@ -39,10 +42,54 @@ class MultiSearchDetailsPage extends StatelessWidget {
   final String? initialThumbnailUrl;
 
   @override
+  ConsumerState<MultiSearchDetailsPage> createState() =>
+      _MultiSearchDetailsPageState();
+}
+
+class _MultiSearchDetailsPageState
+    extends ConsumerState<MultiSearchDetailsPage> {
+  /// Some sites list posts without the links of their files.
+  late final _feed = LazyPostFeed<MultiSearchPost>(
+    widget.controller,
+    needsLoad: (post) => _isPartial(post.primary),
+    load: _complete,
+    previewUrlOf: (post) => post.thumbnailImageUrl,
+  );
+
+  BooruRepository? _repositoryOf(PostCopy copy) => ref
+      .read(booruEngineRegistryProvider)
+      .getRepository(copy.site.auth.booruType);
+
+  bool _isPartial(PostCopy copy) =>
+      _repositoryOf(copy)?.isPartialPost(copy.site.auth, copy.post) ?? false;
+
+  Future<MultiSearchPost> _complete(MultiSearchPost post) async {
+    // Another site may have listed all of it.
+    for (final copy in post.copies.all) {
+      if (!_isPartial(copy)) return post.withPrimary(copy);
+    }
+
+    final copy = post.primary;
+    final full = await _repositoryOf(
+      copy,
+    )!.completePost(copy.site.auth, copy.post);
+    final completed = (site: copy.site, post: full);
+    post.copies.replace(completed);
+
+    return post.withPrimary(completed);
+  }
+
+  @override
+  void dispose() {
+    _feed.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => PostDetailsScope<MultiSearchPost>(
-    initialIndex: initialIndex,
-    initialThumbnailUrl: initialThumbnailUrl,
-    feed: controller,
+    initialIndex: widget.initialIndex,
+    initialThumbnailUrl: widget.initialThumbnailUrl,
+    feed: _feed,
     dislclaimer: null,
     child: const _MultiSearchDetailsView(),
   );

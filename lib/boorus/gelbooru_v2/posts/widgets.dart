@@ -91,8 +91,8 @@ class _LazyPostDetailsPageState extends ConsumerState<_LazyPostDetailsPage> {
     needsLoad: (post) =>
         _repository?.isPartialPost(widget.config, post) ?? false,
     load: (post) async =>
-        switch (await _repository?.fetchPost(widget.config, post.sitePostId)) {
-          final GelbooruV2Post full => full.withListedDetails(post),
+        switch (await _repository?.completePost(widget.config, post)) {
+          final GelbooruV2Post full => full,
           _ => throw StateError('Post ${post.id} not found'),
         },
     previewUrlOf: (post) => post.thumbnailImageUrl,
