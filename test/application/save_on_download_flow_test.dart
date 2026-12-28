@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 // Project imports:
 import 'package:boorusama/core/configs/config/providers.dart';
 import 'package:boorusama/core/configs/config/types.dart';
+import 'package:boorusama/core/downloads/downloader/providers.dart';
 import 'package:boorusama/core/posts/favorites/src/data/providers.dart';
 import 'package:boorusama/core/posts/favorites/src/data/repository.dart';
 import 'package:boorusama/core/posts/favorites/types.dart';
@@ -14,13 +15,16 @@ import 'support/headless_app_harness.dart';
 
 void main() {
   final cases = [
-    (loggedIn: true, favorites: [101]),
-    (loggedIn: false, favorites: <int>[]),
+    (loggedIn: true, bookmark: true, like: true),
+    (loggedIn: false, bookmark: true, like: true),
+    (loggedIn: true, bookmark: false, like: true),
+    (loggedIn: true, bookmark: true, like: false),
+    (loggedIn: true, bookmark: false, like: false),
   ];
 
   for (final c in cases) {
     testWidgets(
-      'downloading bookmarks the post and favorites it when logged in: ${c.loggedIn}',
+      'saves downloaded posts as chosen: $c',
       (tester) async {
         final service = MemoryDownloadService();
         final bookmarks = MemoryBookmarkRepository();
@@ -53,6 +57,12 @@ void main() {
           ],
         );
         await harness.waitForListing(postId: 101);
+        await harness
+            .read(bookmarkOnDownloadProvider.notifier)
+            .set(enabled: c.bookmark);
+        await harness
+            .read(likeOnDownloadProvider.notifier)
+            .set(enabled: c.like);
 
         for (var i = 1; i <= 2; i++) {
           await harness.driver.openPostMenu(101);
@@ -63,8 +73,8 @@ void main() {
           await harness.settle();
         }
 
-        expect(bookmarks.bookmarks.map((b) => b.postId), [101]);
-        expect(favorites, c.favorites);
+        expect(bookmarks.bookmarks.map((b) => b.postId), [if (c.bookmark) 101]);
+        expect(favorites, [if (c.loggedIn && c.like) 101]);
       },
     );
   }

@@ -34,8 +34,8 @@ class MultiSearchBulkActions {
   MultiSearchActions get _actions => _ref.read(multiSearchActionsProvider);
   BulkFeedback get _feedback => _ref.read(bulkFeedbackProvider);
 
-  /// Downloads the best copies, then bookmarks and likes the images
-  /// everywhere.
+  /// Downloads the best copies, then saves the images the way the user wants
+  /// for downloads.
   Future<void> download(List<MultiSearchPost> posts) async {
     final downloaded = <MultiSearchPost>[];
 
@@ -63,7 +63,14 @@ class MultiSearchBulkActions {
       downloaded.addAll(group.where((e) => ids.contains(copies[e]!.post.id)));
     }
 
-    final result = await _onEach(downloaded, _actions.save, pace: kLikePace);
+    final likes = _ref.read(likeOnDownloadProvider);
+    if (!likes && !_ref.read(bookmarkOnDownloadProvider)) return;
+
+    final result = await _onEach(
+      downloaded,
+      _actions.saveDownloaded,
+      pace: likes ? kLikePace : _kBookmarkPace,
+    );
     if (result.failedSites.isNotEmpty) _showFailed(result.failedSites);
   }
 

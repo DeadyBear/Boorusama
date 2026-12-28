@@ -11,13 +11,15 @@ import '../../../../configs/config/types.dart';
 import '../../../../posts/post/types.dart';
 import '../../../../router.dart';
 import '../../../../save_everywhere/providers.dart';
+import 'save_on_download.dart';
 
 final downloadedPostSaverProvider =
     Provider.family<DownloadedPostSaver, BooruConfigAuth>(
       DownloadedPostSaver.new,
     );
 
-/// Bookmarks downloaded posts and adds them to the account's favorites.
+/// Bookmarks downloaded posts and adds them to the account's favorites, unless
+/// the user turned that off.
 class DownloadedPostSaver {
   const DownloadedPostSaver(this._ref, this._auth);
 
@@ -25,25 +27,36 @@ class DownloadedPostSaver {
   final BooruConfigAuth _auth;
 
   Future<void> save(List<Post> posts) async {
-    if (posts.isEmpty) return;
+    final bookmarks = _ref.read(bookmarkOnDownloadProvider);
+    final likes = _ref.read(likeOnDownloadProvider);
+    if (posts.isEmpty || (!bookmarks && !likes)) return;
 
-    try {
-      await _ref
-          .read(bookmarkProvider.notifier)
-          .addBookmarks(
-            _auth,
-            posts,
-            onError: () => _showError((t) => t.bookmark.failed_to_add),
-          );
-    } catch (e) {
-      _logError('Failed to bookmark a downloaded post', e);
+    if (bookmarks) {
+      try {
+        await _ref
+            .read(bookmarkProvider.notifier)
+            .addBookmarks(
+              _auth,
+              posts,
+              onError: () => _showError((t) => t.bookmark.failed_to_add),
+            );
+      } catch (e) {
+        _logError('Failed to bookmark a downloaded post', e);
+      }
     }
 
-    if (!await _favoriteAll(posts)) {
+    if (likes && !await _favoriteAll(posts)) {
       _showError((t) => t.favorites.update.failure);
     }
 
-    _ref.read(saveEverywhereProvider).onSaved(_auth, posts);
+    _ref
+        .read(saveEverywhereProvider)
+        .onSaved(
+          _auth,
+          posts,
+          likes: likes,
+          bookmarks: bookmarks,
+        );
   }
 
   Future<bool> _favoriteAll(List<Post> posts) async {

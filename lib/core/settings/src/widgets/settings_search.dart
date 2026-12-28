@@ -164,6 +164,8 @@ List<SettingsSearchItem> settingsSearchItems(
       t.download.path: 'folder location save directory',
       t.download.quality: 'original sample resolution',
       multi.bigger_copies.title: 'best quality size resolution larger',
+      t.download.bookmark_on_download.title: 'save automatic',
+      t.download.like_on_download.title: 'favorite favourite automatic',
       context.t.bulk_downloads.options.enable_notification: 'download',
       t.download.skip_existing_files: 'duplicate already',
       t.download.sidecar.title: 'metadata tags file json text',

@@ -667,6 +667,14 @@
       "logs_copied": "Logs copied to clipboard"
     },
     "download": {
+      "bookmark_on_download": {
+        "title": "Bookmark when downloading",
+        "description": "Adds posts you download to your bookmarks"
+      },
+      "like_on_download": {
+        "title": "Like when downloading",
+        "description": "Adds posts you download to your account's favorites, if you're logged in to the site"
+      },
       "sidecar": {
         "title": "Save metadata",
         "description": "Save tags or post information beside downloaded files.",

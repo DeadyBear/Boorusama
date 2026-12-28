@@ -118,7 +118,7 @@ class MultiSearchActions {
         .contains(copy.post.id),
   );
 
-  /// Downloads the best copy, then bookmarks and likes the image everywhere.
+  /// Downloads the best copy, then saves the image with [saveDownloaded].
   ///
   /// Returns null if the download didn't start.
   Future<MultiSearchOutcome?> download(MultiSearchPost post) async {
@@ -143,8 +143,16 @@ class MultiSearchActions {
     final info = await _ref
         .read(downloadNotifierProvider(params).notifier)
         .download(copy.post, savePost: false);
-    return info != null ? save(post) : null;
+    return info != null ? saveDownloaded(post) : null;
   }
+
+  /// Bookmarks and likes the image everywhere, as far as that's turned on for
+  /// downloads.
+  Future<MultiSearchOutcome> saveDownloaded(MultiSearchPost post) => save(
+    post,
+    bookmarks: _ref.read(bookmarkOnDownloadProvider),
+    likes: _ref.read(likeOnDownloadProvider),
+  );
 
   /// Bookmarks the image, and likes it too if the user turned that on.
   Future<MultiSearchOutcome> saveBookmark(MultiSearchPost post) =>
@@ -153,9 +161,14 @@ class MultiSearchActions {
   bool get likesOnBookmark => _ref.read(settingsProvider).favoriteOnBookmark;
 
   /// Bookmarks and likes the image everywhere.
-  Future<MultiSearchOutcome> save(MultiSearchPost post) async {
-    final bookmarked = await bookmark(post);
-    final favorited = await favorite(post);
+  Future<MultiSearchOutcome> save(
+    MultiSearchPost post, {
+    bool bookmarks = true,
+    bool likes = true,
+  }) async {
+    const nothing = (done: <BooruConfig>[], failed: <BooruConfig>[]);
+    final bookmarked = bookmarks ? await bookmark(post) : nothing;
+    final favorited = likes ? await favorite(post) : nothing;
 
     return (
       done: {...bookmarked.done, ...favorited.done}.toList(),

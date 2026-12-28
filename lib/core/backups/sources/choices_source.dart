@@ -13,6 +13,7 @@ import '../../blacklists/providers.dart';
 import '../../bookmarks/providers.dart';
 import '../../bookmarks/src/providers/local_providers.dart';
 import '../../cache/providers.dart';
+import '../../downloads/downloader/providers.dart';
 import '../../following/providers.dart';
 import '../../multi_search/providers.dart';
 import '../../multi_search/types.dart';
@@ -34,6 +35,8 @@ final Map<String, ProviderOrFamily> _choices = {
   kMultiSearchThumbnailActionsKey: multiSearchThumbnailActionsProvider,
   kMultiSearchTranslationKey: translationSettingsProvider,
   kFindBiggerCopiesKey: findBiggerCopiesProvider,
+  kBookmarkOnDownloadKey: bookmarkOnDownloadProvider,
+  kLikeOnDownloadKey: likeOnDownloadProvider,
   kManualImageLoadingKey: manualImageLoadingProvider,
   kMergeBookmarksKey: mergeBookmarksProvider,
   kMarkOtherBookmarksKey: markOtherBookmarksProvider,

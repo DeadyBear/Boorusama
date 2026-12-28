@@ -67,7 +67,8 @@ class DownloadNotifier extends FamilyNotifier<void, DownloadNotifierParams> {
         : null;
   }
 
-  /// Also bookmarks and favorites the post unless [savePost] is false.
+  /// Also bookmarks and favorites the post, if those are turned on, unless
+  /// [savePost] is false.
   Future<DownloadTaskInfo?> download(
     Post post, {
     DownloadSource? source,
@@ -96,7 +97,7 @@ class DownloadNotifier extends FamilyNotifier<void, DownloadNotifierParams> {
       unawaited(ref.read(downloadedPostSaverProvider(arg.auth)).save(posts));
 
   /// Returns the posts whose download started. Also bookmarks and favorites
-  /// them unless [savePosts] is false.
+  /// them, if those are turned on, unless [savePosts] is false.
   Future<List<Post>> bulkDownload(
     List<Post> posts, {
     bool savePosts = true,

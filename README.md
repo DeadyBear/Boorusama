@@ -45,7 +45,7 @@ Mostly made for and used with Danbooru, Gelbooru and Rule34.
 - Show only the blacklisted posts of a listing.
 
 ### Downloads and bookmarks
-- Bookmark and like posts when downloading them.
+- Bookmark and like posts when downloading them. Each can be turned off.
 - Look for a bigger copy of the same picture before downloading from multi-search or Following.
 - Exclude tags and find parts of tags in bookmark search.
 - An image bookmarked on several sites can be listed once.

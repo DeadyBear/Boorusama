@@ -89,6 +89,26 @@ class _DownloadPageState extends ConsumerState<DownloadPage> {
                 )
               : null,
         ),
+        KurumiSwitchListTile(
+          title: Text(context.t.settings.download.bookmark_on_download.title),
+          subtitle: Text(
+            context.t.settings.download.bookmark_on_download.description,
+          ),
+          value: ref.watch(bookmarkOnDownloadProvider),
+          onChanged: (value) => unawaited(
+            ref.read(bookmarkOnDownloadProvider.notifier).set(enabled: value),
+          ),
+        ),
+        KurumiSwitchListTile(
+          title: Text(context.t.settings.download.like_on_download.title),
+          subtitle: Text(
+            context.t.settings.download.like_on_download.description,
+          ),
+          value: ref.watch(likeOnDownloadProvider),
+          onChanged: (value) => unawaited(
+            ref.read(likeOnDownloadProvider.notifier).set(enabled: value),
+          ),
+        ),
         const SizedBox(height: 4),
         if (ref.watch(appPlatformProvider).isMobile) ...[
           KurumiSettingsTile(

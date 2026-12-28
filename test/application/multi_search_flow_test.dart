@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart' show SnackBarAction;
 // Project imports:
 import 'package:boorusama/core/configs/config/providers.dart';
 import 'package:boorusama/core/configs/config/types.dart';
+import 'package:boorusama/core/downloads/downloader/providers.dart';
 import 'package:boorusama/core/image_search/providers.dart';
 import 'package:boorusama/core/image_search/types.dart';
 import 'package:boorusama/core/multi_search/providers.dart';
@@ -190,6 +191,26 @@ void main() {
     );
     expect(downloads.requests, hasLength(1));
     await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('downloads without liking or bookmarking when turned off', (
+    tester,
+  ) async {
+    final harness = await openSearch(tester);
+    final download = appStrings(tester).download.download;
+
+    await harness.read(likeOnDownloadProvider.notifier).set(enabled: false);
+    await choose(tester, harness, 0, download);
+    await harness.pumpUntil(() => bookmarks.bookmarks.length == 2);
+    await tester.pump(const Duration(seconds: 6));
+
+    await harness.read(bookmarkOnDownloadProvider.notifier).set(enabled: false);
+    await choose(tester, harness, 2, download);
+    await harness.pumpUntil(() => downloads.requests.length == 2);
+    await tester.pump(const Duration(seconds: 6));
+
+    expect(bookmarks.bookmarks, hasLength(2));
+    expect(liked, isEmpty);
   });
 
   group('bigger copies', () {

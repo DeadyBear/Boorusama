@@ -83,19 +83,36 @@ class SaveEverywhere {
   }
 
   /// Called after the user liked, bookmarked or downloaded [posts].
-  void onSaved(BooruConfigAuth auth, List<Post> posts) {
+  ///
+  /// [likes] and [bookmarks] narrow down the user's choice for other sites.
+  void onSaved(
+    BooruConfigAuth auth,
+    List<Post> posts, {
+    bool likes = true,
+    bool bookmarks = true,
+  }) {
     if (!_settings.automatic || posts.isEmpty) return;
-    unawaited(_saveAutomatically(auth, posts));
+    unawaited(
+      _saveAutomatically(auth, posts, (likes: likes, bookmarks: bookmarks)),
+    );
   }
 
   Future<void> _saveAutomatically(
     BooruConfigAuth auth,
     List<Post> posts,
+    _Kinds kinds,
   ) async {
-    final nothingToSave = !_settings.likes && !_settings.bookmarks;
+    final nothingToSave =
+        !(_settings.likes && kinds.likes) &&
+        !(_settings.bookmarks && kinds.bookmarks);
     if (nothingToSave || otherSites(auth).isEmpty) return;
 
-    final outcome = await save(auth, posts, includeSource: false);
+    final outcome = await _save(
+      auth,
+      posts,
+      includeSource: false,
+      kinds: kinds,
+    );
     final unchanged = outcome.sites.every(
       (e) => e.status == SiteSaveStatus.unchanged,
     );
@@ -110,6 +127,13 @@ class SaveEverywhere {
     BooruConfigAuth auth,
     List<Post> posts, {
     required bool includeSource,
+  }) => _save(auth, posts, includeSource: includeSource, kinds: _allKinds);
+
+  Future<SaveEverywhereOutcome> _save(
+    BooruConfigAuth auth,
+    List<Post> posts, {
+    required bool includeSource,
+    required _Kinds kinds,
   }) async {
     final source = _configOf(auth);
     final saving = <Future<SiteSave>>[
@@ -121,7 +145,7 @@ class SaveEverywhere {
         ? const <String>[]
         : await _md5sOf(source, posts);
     if (md5s.isNotEmpty) {
-      saving.addAll([for (final site in others) _saveOn(site, md5s)]);
+      saving.addAll([for (final site in others) _saveOn(site, md5s, kinds)]);
     }
 
     return (
@@ -186,52 +210,63 @@ class SaveEverywhere {
         final canLike = await _canLike(site);
         final result = _Result();
         for (final post in posts) {
-          await _savePost(site, post, request, result, like: canLike ?? false);
+          await _savePost(
+            site,
+            post,
+            request,
+            result,
+            like: canLike ?? false,
+            bookmark: _settings.bookmarks,
+          );
         }
 
         return result.toSave(site, cannotLike: canLike == false);
       });
 
-  Future<SiteSave> _saveOn(BooruConfig site, List<String> md5s) =>
-      _queueOf(site).run((request) async {
-        final canLike = await _canLike(site);
-        final result = _Result();
-        final batchSize = _ref.read(syncSiteProvider(site)).lookupBatchSize;
+  Future<SiteSave> _saveOn(
+    BooruConfig site,
+    List<String> md5s,
+    _Kinds kinds,
+  ) => _queueOf(site).run((request) async {
+    final canLike = kinds.likes ? await _canLike(site) : null;
+    final result = _Result();
+    final batchSize = _ref.read(syncSiteProvider(site)).lookupBatchSize;
 
-        for (final batch in md5s.slices(batchSize)) {
-          final unknown = [
-            for (final md5 in batch)
-              if (!_found.containsKey((site.id, md5))) md5,
-          ];
-          if (unknown.isNotEmpty) {
-            try {
-              if (_found.length > _kMaxFound) _found.clear();
-              final found = await request((e) => e.findByMd5(unknown));
-              for (final MapEntry(key: md5, value: post) in found.entries) {
-                _found[(site.id, md5)] = post;
-              }
-            } catch (e) {
-              _logError('MD5 lookup failed on ${site.name}', e);
-              result.failed = true;
-              continue;
-            }
+    for (final batch in md5s.slices(batchSize)) {
+      final unknown = [
+        for (final md5 in batch)
+          if (!_found.containsKey((site.id, md5))) md5,
+      ];
+      if (unknown.isNotEmpty) {
+        try {
+          if (_found.length > _kMaxFound) _found.clear();
+          final found = await request((e) => e.findByMd5(unknown));
+          for (final MapEntry(key: md5, value: post) in found.entries) {
+            _found[(site.id, md5)] = post;
           }
-
-          for (final md5 in batch) {
-            if (_found[(site.id, md5)] case final post?) {
-              await _savePost(
-                site,
-                post,
-                request,
-                result,
-                like: canLike ?? false,
-              );
-            }
-          }
+        } catch (e) {
+          _logError('MD5 lookup failed on ${site.name}', e);
+          result.failed = true;
+          continue;
         }
+      }
 
-        return result.toSave(site, cannotLike: canLike == false);
-      });
+      for (final md5 in batch) {
+        if (_found[(site.id, md5)] case final post?) {
+          await _savePost(
+            site,
+            post,
+            request,
+            result,
+            like: canLike ?? false,
+            bookmark: _settings.bookmarks && kinds.bookmarks,
+          );
+        }
+      }
+    }
+
+    return result.toSave(site, cannotLike: canLike == false);
+  });
 
   Future<void> _savePost(
     BooruConfig site,
@@ -239,12 +274,13 @@ class SaveEverywhere {
     _Request request,
     _Result result, {
     required bool like,
+    required bool bookmark,
   }) async {
     result
       ..found = true
-      ..attempted = like || _settings.bookmarks;
+      ..attempted = like || bookmark;
 
-    if (_settings.bookmarks) {
+    if (bookmark) {
       try {
         final bookmarks = await _ref.read(bookmarkProvider.future);
         if (!bookmarks.isBookmarked(post, site.auth.booruIdHint)) {
@@ -325,6 +361,10 @@ class _Result {
     cannotLike: cannotLike && found,
   );
 }
+
+typedef _Kinds = ({bool likes, bool bookmarks});
+
+const _Kinds _allKinds = (likes: true, bookmarks: true);
 
 typedef _Request = Future<T> Function<T>(Future<T> Function(SyncSite) send);
 
