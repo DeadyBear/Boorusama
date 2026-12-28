@@ -560,7 +560,7 @@ void main() {
           '{"lists":[{"id":1,"name":"Anime","source":{"service":"anilist",'
           '"user":"Someone","statuses":["completed"],'
           '"updatedAt":"2026-12-28T20:00:00.000"},"titles":['
-          '{"name":"Mine","tags":["mine"]},'
+          '{"name":"Mine","tags":["mine"]},{"name":"Lost OVA","tags":[]},'
           '{"name":"AoT","tags":["aot"],"id":"1","status":"completed"},'
           '{"name":"Monster","id":"2","status":"planned"}]}],"known":{}}',
         );
@@ -568,12 +568,15 @@ void main() {
 
     final list = harness.read(myListsProvider).lists.single;
     expect(list.sources.single.key, 'anilist:someone');
+    // More titles can be matched now, so it's looked for again.
+    expect(list.titles[1].isPending, isTrue);
     expect(list.titles.map((e) => e.source), [
+      null,
       null,
       'anilist:someone',
       'anilist:someone',
     ]);
-    expect(list.counted.map((e) => e.name), ['Mine', 'AoT']);
+    expect(list.counted.map((e) => e.name), ['Mine', 'Lost OVA', 'AoT']);
     await tester.pump(const Duration(seconds: 2));
   });
 }

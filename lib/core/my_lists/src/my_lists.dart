@@ -16,6 +16,10 @@ import 'title_names.dart';
 const kMyListsKey = 'my_lists';
 const kMyListsFilterKey = 'my_lists_filter';
 
+/// Goes up when more titles can be matched, to look again for those that
+/// weren't.
+const _kMatching = 2;
+
 /// An anime, a game or anything else that has tags of its own.
 class ListTitle extends Equatable {
   const ListTitle(
@@ -477,6 +481,7 @@ class MyListsNotifier extends Notifier<MyLists> {
         .put(
           kMyListsKey,
           jsonEncode({
+            'matching': _kMatching,
             'lists': [
               for (final list in state.lists)
                 {
@@ -520,7 +525,11 @@ class MyListsNotifier extends Notifier<MyLists> {
       return switch (jsonDecode(value)) {
         {'lists': final List lists} && final Map json => MyLists(
           lists: [
-            for (final list in lists) ?_decodeList(list),
+            for (final list in lists)
+              ?_decodeList(
+                list,
+                retryMissing: json['matching'] != _kMatching,
+              ),
           ],
           known: {
             if (json['known'] case final Map known)
@@ -539,7 +548,7 @@ class MyListsNotifier extends Notifier<MyLists> {
 List<String>? _decodeTags(Object? value) =>
     value is List ? value.whereType<String>().toList() : null;
 
-MyList? _decodeList(Object? json) {
+MyList? _decodeList(Object? json, {required bool retryMissing}) {
   if (json case {
     'id': final int id,
     'name': final String name,
@@ -563,7 +572,10 @@ MyList? _decodeList(Object? json) {
           if (title case {'name': final String name})
             ListTitle(
               name,
-              tags: _decodeTags(title['tags']),
+              tags: switch (_decodeTags(title['tags'])) {
+                [] when retryMissing => null,
+                final tags => tags,
+              },
               enabled: title['enabled'] != false,
               otherNames: _decodeTags(title['otherNames']) ?? const [],
               source: switch (title['source']) {

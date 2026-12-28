@@ -51,6 +51,51 @@ void main() {
       ),
       ('NieR:Automata', ['NieR:Automata']),
       ('86', ['86']),
+      ('Hellsing Ultimate OVA', ['Hellsing Ultimate OVA', 'Hellsing Ultimate']),
+      ('K-On! Movie', ['K-On! Movie', 'K-On!']),
+      ('Fairy Tail OVA (2016)', ['Fairy Tail OVA', 'Fairy Tail']),
+      (
+        'Shokugeki no Souma: Specials',
+        [
+          'Shokugeki no Souma: Specials',
+          'Shokugeki no Souma',
+        ],
+      ),
+      (
+        'Pokemon Movie 03: Emperor of the Crystal Tower',
+        [
+          'Pokemon Movie 03: Emperor of the Crystal Tower',
+          'Pokemon',
+        ],
+      ),
+      (
+        'Spy x Family the Movie: Code White',
+        [
+          'Spy x Family the Movie: Code White',
+          'Spy x Family',
+        ],
+      ),
+      (
+        'Attack on Titan Season 3 OAD',
+        [
+          'Attack on Titan Season 3 OAD',
+          'Attack on Titan',
+        ],
+      ),
+      (
+        'Gekijouban Bleach: Memories of Nobody',
+        [
+          'Gekijouban Bleach: Memories of Nobody',
+          'Bleach: Memories of Nobody',
+          'Bleach',
+        ],
+      ),
+      ('劇場版 呪術廻戦 0', ['劇場版 呪術廻戦 0', '呪術廻戦 0', '呪術廻戦']),
+      ('鬼滅の刃 第2期', ['鬼滅の刃 第2期', '鬼滅の刃']),
+      // Part of the name.
+      ('Special A', ['Special A']),
+      ('A Special Girl', ['A Special Girl']),
+      ('Movie', ['Movie']),
       ('Final Fantasy VII', ['Final Fantasy VII']),
     ]) {
       expect(searchNamesOf(title), names, reason: title);

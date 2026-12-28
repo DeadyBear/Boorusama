@@ -25,12 +25,26 @@ final _season = RegExp(
   r')\b.*$',
   caseSensitive: false,
 );
+final _japaneseSeason = RegExp(r'\s*第?\d+期.*$');
+
+/// Movies, OVAs and the like. The word has to end the name or be followed by a
+/// number or subtitle, as it may also be part of a name.
+final _extra = RegExp(
+  r'[\s:\-–]+(?:the\s+)?(?:\d+(?:st|nd|rd|th)\s+)?'
+  r'(?:movies?|films?|ovas?|oads?|onas?|(?:tv\s+)?specials?|recaps?|tv)'
+  r'(?=\s*(?:$|\d|[:\-–(]|[ivx]+\b)).*$',
+  caseSensitive: false,
+);
+final _moviePrefix = RegExp(
+  r'^(?:(?:gekijou-?ban|eiga)[\s:]+|劇場版\s*|映画\s*)',
+  caseSensitive: false,
+);
 final _edition = RegExp(
   r"[\s:\-–]+(?:(?:the\s+)?[\w']+\s+edition|remastered|remaster|remake"
   r"|director['’]s\s+cut)\s*$",
   caseSensitive: false,
 );
-final _sequel = RegExp(r'\s+(?:[2-9]|II|III|IV|V|VI)$');
+final _sequel = RegExp(r'\s+(?:[02-9]|II|III|IV|V|VI)$');
 final _subtitle = RegExp(r'\s*(?::\s|\s[-–~]).*$');
 
 /// What stays the same however a title is written: with other punctuation, as a
@@ -56,7 +70,13 @@ List<String> searchNamesOf(String title) {
   final full = title.trim().replaceAll(_spaces, ' ');
   final name = full.replaceFirst(_qualifier, '');
   final base = name.isEmpty ? full : name;
-  final short = base.replaceFirst(_edition, '').replaceFirst(_season, '');
+  final short = [
+    _moviePrefix,
+    _edition,
+    _season,
+    _japaneseSeason,
+    _extra,
+  ].fold(base, (name, part) => name.replaceFirst(part, '').trim());
 
   final names = <String>[];
   for (final candidate in [
