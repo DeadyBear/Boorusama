@@ -45,6 +45,7 @@ Mostly made for and used with Danbooru, Gelbooru and Rule34.
 - Blacklisted tags you turn off in a listing stay off until you turn them on again.
 - Choose which blacklists apply to multi-search.
 - Show only the blacklisted posts of a listing.
+- Copy one or all blacklisted tags.
 
 ### Downloads and bookmarks
 - Bookmark and like posts when downloading them. Each can be turned off.

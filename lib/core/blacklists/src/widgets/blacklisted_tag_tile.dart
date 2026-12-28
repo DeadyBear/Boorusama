@@ -1,7 +1,13 @@
+// Dart imports:
+import 'dart:async';
+
 // Package imports:
 import 'package:i18n/i18n.dart';
 import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
+
+// Project imports:
+import '../../../../foundation/clipboard.dart';
 
 class BlacklistedTagTile extends StatelessWidget {
   const BlacklistedTagTile({
@@ -21,6 +27,16 @@ class BlacklistedTagTile extends StatelessWidget {
       title: Text(tag),
       trailing: KurumiPopupMenuButton(
         items: [
+          KurumiPopupMenuItem(
+            title: Text(MaterialLocalizations.of(context).copyButtonLabel),
+            onTap: () => unawaited(
+              AppClipboard.copyAndToast(
+                context,
+                tag,
+                message: context.t.blacklisted_tags.copied(n: 1),
+              ),
+            ),
+          ),
           KurumiPopupMenuItem(
             title: Text(context.t.blacklisted_tags.remove),
             onTap: () => onRemoveTag.call(tag),

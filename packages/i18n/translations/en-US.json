@@ -888,6 +888,11 @@
   "blacklisted_tags": {
     "remove": "Remove",
     "edit": "Edit",
+    "copy_all": "Copy all",
+    "copied": {
+      "one": "Copied 1 tag",
+      "other": "Copied $n tags"
+    },
     "blacklisted_tags": "Blacklisted tags",
     "load_error": "Failed to load blacklisted tags",
     "updated": "Blacklisted tags updated",

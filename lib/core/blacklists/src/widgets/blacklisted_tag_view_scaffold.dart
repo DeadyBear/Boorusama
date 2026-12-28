@@ -1,3 +1,6 @@
+// Dart imports:
+import 'dart:async';
+
 // Package imports:
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:i18n/i18n.dart';
@@ -5,6 +8,7 @@ import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
+import '../../../../foundation/clipboard.dart';
 import '../../../../foundation/html.dart';
 import '../../../widgets/widgets.dart';
 import '../routes/local_routes.dart';
@@ -78,12 +82,29 @@ class _BlacklistedTagsViewScaffoldState
     });
   }
 
+  /// Copies the listed tags, one per line, which is how sites take them.
+  void _copyAll(List<String> tags) => unawaited(
+    AppClipboard.copyAndToast(
+      context,
+      tags.join('\n'),
+      message: context.t.blacklisted_tags.copied(n: tags.length),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final tags = _filteredTags ?? const <String>[];
+
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
+          if (tags.isNotEmpty)
+            IconButton(
+              tooltip: context.t.blacklisted_tags.copy_all,
+              onPressed: () => _copyAll(tags),
+              icon: const KurumiIcon(KurumiIcons.copy),
+            ),
           IconButton(
             onPressed: () {
               goToBlacklistedTagsSearchPage(
