@@ -36,6 +36,10 @@ final class FileDownloaderTaskClient implements DownloadTaskClient {
   Future<bool> canResume(Task task) => FileDownloader().taskCanResume(task);
 
   @override
+  Future<Set<String>> activeTaskIds() async =>
+      (await FileDownloader().allTaskIds()).toSet();
+
+  @override
   Future<String> filePath(Task task) => task.filePath();
 
   @override

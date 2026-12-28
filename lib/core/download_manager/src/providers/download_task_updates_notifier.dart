@@ -8,8 +8,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Project imports:
+import '../../../../foundation/filesystem.dart';
+import '../../../cache/misc_data_store.dart';
 import '../../../downloads/background/types.dart';
 import '../data/file_downloader_task_client.dart';
+import '../data/saved_downloads.dart';
 import '../types/download_task_update.dart';
 
 final downloadTaskUpdatesProvider =
@@ -71,11 +74,83 @@ extension TaskX on Task {
 }
 
 class DownloadTaskUpdatesNotifier extends Notifier<DownloadTaskUpdateState> {
+  static const _group = FileDownloader.defaultGroup;
+
+  Timer? _saveTimer;
+
   @override
   DownloadTaskUpdateState build() {
-    return const DownloadTaskUpdateState(
-      tasks: {},
+    final store = ref.watch(miscDataStoreProvider);
+    final saved = decodeDownloads(store.get(kSavedDownloadsKey));
+    ref.onDispose(() => _saveTimer?.cancel());
+
+    final unfinished = saved
+        .whereType<TaskStatusUpdate>()
+        .where((e) => !e.status.isFinalState)
+        .toList();
+    if (unfinished.isNotEmpty) {
+      unawaited(Future(() => _checkUnfinished(unfinished)));
+    }
+
+    return DownloadTaskUpdateState(
+      tasks: {if (saved.isNotEmpty) _group: saved},
     );
+  }
+
+  /// Finds out what became of downloads while the app was closed.
+  Future<void> _checkUnfinished(List<TaskStatusUpdate> updates) async {
+    final client = ref.read(downloadTaskClientProvider);
+    final fs = ref.read(appFileSystemProvider);
+    final checked = <TaskUpdate, TaskUpdate>{};
+
+    try {
+      final active = await client.activeTaskIds();
+      for (final update in updates) {
+        final task = update.task;
+        if (active.contains(task.taskId)) continue;
+        if (update.status == TaskStatus.paused &&
+            await client.canResume(task)) {
+          continue;
+        }
+
+        // Files only get their name once they are complete.
+        final exists = fs.fileExistsSync(await client.filePath(task));
+        checked[update] = exists
+            ? TaskStatusUpdate(task, TaskStatus.complete)
+            : TaskStatusUpdate(
+                task,
+                TaskStatus.failed,
+                TaskException(kInterruptedDownload),
+              );
+      }
+    } catch (_) {
+      // They stay as they were saved.
+      return;
+    }
+    if (checked.isEmpty) return;
+
+    state = state.updateWith(_group, [
+      // Skips the ones that were updated in the meantime.
+      for (final update in state.all(_group))
+        checked.entries
+                .where((e) => identical(e.key, update))
+                .firstOrNull
+                ?.value ??
+            update,
+    ]);
+    _save();
+  }
+
+  /// Saves the list soon, as many downloads can change at once.
+  void _save() {
+    if (_saveTimer?.isActive ?? false) return;
+
+    final store = ref.read(miscDataStoreProvider);
+    _saveTimer = Timer(const Duration(seconds: 1), () {
+      unawaited(
+        store.put(kSavedDownloadsKey, encodeDownloads(state.all(_group))),
+      );
+    });
   }
 
   void clear(
@@ -86,6 +161,7 @@ class DownloadTaskUpdatesNotifier extends Notifier<DownloadTaskUpdateState> {
 
     if (newState != null) {
       state = newState;
+      if (group == _group) _save();
     } else {
       onFailed?.call();
     }
@@ -106,5 +182,7 @@ class DownloadTaskUpdatesNotifier extends Notifier<DownloadTaskUpdateState> {
     }
 
     state = state.updateWith(group, updates);
+    // Progress comes often, and isn't saved.
+    if (group == _group && update is TaskStatusUpdate) _save();
   }
 }

@@ -11,6 +11,7 @@ import '../../foundation/networking.dart';
 import '../../foundation/permissions.dart';
 import '../../foundation/platform.dart';
 import '../bulk_downloads/routes.dart';
+import '../download_manager/types.dart';
 import '../downloads/background/notification.dart';
 import '../downloads/background/providers.dart';
 import '../downloads/downloader/src/providers/download_notifier.dart';
@@ -101,7 +102,9 @@ class _DownloadActivityScopeState extends ConsumerState<DownloadActivityScope> {
           }
 
           if (activity.kind == DownloadActivityKind.single &&
-              activity.phase == DownloadActivityPhase.failed) {
+              activity.phase == DownloadActivityPhase.failed &&
+              // Only found out when the app starts, and listed as failed.
+              activity.error != kInterruptedDownload) {
             showDownloadErrorToast(
               context,
               activity.error ?? 'Download failed: ${activity.label}',

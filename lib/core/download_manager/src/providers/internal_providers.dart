@@ -29,9 +29,10 @@ final downloadFilteredProvider = Provider.family<List<TaskUpdate>, String?>(
       DownloadFilter.pending => state.pending(group),
       DownloadFilter.paused => state.paused(group),
       DownloadFilter.inProgress => state.inProgress(group),
-      DownloadFilter.completed => state.completed(group),
-      DownloadFilter.failed => state.failed(group),
-      DownloadFilter.canceled => state.canceled(group),
+      // These stay in the list, so the newest come first.
+      DownloadFilter.completed => state.completed(group).reversed.toList(),
+      DownloadFilter.failed => state.failed(group).reversed.toList(),
+      DownloadFilter.canceled => state.canceled(group).reversed.toList(),
     };
   },
   dependencies: [

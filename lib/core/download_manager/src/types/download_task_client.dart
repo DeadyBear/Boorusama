@@ -19,6 +19,9 @@ abstract interface class DownloadTaskClient {
 
   Future<bool> canResume(Task task);
 
+  /// The tasks in the default group that the system still works on.
+  Future<Set<String>> activeTaskIds();
+
   Future<String> filePath(Task task);
 
   Future<int> fileSize(Task task);

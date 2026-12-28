@@ -36,6 +36,7 @@ final class RecordedDownloadTaskAction {
 final class FakeDownloadTaskClient implements DownloadTaskClient {
   final actions = <RecordedDownloadTaskAction>[];
   final resumableTaskIds = <String>{};
+  final activeIds = <String>{};
   final filePaths = <String, String>{};
   final fileSizes = <String, int>{};
 
@@ -101,6 +102,9 @@ final class FakeDownloadTaskClient implements DownloadTaskClient {
     );
     return resumableTaskIds.contains(task.taskId);
   }
+
+  @override
+  Future<Set<String>> activeTaskIds() async => activeIds;
 
   @override
   Future<String> filePath(bg.Task task) async {

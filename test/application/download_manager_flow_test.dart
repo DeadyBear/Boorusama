@@ -18,6 +18,8 @@ import 'package:boorusama/core/posts/details_parts/widgets.dart';
 import 'package:boorusama/foundation/networking.dart';
 import 'package:boorusama/foundation/permissions.dart';
 
+import '../support/fakes/memory_app_file_system.dart';
+import '../support/fakes/memory_repositories.dart';
 import 'support/app_flow_finders.dart';
 import 'support/controlled_download_service.dart';
 import 'support/download_event_driver.dart';
@@ -106,6 +108,90 @@ void main() {
     await flow.expectTaskVisible(task.taskId);
     expect(flow.downloads.requests, hasLength(1));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('remembers downloads after the app was closed', (tester) async {
+    bg.DownloadTask task(String id) => bg.DownloadTask(
+      taskId: id,
+      url: 'https://files.test/$id.jpg',
+      filename: '$id.jpg',
+      headers: const {'Cookie': 'secret', 'Referer': 'https://files.test'},
+    );
+    final store = MemoryMiscDataStore();
+    final first = await _DownloadFlow.mount(tester, store: store);
+    first.events
+      ..status(task('old'), bg.TaskStatus.complete)
+      ..status(task('new'), bg.TaskStatus.complete)
+      ..status(
+        task('broken'),
+        bg.TaskStatus.failed,
+        exception: bg.TaskHttpException('Not allowed', 403),
+      )
+      ..status(task('active'), bg.TaskStatus.running)
+      ..progress(task('active'), 0.5)
+      ..status(task('finished'), bg.TaskStatus.running)
+      ..status(task('lost'), bg.TaskStatus.enqueued)
+      ..status(task('paused'), bg.TaskStatus.paused);
+    await tester.pump(const Duration(seconds: 2));
+    // Sign-in details aren't written along.
+    expect(store.get(kSavedDownloadsKey), isNot(contains('secret')));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+
+    final files = MemoryAppFileSystem();
+    await files.writeString('/fake-downloads/finished.jpg', 'x');
+    final second = await _DownloadFlow.mount(
+      tester,
+      store: store,
+      files: files,
+      taskClient: FakeDownloadTaskClient()
+        ..activeIds.add('active')
+        ..resumableTaskIds.add('paused'),
+    );
+    List<String> ids(List<bg.TaskUpdate> updates) => [
+      for (final update in updates) update.task.taskId,
+    ];
+    const group = bg.FileDownloader.defaultGroup;
+    DownloadTaskUpdateState state() =>
+        second.harness.read(downloadTaskUpdatesProvider);
+    await second.harness.pumpUntil(
+      () => state().failed(group).length == 2,
+      description: 'unfinished downloads to be checked',
+    );
+    expect(ids(state().completed(group)), ['old', 'new', 'finished']);
+    expect(ids(state().failed(group)), ['broken', 'lost']);
+    expect(ids(state().paused(group)), ['paused']);
+    expect(
+      (state().failed(group).last as bg.TaskStatusUpdate)
+          .exception
+          ?.description,
+      kInterruptedDownload,
+    );
+
+    await second.openManager();
+    await second.selectFilter(DownloadFilter.completed);
+    await second.expectTaskVisible('new');
+    expect(
+      tester.getCenter(second.taskRow('new')).dy,
+      lessThan(tester.getCenter(second.taskRow('old')).dy),
+    );
+
+    // One that kept going in the background is still followed.
+    second.events.status(task('active'), bg.TaskStatus.complete);
+    await second.expectTaskVisible('active');
+
+    // Clearing is remembered too.
+    second.harness.read(downloadTaskUpdatesProvider.notifier).clear(group);
+    await tester.pump(const Duration(seconds: 2));
+    expect(decodeDownloads(store.get(kSavedDownloadsKey)), isEmpty);
+    await tester.pump(const Duration(seconds: 10));
+    expect(tester.takeException(), isNull);
+  });
+
+  test('skips saved downloads that cannot be read', () {
+    expect(decodeDownloads(null), isEmpty);
+    expect(decodeDownloads('nonsense'), isEmpty);
+    expect(decodeDownloads('[1, {"task": {}, "status": "?"}]'), isEmpty);
   });
 
   testWidgets('failed non-resumable task retries with refreshed headers', (
@@ -316,16 +402,23 @@ final class _DownloadFlow {
   static Future<_DownloadFlow> mount(
     WidgetTester tester, {
     bool offline = false,
+    MemoryMiscDataStore? store,
+    FakeDownloadTaskClient? taskClient,
+    MemoryAppFileSystem? files,
   }) async {
     final backend = FakeBooruBackend();
     final downloads = ControlledDownloadService();
-    final client = FakeDownloadTaskClient();
+    final client = taskClient ?? FakeDownloadTaskClient();
     final bypassReads = <String, int>{};
     final lastBypassHeaders = <String, String>{};
     final harness = await HeadlessAppHarness.mount(
       tester,
       booruBackend: backend,
-      runtime: backend.createRuntime(downloadService: downloads),
+      runtime: backend.createRuntime(
+        downloadService: downloads,
+        miscDataStore: store,
+        fileSystem: files,
+      ),
       viewportSize: kMobileViewport,
       additionalOverrides: [
         if (offline)
