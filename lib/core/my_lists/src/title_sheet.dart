@@ -63,7 +63,7 @@ class _TitleSheetState extends ConsumerState<TitleSheet> {
 
   ListTitle? _title(MyLists lists) => lists
       .byId(widget.listId)
-      ?.titles
+      ?.counted
       .where((e) => e.key == widget.titleKey)
       .firstOrNull;
 
@@ -198,7 +198,7 @@ class _TitleSheetState extends ConsumerState<TitleSheet> {
                     },
                   ),
                 // It would be back after the next update. The switch hides it.
-                if (title.sourceId == null)
+                if (title.source == null)
                   ListTile(
                     leading: const KurumiIcon(KurumiIcons.delete),
                     title: Text(t.remove),

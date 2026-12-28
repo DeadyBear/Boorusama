@@ -102,8 +102,8 @@ class _MyListsPageState extends ConsumerState<MyListsPage> {
               title: Text(list.name),
               subtitle: Text(
                 [
-                  ?list.source?.service.title,
-                  t.titles(n: list.counted.length),
+                  for (final source in list.sources) source.service.title,
+                  t.titles(n: list.length),
                   if (list.missing > 0) t.need_tag(n: list.missing),
                 ].join(' · '),
               ),

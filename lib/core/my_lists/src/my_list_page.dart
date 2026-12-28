@@ -17,7 +17,7 @@ import 'title_matcher.dart';
 import 'title_names.dart';
 import 'title_sheet.dart';
 
-enum _MenuAction { source, retry, rename, delete }
+enum _MenuAction { compact, merge, retry, rename, delete }
 
 /// The titles of a list and the tags they were matched with.
 class MyListPage extends ConsumerStatefulWidget {
@@ -53,17 +53,56 @@ class _MyListPageState extends ConsumerState<MyListPage> {
     unawaited(ref.read(titleMatcherProvider.notifier).start());
   }
 
+  Future<void> _merge(MyList list) async {
+    final t = context.t.my_lists;
+    final other = await showDialog<MyList>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(t.merge_with),
+        children: [
+          for (final other in ref.read(myListsProvider).lists)
+            if (other.id != list.id)
+              SimpleDialogOption(
+                onPressed: () => Navigator.of(context).pop(other),
+                child: Text('${other.name} · ${t.titles(n: other.length)}'),
+              ),
+        ],
+      ),
+    );
+    if (other == null || !mounted) return;
+
+    final name = await showListNameDialog(
+      context,
+      title: t.merge_title(first: list.name, second: other.name),
+      description: t.merge_description(name: other.name),
+      action: t.merge,
+      initialName: list.name,
+    );
+    if (name == null || !mounted) return;
+
+    final filter = ref.read(myListsFilterProvider.notifier);
+    final wasSelected = ref
+        .read(myListsFilterProvider)
+        .selected
+        .contains(other.id);
+    await ref
+        .read(myListsProvider.notifier)
+        .merge(list.id, other.id, name: name);
+    if (!wasSelected) return;
+
+    await filter.select(other.id, selected: false);
+    await filter.select(list.id, selected: true);
+  }
+
   Future<void> _onMenu(_MenuAction action, MyList list) async {
     final t = context.t.my_lists;
     final notifier = ref.read(myListsProvider.notifier);
 
     switch (action) {
-      case _MenuAction.source:
-        await showListSourceDialog(
-          context,
-          service: list.source!.service,
-          list: list,
-        );
+      case _MenuAction.compact:
+        await notifier.setCompact(list.id, compact: !list.compact);
+      case _MenuAction.merge:
+        await _merge(list);
       case _MenuAction.retry:
         await notifier.retryMissing(list.id);
         if (mounted) unawaited(ref.read(titleMatcherProvider.notifier).start());
@@ -117,10 +156,15 @@ class _MyListPageState extends ConsumerState<MyListPage> {
           PopupMenuButton<_MenuAction>(
             onSelected: (action) => unawaited(_onMenu(action, list)),
             itemBuilder: (_) => [
-              if (list.source case final source?)
+              CheckedPopupMenuItem(
+                value: _MenuAction.compact,
+                checked: list.compact,
+                child: Text(t.compact),
+              ),
+              if (ref.read(myListsProvider).lists.length > 1)
                 PopupMenuItem(
-                  value: _MenuAction.source,
-                  child: Text(t.sync.settings(service: source.service.title)),
+                  value: _MenuAction.merge,
+                  child: Text(t.merge_with),
                 ),
               if (list.missing > 0)
                 PopupMenuItem(
@@ -143,7 +187,7 @@ class _MyListPageState extends ConsumerState<MyListPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (list.source case final source?)
+          for (final source in list.sources)
             _SourceBar(list: list, source: source),
           const _MatchStatus(),
           if (list.counted.isEmpty)
@@ -152,7 +196,7 @@ class _MyListPageState extends ConsumerState<MyListPage> {
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    list.source == null ? t.empty : t.sync.none_counted,
+                    list.sources.isEmpty ? t.empty : t.sync.none_counted,
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -184,16 +228,24 @@ class _MyListPageState extends ConsumerState<MyListPage> {
   }
 }
 
-class _Titles extends ConsumerWidget {
+class _Titles extends ConsumerStatefulWidget {
   const _Titles({required this.list, required this.query});
 
   final MyList list;
   final String query;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t.my_lists;
-    final colors = Theme.of(context).colorScheme;
+  ConsumerState<_Titles> createState() => _TitlesState();
+}
+
+class _TitlesState extends ConsumerState<_Titles> {
+  /// Main tags of the series whose titles are shown.
+  final _expanded = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.list;
+    final query = widget.query;
     final key = query.trim().isEmpty ? '' : titleKey(query);
     final found = list.counted.where(
       (e) =>
@@ -206,40 +258,136 @@ class _Titles extends ConsumerWidget {
       ...found.where((e) => e.needsTag),
       ...found.where((e) => !e.needsTag),
     ];
+    final rows = <Widget>[
+      if (!list.compact)
+        for (final title in titles) _TitleTile(list: list, title: title)
+      else
+        for (final group in groupTitles(titles))
+          if (group.length == 1)
+            _TitleTile(list: list, title: group.single)
+          else ...[
+            _SeriesTile(
+              list: list,
+              titles: group,
+              expanded: _expanded.contains(group.first.tags!.first),
+              onTap: () => setState(() {
+                final tag = group.first.tags!.first;
+                if (!_expanded.remove(tag)) _expanded.add(tag);
+              }),
+            ),
+            if (_expanded.contains(group.first.tags!.first))
+              for (final title in group)
+                _TitleTile(list: list, title: title, indented: true),
+          ],
+    ];
 
     return ListView.builder(
       padding: EdgeInsets.only(
         bottom: MediaQuery.paddingOf(context).bottom + 88,
       ),
-      itemCount: titles.length,
-      itemBuilder: (context, index) {
-        final title = titles[index];
+      itemCount: rows.length,
+      itemBuilder: (_, index) => rows[index],
+    );
+  }
+}
 
-        return ListTile(
-          key: ValueKey(title.key),
-          title: Text(title.name),
-          subtitle: title.needsTag
-              ? Text(t.missing, style: TextStyle(color: colors.error))
-              : Text(
-                  title.tags?.join(', ').replaceAll('_', ' ') ?? t.pending,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-          trailing: title.needsTag
-              ? null
-              : Switch(
-                  value: title.enabled,
-                  onChanged: (value) => unawaited(
-                    ref
-                        .read(myListsProvider.notifier)
-                        .setEnabled(list.id, title.key, enabled: value),
-                  ),
-                ),
-          onTap: () => unawaited(
-            showTitleSheet(context, listId: list.id, titleKey: title.key),
+class _TitleTile extends ConsumerWidget {
+  const _TitleTile({
+    required this.list,
+    required this.title,
+    this.indented = false,
+  });
+
+  final MyList list;
+  final ListTitle title;
+  final bool indented;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t.my_lists;
+
+    return ListTile(
+      contentPadding: indented
+          ? const EdgeInsets.only(left: 40, right: 24)
+          : null,
+      title: Text(title.name),
+      subtitle: title.needsTag
+          ? Text(
+              t.missing,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            )
+          : Text(
+              title.tags?.join(', ').replaceAll('_', ' ') ?? t.pending,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+      trailing: title.needsTag
+          ? null
+          : Switch(
+              value: title.enabled,
+              onChanged: (value) => unawaited(
+                ref.read(myListsProvider.notifier).setEnabled(list.id, {
+                  title.key,
+                }, enabled: value),
+              ),
+            ),
+      onTap: () => unawaited(
+        showTitleSheet(context, listId: list.id, titleKey: title.key),
+      ),
+    );
+  }
+}
+
+/// Titles with the same tag, as one. Its switch is for all of them, since the
+/// images of one are the images of the others.
+class _SeriesTile extends ConsumerWidget {
+  const _SeriesTile({
+    required this.list,
+    required this.titles,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final MyList list;
+  final List<ListTitle> titles;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The name without a season or subtitle is the shortest one.
+    final name = titles
+        .map((e) => e.name)
+        .reduce((a, b) => b.length < a.length ? b : a);
+    final tag = titles.first.tags!.first.replaceAll('_', ' ');
+
+    return ListTile(
+      title: Text(name),
+      subtitle: Text(
+        '${context.t.my_lists.titles(n: titles.length)} · $tag',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          KurumiIcon(
+            expanded ? KurumiIcons.chevronUp : KurumiIcons.chevronDown,
           ),
-        );
-      },
+          const SizedBox(width: 8),
+          Switch(
+            value: titles.any((e) => e.enabled),
+            onChanged: (value) => unawaited(
+              ref.read(myListsProvider.notifier).setEnabled(
+                list.id,
+                {for (final title in titles) title.key},
+                enabled: value,
+              ),
+            ),
+          ),
+        ],
+      ),
+      onTap: onTap,
     );
   }
 }
@@ -254,9 +402,10 @@ class _SourceBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t.my_lists.sync;
+    final id = (list.id, source.key);
     final updates = ref.watch(listUpdaterProvider);
-    final running = updates.running.contains(list.id);
-    final problem = updates.problems[list.id];
+    final running = updates.running.contains(id);
+    final problem = updates.problems[id];
 
     return ListTile(
       title: Text('${source.service.title} · ${source.user}'),
@@ -272,18 +421,39 @@ class _SourceBar extends ConsumerWidget {
                   ? t.updating
                   : t.updated(time: _timeSince(context, source.updatedAt)),
             ),
-      trailing: running
-          ? const SizedBox.square(
-              dimension: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (running)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
             )
-          : IconButton(
+          else
+            IconButton(
               tooltip: t.refresh,
               onPressed: () => unawaited(
-                ref.read(listUpdaterProvider.notifier).update(list.id),
+                ref.read(listUpdaterProvider.notifier).update(id),
               ),
               icon: const KurumiIcon(KurumiIcons.refresh),
             ),
+          IconButton(
+            tooltip: t.settings(service: source.service.title),
+            onPressed: () => unawaited(
+              showListSourceDialog(
+                context,
+                service: source.service,
+                list: list,
+                source: source,
+              ),
+            ),
+            icon: const KurumiIcon(KurumiIcons.settings),
+          ),
+        ],
+      ),
     );
   }
 }

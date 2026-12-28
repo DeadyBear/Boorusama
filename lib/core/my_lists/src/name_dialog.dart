@@ -8,10 +8,15 @@ Future<String?> showListNameDialog(
   required String title,
   required String action,
   String initialName = '',
+  String? description,
 }) => showDialog<String>(
   context: context,
-  builder: (_) =>
-      _NameDialog(title: title, action: action, initialName: initialName),
+  builder: (_) => _NameDialog(
+    title: title,
+    action: action,
+    initialName: initialName,
+    description: description,
+  ),
 );
 
 class _NameDialog extends StatefulWidget {
@@ -19,11 +24,13 @@ class _NameDialog extends StatefulWidget {
     required this.title,
     required this.action,
     required this.initialName,
+    required this.description,
   });
 
   final String title;
   final String action;
   final String initialName;
+  final String? description;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -43,17 +50,30 @@ class _NameDialogState extends State<_NameDialog> {
     if (name.isNotEmpty) Navigator.of(context).pop(name);
   }
 
+  Widget _buildField(BuildContext context) => TextField(
+    controller: _text,
+    // The description is easier to read without the keyboard.
+    autofocus: widget.description == null,
+    textCapitalization: TextCapitalization.sentences,
+    onSubmitted: (_) => _submit(),
+    decoration: InputDecoration(
+      labelText: context.t.my_lists.name,
+      hintText: context.t.my_lists.name_hint,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(widget.title),
-    content: TextField(
-      controller: _text,
-      autofocus: true,
-      textCapitalization: TextCapitalization.sentences,
-      onSubmitted: (_) => _submit(),
-      decoration: InputDecoration(
-        labelText: context.t.my_lists.name,
-        hintText: context.t.my_lists.name_hint,
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          if (widget.description case final description?) Text(description),
+          _buildField(context),
+        ],
       ),
     ),
     actions: [

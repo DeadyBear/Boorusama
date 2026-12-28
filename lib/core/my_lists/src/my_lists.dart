@@ -23,6 +23,7 @@ class ListTitle extends Equatable {
     this.tags,
     this.enabled = true,
     this.otherNames = const [],
+    this.source,
     this.sourceId,
     this.status,
   });
@@ -37,7 +38,10 @@ class ListTitle extends Equatable {
   /// The same title in other languages.
   final List<String> otherNames;
 
-  /// Its ID on the site the list comes from. Null if the user added it.
+  /// The [ListSource.key] it comes from. Null if the user added it.
+  final String? source;
+
+  /// Its ID on the site it comes from.
   final String? sourceId;
   final AnimeStatus? status;
 
@@ -55,6 +59,17 @@ class ListTitle extends Equatable {
     tags: tags,
     enabled: enabled,
     otherNames: otherNames,
+    source: source,
+    sourceId: sourceId,
+    status: status,
+  );
+
+  ListTitle movedTo(ListSource source) => ListTitle(
+    name,
+    tags: tags,
+    enabled: enabled,
+    otherNames: otherNames,
+    source: source.key,
     sourceId: sourceId,
     status: status,
   );
@@ -65,6 +80,7 @@ class ListTitle extends Equatable {
     tags,
     enabled,
     otherNames,
+    source,
     sourceId,
     status,
   ];
@@ -86,52 +102,106 @@ class ListSource extends Equatable {
   final Set<AnimeStatus> statuses;
   final DateTime? updatedAt;
 
+  /// Tells it apart from the other sources of a list.
+  String get key => '${service.name}:${user.toLowerCase()}';
+
   @override
   List<Object?> get props => [service, user, statuses, updatedAt];
 }
 
 class MyList extends Equatable {
-  const MyList({
+  MyList({
     required this.id,
     required this.name,
     this.titles = const [],
-    this.source,
+    this.sources = const [],
+    this.compact = false,
   });
 
   final int id;
   final String name;
 
-  /// Also has those that don't count, so they are there when they do.
+  /// Also has those that don't count, so they are there when they do. Sorted
+  /// like [sources], after those the user added.
   final List<ListTitle> titles;
 
-  /// Null if the user keeps the list in the app.
-  final ListSource? source;
+  /// Where titles come from, besides the user. More than one if lists were
+  /// merged.
+  final List<ListSource> sources;
 
-  /// The titles the user wants to see.
-  List<ListTitle> get counted => switch (source) {
-    null => titles,
-    final source => [
-      for (final title in titles)
-        if (title.status == null || source.statuses.contains(title.status))
-          title,
-    ],
-  };
+  /// Whether titles of the same series are shown as one.
+  final bool compact;
+
+  /// The titles the user wants to see. Those that several sources have are
+  /// there once.
+  late final counted = _count();
+
+  List<ListTitle> _count() {
+    final statuses = {
+      for (final source in sources) source.key: source.statuses,
+    };
+    final owners = <String, String?>{};
+    final counted = <ListTitle>[];
+    for (final title in titles) {
+      final wanted = statuses[title.source];
+      if (wanted != null && !wanted.contains(title.status)) continue;
+
+      if (sources.isNotEmpty) {
+        final keys = {title.key, ...title.otherNames.map(titleKey)};
+        // Seasons on one site may share a name.
+        if (keys.any(
+          (e) => owners.containsKey(e) && owners[e] != title.source,
+        )) {
+          continue;
+        }
+        for (final key in keys) {
+          owners[key] = title.source;
+        }
+      }
+      counted.add(title);
+    }
+    return counted;
+  }
 
   int get missing => counted.where((e) => e.needsTag).length;
+
+  /// How many entries the list shows.
+  int get length => compact ? groupTitles(counted).length : counted.length;
 
   MyList copyWith({
     String? name,
     List<ListTitle>? titles,
-    ListSource? source,
+    List<ListSource>? sources,
+    bool? compact,
   }) => MyList(
     id: id,
     name: name ?? this.name,
     titles: titles ?? this.titles,
-    source: source ?? this.source,
+    sources: sources ?? this.sources,
+    compact: compact ?? this.compact,
   );
 
   @override
-  List<Object?> get props => [id, name, titles, source];
+  List<Object?> get props => [id, name, titles, sources, compact];
+}
+
+/// Puts titles with the same main tag together, such as the seasons of an
+/// anime. The first tag is the main one: others may be another name of it that
+/// not every season was found by.
+List<List<ListTitle>> groupTitles(Iterable<ListTitle> titles) {
+  final groups = <List<ListTitle>>[];
+  final byTag = <String, List<ListTitle>>{};
+  for (final title in titles) {
+    final tag = title.tags?.firstOrNull;
+    if (byTag[tag] case final group?) {
+      group.add(title);
+      continue;
+    }
+    final group = [title];
+    groups.add(group);
+    if (tag != null) byTag[tag] = group;
+  }
+  return groups;
 }
 
 class MyLists extends Equatable {
@@ -168,7 +238,7 @@ class MyListsNotifier extends Notifier<MyLists> {
     final list = MyList(
       id: state.lists.map((e) => e.id).fold(0, max) + 1,
       name: name,
-      source: source,
+      sources: [?source],
     );
     await _save(lists: [...state.lists, list]);
     return list;
@@ -185,7 +255,7 @@ class MyListsNotifier extends Notifier<MyLists> {
     final list = state.byId(id);
     if (list == null) return 0;
 
-    final keys = {for (final title in list.titles) title.key};
+    final keys = {for (final title in list.counted) title.key};
     final added = [
       for (final name in names)
         if (keys.add(titleKey(name)))
@@ -194,47 +264,78 @@ class MyListsNotifier extends Notifier<MyLists> {
     if (added.isNotEmpty) {
       await _update(
         id,
-        (list) => list.copyWith(titles: [...list.titles, ...added]),
+        (list) => list.copyWith(
+          titles: _sorted([...list.titles, ...added], list.sources),
+        ),
       );
     }
     return added.length;
   }
 
-  Future<void> setSource(int id, ListSource source) =>
-      _update(id, (list) => list.copyWith(source: source));
+  Future<void> setCompact(int id, {required bool compact}) =>
+      _update(id, (list) => list.copyWith(compact: compact));
+
+  /// Changes a source of a list, given by the key it had.
+  Future<void> setSource(int id, String key, ListSource source) =>
+      _update(id, (list) {
+        // The list may have the new one already.
+        final exists =
+            key != source.key && list.sources.any((e) => e.key == source.key);
+
+        return list.copyWith(
+          sources: [
+            for (final e in list.sources)
+              if (e.key != key) e else if (!exists) source,
+          ],
+          titles: [
+            for (final title in list.titles)
+              if (title.source != key)
+                title
+              else if (!exists)
+                title.movedTo(source),
+          ],
+        );
+      });
 
   /// Takes over what is on the site of a list. Keeps the tags and switches of
-  /// titles that were there before, and those the user added.
+  /// titles that were there before, and those from elsewhere.
   Future<void> takeOver(
     int id,
-    ListSource source,
+    String key,
     List<ListedAnime> anime,
   ) => _update(id, (list) {
+    final source = list.sources.firstWhereOrNull((e) => e.key == key);
     // The user connected someone else's list meanwhile.
-    if (list.source?.user != source.user) return list;
+    if (source == null) return list;
 
-    final own = list.titles.where((e) => e.sourceId == null).toList();
     final old = {
-      for (final title in list.titles) ?title.sourceId: title,
+      for (final title in list.titles)
+        if (title.source == key) title.sourceId: title,
     };
-    final keys = {for (final title in own) title.key};
+    final keys = <String>{};
 
     return list.copyWith(
-      source: ListSource(
-        service: source.service,
-        user: source.user,
-        // May have been changed meanwhile.
-        statuses: list.source?.statuses ?? source.statuses,
-        updatedAt: DateTime.now(),
-      ),
-      titles: [
-        ...own,
+      sources: [
+        for (final e in list.sources)
+          if (e.key != key)
+            e
+          else
+            ListSource(
+              service: e.service,
+              user: e.user,
+              statuses: e.statuses,
+              updatedAt: DateTime.now(),
+            ),
+      ],
+      titles: _sorted([
+        ...list.titles.where((e) => e.source != key),
         // Of two with the same name, the one further along stays.
         for (final e in anime.sortedBy<num>((e) => e.status.index))
           if (keys.add(titleKey(e.name)))
             ListTitle(
               e.name,
               otherNames: e.otherNames,
+              source: key,
               sourceId: e.id,
               status: e.status,
               enabled: old[e.id]?.enabled ?? true,
@@ -245,24 +346,71 @@ class MyListsNotifier extends Notifier<MyLists> {
                       .nonNulls
                       .firstOrNull,
             ),
-      ],
+      ], list.sources),
     );
   });
+
+  /// Moves everything in [other] to [id], which goes on updating from the
+  /// sites of both.
+  Future<void> merge(int id, int other, {required String name}) async {
+    final from = state.byId(other);
+    final into = state.byId(id);
+    if (from == null || into == null || id == other) return;
+
+    final sourceKeys = {for (final e in into.sources) e.key};
+    final ownKeys = {
+      for (final title in into.titles)
+        if (title.source == null) title.key,
+    };
+    final sources = [
+      ...into.sources,
+      ...from.sources.where((e) => !sourceKeys.contains(e.key)),
+    ];
+    final merged = into.copyWith(
+      name: name,
+      sources: sources,
+      titles: _sorted([
+        ...into.titles,
+        for (final title in from.titles)
+          if (title.source == null
+              ? !ownKeys.contains(title.key)
+              : !sourceKeys.contains(title.source))
+            title,
+      ], sources),
+    );
+    await _save(
+      lists: [
+        for (final list in state.lists)
+          if (list.id == id) merged else if (list.id != other) list,
+      ],
+    );
+  }
+
+  /// Keeps the order the same after every update, as it decides which one of
+  /// two sources a title is shown from.
+  List<ListTitle> _sorted(List<ListTitle> titles, List<ListSource> sources) => [
+    for (final key in [null, for (final source in sources) source.key])
+      ...titles.where((e) => e.source == key),
+  ];
 
   Future<void> removeTitle(int id, String key) => _update(
     id,
     (list) => list.copyWith(
-      titles: list.titles.where((e) => e.key != key).toList(),
+      titles: list.titles
+          .where((e) => e.key != key || e.source != null)
+          .toList(),
     ),
   );
 
-  Future<void> setEnabled(int id, String key, {required bool enabled}) =>
+  Future<void> setEnabled(int id, Set<String> keys, {required bool enabled}) =>
       _update(
         id,
         (list) => list.copyWith(
           titles: [
             for (final title in list.titles)
-              title.key == key ? title.copyWith(enabled: enabled) : title,
+              keys.contains(title.key)
+                  ? title.copyWith(enabled: enabled)
+                  : title,
           ],
         ),
       );
@@ -334,13 +482,17 @@ class MyListsNotifier extends Notifier<MyLists> {
                 {
                   'id': list.id,
                   'name': list.name,
-                  if (list.source case final source?)
-                    'source': {
-                      'service': source.service.name,
-                      'user': source.user,
-                      'statuses': [for (final e in source.statuses) e.name],
-                      'updatedAt': ?source.updatedAt?.toIso8601String(),
-                    },
+                  if (list.compact) 'compact': true,
+                  if (list.sources.isNotEmpty)
+                    'sources': [
+                      for (final source in list.sources)
+                        {
+                          'service': source.service.name,
+                          'user': source.user,
+                          'statuses': [for (final e in source.statuses) e.name],
+                          'updatedAt': ?source.updatedAt?.toIso8601String(),
+                        },
+                    ],
                   'titles': [
                     for (final title in list.titles)
                       {
@@ -349,6 +501,7 @@ class MyListsNotifier extends Notifier<MyLists> {
                         if (!title.enabled) 'enabled': false,
                         if (title.otherNames.isNotEmpty)
                           'otherNames': title.otherNames,
+                        'source': ?title.source,
                         'id': ?title.sourceId,
                         'status': ?title.status?.name,
                       },
@@ -367,33 +520,7 @@ class MyListsNotifier extends Notifier<MyLists> {
       return switch (jsonDecode(value)) {
         {'lists': final List lists} && final Map json => MyLists(
           lists: [
-            for (final list in lists)
-              if (list case {
-                'id': final int id,
-                'name': final String name,
-                'titles': final List titles,
-              })
-                MyList(
-                  id: id,
-                  name: name,
-                  source: _decodeSource(list['source']),
-                  titles: [
-                    for (final title in titles)
-                      if (title case {'name': final String name})
-                        ListTitle(
-                          name,
-                          tags: _decodeTags(title['tags']),
-                          enabled: title['enabled'] != false,
-                          otherNames:
-                              _decodeTags(title['otherNames']) ?? const [],
-                          sourceId: switch (title['id']) {
-                            final String id => id,
-                            _ => null,
-                          },
-                          status: AnimeStatus.byName(title['status']),
-                        ),
-                  ],
-                ),
+            for (final list in lists) ?_decodeList(list),
           ],
           known: {
             if (json['known'] case final Map known)
@@ -411,6 +538,49 @@ class MyListsNotifier extends Notifier<MyLists> {
 
 List<String>? _decodeTags(Object? value) =>
     value is List ? value.whereType<String>().toList() : null;
+
+MyList? _decodeList(Object? json) {
+  if (json case {
+    'id': final int id,
+    'name': final String name,
+    'titles': final List titles,
+  }) {
+    final sources = [
+      for (final source in switch (json['sources']) {
+        final List sources => sources,
+        // Before lists could be merged, there was only one.
+        _ => [json['source']],
+      })
+        ?_decodeSource(source),
+    ];
+    return MyList(
+      id: id,
+      name: name,
+      compact: json['compact'] == true,
+      sources: sources,
+      titles: [
+        for (final title in titles)
+          if (title case {'name': final String name})
+            ListTitle(
+              name,
+              tags: _decodeTags(title['tags']),
+              enabled: title['enabled'] != false,
+              otherNames: _decodeTags(title['otherNames']) ?? const [],
+              source: switch (title['source']) {
+                final String source => source,
+                _ => title['id'] == null ? null : sources.firstOrNull?.key,
+              },
+              sourceId: switch (title['id']) {
+                final String id => id,
+                _ => null,
+              },
+              status: AnimeStatus.byName(title['status']),
+            ),
+      ],
+    );
+  }
+  return null;
+}
 
 ListSource? _decodeSource(Object? value) {
   if (value case {

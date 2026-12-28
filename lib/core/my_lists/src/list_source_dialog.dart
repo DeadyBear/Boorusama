@@ -14,15 +14,17 @@ import 'title_matcher.dart';
 
 const _kDefaultStatuses = {AnimeStatus.completed, AnimeStatus.watching};
 
-/// Connects a new list to a site, or changes how [list] is. Gives the ID of
+/// Connects a new list to a site, or changes the [source] of [list]. Gives the ID of
 /// the list, or null if it was cancelled.
 Future<int?> showListSourceDialog(
   BuildContext context, {
   required ListService service,
   MyList? list,
+  ListSource? source,
 }) => showDialog<int>(
   context: context,
-  builder: (_) => ListSourceDialog(service: service, list: list),
+  builder: (_) =>
+      ListSourceDialog(service: service, list: list, source: source),
 );
 
 String listProblemText(
@@ -42,20 +44,26 @@ String listProblemText(
 }
 
 class ListSourceDialog extends ConsumerStatefulWidget {
-  const ListSourceDialog({required this.service, this.list, super.key});
+  const ListSourceDialog({
+    required this.service,
+    this.list,
+    this.source,
+    super.key,
+  });
 
   final ListService service;
   final MyList? list;
+  final ListSource? source;
 
   @override
   ConsumerState<ListSourceDialog> createState() => _ListSourceDialogState();
 }
 
 class _ListSourceDialogState extends ConsumerState<ListSourceDialog> {
-  late final _user = TextEditingController(text: widget.list?.source?.user);
+  late final _user = TextEditingController(text: widget.source?.user);
   late final _key = TextEditingController(text: ref.read(malClientIdProvider));
   late final _statuses = {
-    ...widget.list?.source?.statuses ?? _kDefaultStatuses,
+    ...widget.source?.statuses ?? _kDefaultStatuses,
   };
   var _running = false;
   ListProblem? _problem;
@@ -69,7 +77,7 @@ class _ListSourceDialogState extends ConsumerState<ListSourceDialog> {
 
   Future<void> _submit() async {
     final notifier = ref.read(myListsProvider.notifier);
-    final old = widget.list?.source;
+    final old = widget.source;
     final oldKey = ref.read(malClientIdProvider);
     final user = _user.text.trim();
     final key = _key.text.trim();
@@ -110,10 +118,10 @@ class _ListSourceDialogState extends ConsumerState<ListSourceDialog> {
     var id = widget.list?.id;
     if (id == null) {
       id = (await notifier.create(widget.service.title, source: source)).id;
-    } else {
-      await notifier.setSource(id, source);
+    } else if (old != null) {
+      await notifier.setSource(id, old.key, source);
     }
-    if (anime != null) await notifier.takeOver(id, source, anime);
+    if (anime != null) await notifier.takeOver(id, source.key, anime);
     if (!mounted) return;
 
     unawaited(ref.read(titleMatcherProvider.notifier).start());

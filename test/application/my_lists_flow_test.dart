@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
+import 'package:boorusama/core/cache/providers.dart';
 import 'package:boorusama/core/multi_search/src/multi_search_grid_item.dart';
 import 'package:boorusama/core/my_lists/providers.dart';
 import 'package:boorusama/core/my_lists/src/my_list_page.dart';
@@ -245,7 +246,7 @@ void main() {
     expect(postTile(5), findsNothing);
 
     // Turned off titles and lists are left out right away.
-    await notifier.setEnabled(1, 'attackontitan', enabled: false);
+    await notifier.setEnabled(1, {'attackontitan'}, enabled: false);
     await harness.pumpUntil(() => postTile(1).evaluate().isEmpty);
     expect(postTile(3), findsOneWidget);
     await harness
@@ -347,9 +348,7 @@ void main() {
     expect(find.text(t.sync.updated(time: t.sync.just_now)), findsOneWidget);
 
     // They can count too, without reading the list again.
-    await tester.tap(find.byWidgetPredicate((e) => e is PopupMenuButton));
-    await harness.settle();
-    await tester.tap(find.text(t.sync.settings(service: 'AniList')));
+    await tester.tap(find.byTooltip(t.sync.settings(service: 'AniList')));
     await harness.settle();
     await tester.tap(find.text(t.sync.statuses.planned));
     await harness.settle();
@@ -364,7 +363,7 @@ void main() {
     // The user's changes stay when the list changes.
     final notifier = harness.read(myListsProvider.notifier);
     await notifier.setTags('monster', ['monster_(manga)']);
-    await notifier.setEnabled(1, 'monster', enabled: false);
+    await notifier.setEnabled(1, {'monster'}, enabled: false);
     await notifier.addTitles(1, ['Elden Ring']);
     watched = [
       _anime('2', 'MONSTER!', [], AnimeStatus.watching),
@@ -421,6 +420,7 @@ void main() {
 
     await notifier.setSource(
       1,
+      'mal:someone',
       source(DateTime.now().subtract(const Duration(hours: 25))),
     );
     harness.container.invalidate(listUpdaterProvider);
@@ -435,5 +435,145 @@ void main() {
     harness.container.invalidate(listUpdaterProvider);
     await tester.pump(const Duration(seconds: 2));
     expect(fetches, hasLength(1));
+  });
+
+  testWidgets('shows titles with the same tag as one', (tester) async {
+    final harness = await mount(tester);
+    final t = appStrings(tester).my_lists;
+    await addList(harness, 'Anime', [
+      'Attack on Titan Season 2',
+      'Elden Ring',
+      'Attack on Titan',
+    ]);
+    GoRouter.of(tester.element(postGrid().first)).push('/my_lists/1').ignore();
+    await harness.pumpUntilFound(find.byType(MyListPage));
+    await harness.settle();
+    expect(find.byType(Switch), findsNWidgets(3));
+
+    await tester.tap(find.byWidgetPredicate((e) => e is PopupMenuButton));
+    await harness.settle();
+    await tester.tap(find.text(t.compact));
+    await harness.settle();
+    expect(find.byType(Switch), findsNWidgets(2));
+    expect(find.text('Attack on Titan'), findsOneWidget);
+    expect(find.text('Attack on Titan Season 2'), findsNothing);
+    expect(harness.read(myListsProvider).lists.single.length, 2);
+
+    // One switch for all of them.
+    MyList list() => harness.read(myListsProvider).lists.single;
+    await tester.tap(find.byType(Switch).first);
+    await harness.settle();
+    expect(list().titles.map((e) => e.enabled), [false, true, false]);
+
+    // They are still there.
+    await tester.tap(find.text('Attack on Titan'));
+    await harness.settle();
+    expect(find.text('Attack on Titan Season 2'), findsOneWidget);
+    expect(find.byType(Switch), findsNWidgets(4));
+    harness.container.invalidate(myListsProvider);
+    expect(list().compact, isTrue);
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('merges lists, which go on updating', (tester) async {
+    final harness = await mount(tester);
+    final t = appStrings(tester).my_lists;
+    final notifier = harness.read(myListsProvider.notifier);
+    MyList list() => harness.read(myListsProvider).lists.single;
+    ListSource source(ListService service) => ListSource(
+      service: service,
+      user: 'someone',
+      statuses: const {AnimeStatus.completed},
+      updatedAt: DateTime.now(),
+    );
+    await notifier.create('A', source: source(ListService.anilist));
+    await notifier.takeOver(1, 'anilist:someone', [
+      _anime('1', 'Attack on Titan', ['Shingeki no Kyojin']),
+      _anime('2', 'Monster', [], AnimeStatus.planned),
+    ]);
+    await notifier.create('B', source: source(ListService.mal));
+    await notifier.takeOver(2, 'mal:someone', [
+      _anime('1', 'Shingeki no Kyojin', []),
+      _anime('2', 'Monster', []),
+      _anime('3', 'Frieren', []),
+    ]);
+    await notifier.addTitles(2, ['Elden Ring']);
+    await notifier.setEnabled(1, {'attackontitan'}, enabled: false);
+    await harness
+        .read(myListsFilterProvider.notifier)
+        .select(2, selected: true);
+
+    GoRouter.of(tester.element(postGrid().first)).push('/my_lists/1').ignore();
+    await harness.pumpUntilFound(find.byType(MyListPage));
+    await harness.settle();
+    await tester.tap(find.byWidgetPredicate((e) => e is PopupMenuButton));
+    await harness.settle();
+    await tester.tap(find.text(t.merge_with));
+    await harness.settle();
+    await tester.tap(find.textContaining('B · '));
+    await harness.settle();
+    await tester.enterText(find.byType(TextField).last, 'Everything');
+    await harness.settle();
+    await tester.tap(find.text(t.merge));
+    await harness.settle();
+
+    expect(list().name, 'Everything');
+    expect(harness.read(myListsFilterProvider).selected, {1});
+    // Titles of both are there once, unless they only count on one.
+    const names = ['Elden Ring', 'Attack on Titan', 'Monster', 'Frieren'];
+    expect(list().counted.map((e) => e.name), names);
+    expect(find.byTooltip(t.sync.refresh), findsNWidgets(2));
+
+    // Updating one leaves the other alone, and doesn't turn anything on.
+    watched = [
+      _anime('1', 'Attack on Titan', ['Shingeki no Kyojin']),
+      _anime('9', 'Okami', []),
+    ];
+    await tester.tap(find.byTooltip(t.sync.refresh).first);
+    await harness.pumpUntil(() => list().titles.any((e) => e.name == 'Okami'));
+    expect(fetches, ['anilist someone null']);
+    expect(list().counted.map((e) => e.name), [
+      'Elden Ring',
+      'Attack on Titan',
+      'Okami',
+      'Monster',
+      'Frieren',
+    ]);
+    expect(list().counted[1].enabled, isFalse);
+    final before = list();
+    harness.container.invalidate(myListsProvider);
+    expect(list(), before);
+    await harness.pumpUntil(
+      () => harness.read(myListsProvider).pending.isEmpty,
+    );
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reads lists saved before they could be merged', (tester) async {
+    final harness = await mount(tester);
+    await harness
+        .read(miscDataStoreProvider)
+        .put(
+          kMyListsKey,
+          '{"lists":[{"id":1,"name":"Anime","source":{"service":"anilist",'
+          '"user":"Someone","statuses":["completed"],'
+          '"updatedAt":"2026-12-28T20:00:00.000"},"titles":['
+          '{"name":"Mine","tags":["mine"]},'
+          '{"name":"AoT","tags":["aot"],"id":"1","status":"completed"},'
+          '{"name":"Monster","id":"2","status":"planned"}]}],"known":{}}',
+        );
+    harness.container.invalidate(myListsProvider);
+
+    final list = harness.read(myListsProvider).lists.single;
+    expect(list.sources.single.key, 'anilist:someone');
+    expect(list.titles.map((e) => e.source), [
+      null,
+      'anilist:someone',
+      'anilist:someone',
+    ]);
+    expect(list.counted.map((e) => e.name), ['Mine', 'AoT']);
+    await tester.pump(const Duration(seconds: 2));
   });
 }

@@ -13,14 +13,16 @@ import 'title_matcher.dart';
 
 const _kUpdateInterval = Duration(days: 1);
 
+/// A source of a list, by the ID of the list and its own key.
+typedef ListSourceId = (int, String);
+
 class ListUpdates extends Equatable {
   const ListUpdates({this.running = const {}, this.problems = const {}});
 
-  /// Lists that are being updated, by ID.
-  final Set<int> running;
+  final Set<ListSourceId> running;
 
-  /// Why the last update of a list failed.
-  final Map<int, ListProblem> problems;
+  /// Why the last update of a source failed.
+  final Map<ListSourceId, ListProblem> problems;
 
   @override
   List<Object?> get props => [running, problems];
@@ -46,23 +48,32 @@ class ListUpdater extends Notifier<ListUpdates> {
   Future<void> _updateOld() async {
     if (_disposed) return;
     final now = DateTime.now();
-    for (final list in ref.read(myListsProvider).lists) {
-      final source = list.source;
-      if (source == null) continue;
-
+    final sources = [
+      for (final list in ref.read(myListsProvider).lists)
+        for (final source in list.sources) (list.id, source),
+    ];
+    for (final (listId, source) in sources) {
       final age = switch (source.updatedAt) {
         final date? => now.difference(date),
         null => _kUpdateInterval,
       };
       // The clock may have been set back.
-      if (age >= _kUpdateInterval || age.isNegative) await update(list.id);
+      if (age >= _kUpdateInterval || age.isNegative) {
+        await update((listId, source.key));
+      }
       if (_disposed) return;
     }
   }
 
   /// Reads the list again. What was there stays if that fails.
-  Future<void> update(int id) async {
-    final source = ref.read(myListsProvider).byId(id)?.source;
+  Future<void> update(ListSourceId id) async {
+    final (listId, key) = id;
+    final source = ref
+        .read(myListsProvider)
+        .byId(listId)
+        ?.sources
+        .where((e) => e.key == key)
+        .firstOrNull;
     if (source == null || state.running.contains(id)) return;
 
     state = ListUpdates(
@@ -78,7 +89,7 @@ class ListUpdater extends Notifier<ListUpdates> {
       );
       if (_disposed) return;
 
-      await ref.read(myListsProvider.notifier).takeOver(id, source, anime);
+      await ref.read(myListsProvider.notifier).takeOver(listId, key, anime);
     } on ListServiceException catch (e) {
       if (_disposed) return;
       ref.read(loggerProvider).error('My lists', 'Update failed: $e');

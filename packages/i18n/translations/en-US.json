@@ -1217,6 +1217,11 @@
     "add_typed": "Use \"${tag}\"",
     "search": "Search in multi-search",
     "remove": "Remove from list",
+    "compact": "Compact list",
+    "merge": "Merge",
+    "merge_with": "Merge with another list",
+    "merge_title": "Merge ${first} and ${second}",
+    "merge_description": "Everything in ${name} moves into one list, and titles that are in both show once. Connected sites keep updating it. This can't be undone.",
     "empty_list": "Empty list",
     "empty_list_description": "Add titles yourself, or from a file",
     "sync": {
@@ -1244,7 +1249,7 @@
       "just_now": "just now",
       "hours_ago": "${n}h ago",
       "days_ago": "${n}d ago",
-      "none_counted": "No anime here count right now. Change that in the menu at the top.",
+      "none_counted": "No anime here count right now. Change that in the settings above.",
       "failed": "Not updated: ${reason}",
       "problems": {
         "user_not_found": "There is no user with that name",
