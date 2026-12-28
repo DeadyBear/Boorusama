@@ -13,8 +13,6 @@
 
 > [!NOTE]
 > This is a personal fork of [khoadng/Boorusama](https://github.com/khoadng/Boorusama) with extra features, made by [DeadyBear](https://github.com/DeadyBear). It isn't affiliated with or supported by the original project, and the Google Play badge above leads to the original app. All credit for Boorusama goes to its author and contributors.
->
-> The changes are on the [`hide-posts-and-save-on-download`](https://github.com/DeadyBear/Boorusama/tree/hide-posts-and-save-on-download) branch.
 
 ## What this fork adds
 
@@ -46,9 +44,12 @@ Mostly made for and used with Danbooru, Gelbooru and Rule34.
 
 ### Downloads and bookmarks
 - Bookmark and like posts when downloading them. Each can be turned off.
+- Like posts when bookmarking them, if you turn that on.
+- The downloads list is still there after closing the app.
 - Look for a bigger copy of the same picture before downloading from multi-search or Following.
 - Exclude tags and find parts of tags in bookmark search.
 - An image bookmarked on several sites can be listed once.
+- Expired Sankaku bookmark links are renewed.
 
 ### Everything else
 - See original images instead of small thumbnails in Realbooru's list.
@@ -93,7 +94,7 @@ Supported imageboards:
 ### Steps
 1. Clone the repository:
 ```bash
-git clone -b hide-posts-and-save-on-download https://github.com/DeadyBear/Boorusama.git
+git clone https://github.com/DeadyBear/Boorusama.git
 cd Boorusama
 ```
 2. Install dependencies and generate boilerplate code:
@@ -108,7 +109,7 @@ Or build an APK and install it manually:
 ```bash
 ./build.sh apk --flavor dev
 ```
-To let the app check the original project for changes, add it before building:
+The app can check the original project for changes. For that to work, make the original project `origin` before building:
 ```bash
 git remote rename origin fork
 git remote add origin https://github.com/khoadng/Boorusama.git
