@@ -8,8 +8,6 @@ import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
-import '../../boorus/engine/providers.dart';
-import '../../boorus/engine/types.dart';
 import '../../configs/config/types.dart';
 import '../../posts/details/providers.dart';
 import '../../posts/details/types.dart';
@@ -18,6 +16,7 @@ import '../../posts/details_parts/types.dart';
 import '../../posts/details_parts/widgets.dart';
 import '../../posts/hidden/widgets.dart';
 import '../../posts/listing/providers.dart';
+import '../../posts/post/providers.dart';
 import '../../posts/post/types.dart';
 import '../../posts/shares/widgets.dart';
 import '../../tags/tag/providers.dart';
@@ -56,12 +55,10 @@ class _MultiSearchDetailsPageState
     previewUrlOf: (post) => post.thumbnailImageUrl,
   );
 
-  BooruRepository? _repositoryOf(PostCopy copy) => ref
-      .read(booruEngineRegistryProvider)
-      .getRepository(copy.site.auth.booruType);
+  late final _completer = ref.read(postCompleterProvider);
 
   bool _isPartial(PostCopy copy) =>
-      _repositoryOf(copy)?.isPartialPost(copy.site.auth, copy.post) ?? false;
+      _completer.isPartial(copy.site.auth, copy.post);
 
   Future<MultiSearchPost> _complete(MultiSearchPost post) async {
     // Another site may have listed all of it.
@@ -70,9 +67,7 @@ class _MultiSearchDetailsPageState
     }
 
     final copy = post.primary;
-    final full = await _repositoryOf(
-      copy,
-    )!.completePost(copy.site.auth, copy.post);
+    final full = await _completer.complete(copy.site.auth, copy.post);
     final completed = (site: copy.site, post: full);
     post.copies.replace(completed);
 

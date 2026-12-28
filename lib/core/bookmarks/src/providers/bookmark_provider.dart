@@ -132,17 +132,15 @@ class BookmarkNotifier extends AsyncNotifier<BookmarkState> {
   /// Loads what the listing of a site left out, so that the bookmark has the
   /// real file. Leaves out posts that can't be loaded.
   Future<List<Post>> _complete(BooruConfigAuth config, List<Post> posts) async {
-    final repo = ref
-        .read(booruEngineRegistryProvider)
-        .getRepository(config.booruType);
+    final completer = ref.read(postCompleterProvider);
     final completed = <Post>[];
     for (final post in posts) {
-      if (repo == null || !repo.isPartialPost(config, post)) {
+      if (!completer.isPartial(config, post)) {
         completed.add(post);
         continue;
       }
       try {
-        completed.add(await repo.completePost(config, post));
+        completed.add(await completer.complete(config, post));
       } catch (_) {
         // Counted as not added.
       }

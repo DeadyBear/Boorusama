@@ -51,6 +51,7 @@ Mostly made for and used with Danbooru, Gelbooru and Rule34.
 - An image bookmarked on several sites can be listed once.
 
 ### Everything else
+- See original images instead of small thumbnails in Realbooru's list.
 - Edit the tags of posts on Gelbooru and Rule34.
 - Load images only when you ask for them.
 - Actions for all selected posts from the long-press menu.

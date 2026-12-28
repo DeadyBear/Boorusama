@@ -24,8 +24,12 @@ class GridThumbnailMedia extends Equatable {
     this.placeholderUrl,
     this.placeholderAspectRatio,
     this.placeholderFit,
+    this.isUpgraded = false,
   });
 
+  /// Whether [url] is a big image in place of a small thumbnail, which is shown
+  /// until it's loaded.
+  final bool isUpgraded;
   final String url;
   final double? aspectRatio;
   final String? placeholderUrl;
@@ -39,6 +43,7 @@ class GridThumbnailMedia extends Equatable {
     placeholderUrl,
     placeholderAspectRatio,
     placeholderFit,
+    isUpgraded,
   ];
 }
 

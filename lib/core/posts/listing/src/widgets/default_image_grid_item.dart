@@ -15,6 +15,7 @@ import '../../../details/routes.dart';
 import '../../../post/types.dart';
 import '../../../post/widgets.dart';
 import '../../widgets.dart';
+import '../providers/original_thumbnails.dart';
 import '../providers/providers.dart';
 import '../types/grid_thumbnail_url_generator.dart';
 import '../types/image_list_type.dart';
@@ -88,9 +89,13 @@ class DefaultImageGridItem<T extends Post> extends StatelessWidget {
                                     placeholderUrl ?? post.thumbnailImageUrl,
                                 placeholderAspectRatio: post.aspectRatio,
                               )
-                            : gridThumbnailUrlBuilder.resolve(
+                            : ref.watchOriginalThumbnail(
+                                config,
                                 post,
-                                settings: thumbnailSettings,
+                                gridThumbnailUrlBuilder.resolve(
+                                  post,
+                                  settings: thumbnailSettings,
+                                ),
                               );
 
                         return SliverPostGridImageGridItem(
@@ -186,6 +191,8 @@ class _Image<T extends Post> extends ConsumerWidget {
       placeholderUrl: media.placeholderUrl,
       placeholderAspectRatio: media.placeholderAspectRatio,
       placeholderFit: media.placeholderFit,
+      forceLoadPlaceholder: media.isUpgraded,
+      decodeAtLayoutSize: media.isUpgraded,
       imageCacheManager: imageCacheManager,
     );
   }

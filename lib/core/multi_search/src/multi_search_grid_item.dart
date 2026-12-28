@@ -14,6 +14,7 @@ import '../../images/booru_image.dart';
 import '../../posts/listing/providers.dart';
 import '../../posts/listing/types.dart';
 import '../../posts/listing/widgets.dart';
+import '../../posts/post/providers.dart';
 import '../../posts/post/widgets.dart';
 import '../../settings/providers.dart';
 import '../../themes/theme/types.dart';
@@ -38,12 +39,24 @@ class MultiSearchGridItem extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final post = controller.posts[index];
     final auth = post.primary.site.auth;
-    final media = ref
-        .watch(gridThumbnailUrlGeneratorProvider(auth))
-        .resolve(
-          post.primary.post,
-          settings: ref.watch(gridThumbnailSettingsProvider(auth)),
-        );
+    // Another site may have listed a better image.
+    final completer = ref.watch(postCompleterProvider);
+    final shown = [post.primary, ...post.copies.all].firstWhere(
+      (copy) => !completer.isPartial(copy.site.auth, copy.post),
+      orElse: () => post.primary,
+    );
+    final imageAuth = shown.site.auth;
+    final media = ref.watchOriginalThumbnail(
+      imageAuth,
+      shown.post,
+      ref
+          .watch(gridThumbnailUrlGeneratorProvider(imageAuth))
+          .resolve(
+            shown.post,
+            settings: ref.watch(gridThumbnailSettingsProvider(imageAuth)),
+          ),
+      mediaKey: thumbnailKeyOf(post),
+    );
     final (radius, listType) = ref.watch(
       imageListingSettingsProvider.select(
         (value) => (value.imageBorderRadius, value.imageListType),
@@ -91,7 +104,7 @@ class MultiSearchGridItem extends ConsumerWidget {
               image: MediaScope(
                 mediaKey: thumbnailKeyOf(post),
                 child: BooruImage(
-                  config: auth,
+                  config: imageAuth,
                   aspectRatio: media.aspectRatio,
                   imageUrl: media.url,
                   borderRadius: BorderRadius.circular(radius),
@@ -102,6 +115,8 @@ class MultiSearchGridItem extends ConsumerWidget {
                   placeholderUrl: media.placeholderUrl,
                   placeholderAspectRatio: media.placeholderAspectRatio,
                   placeholderFit: media.placeholderFit,
+                  forceLoadPlaceholder: media.isUpgraded,
+                  decodeAtLayoutSize: media.isUpgraded,
                 ),
               ),
             ),

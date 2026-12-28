@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:boorusama/core/bookmarks/providers.dart';
 import 'package:boorusama/core/bookmarks/src/data/bookmark_convert.dart';
 import 'package:boorusama/core/configs/config/types.dart';
+import 'package:boorusama/core/images/booru_image.dart';
+import 'package:boorusama/core/posts/listing/providers.dart';
 
 import '../support/fakes/test_post.dart';
 import 'support/app_flow_finders.dart';
@@ -30,13 +32,15 @@ void main() {
 
   Future<(HeadlessAppHarness, FakeBooruBackend, ApplicationTestStore)> mount(
     WidgetTester tester,
-    void Function(FakeBooruBackend backend) setUp,
-  ) async {
+    void Function(FakeBooruBackend backend) setUp, {
+    bool loadImages = false,
+  }) async {
     late FakeBooruBackend backend;
     late ApplicationTestStore store;
     images.clear();
     final harness = await HeadlessAppHarness.mount(
       tester,
+      loadImages: loadImages,
       additionalOverrides: [
         deterministicImageDioOverride(requests: images),
         deterministicFaviconDioOverride(),
@@ -124,6 +128,57 @@ void main() {
     // The site answers those with a picture of an error.
     expect(images.where((e) => e.contains('e=1000')), isEmpty);
     expect(images.where((e) => e.contains('e=$later')), isNotEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows originals of posts that were listed without them', (
+    tester,
+  ) async {
+    const root = 'https://files.test';
+    TestPost listed(int id) =>
+        TestPost(id: id, thumbnailImageUrl: '$root/thumb$id.jpg');
+    final (harness, backend, _) = await mount(tester, (backend) {
+      backend.posts
+        ..clear()
+        ..addAll([for (var id = 1; id <= 4; id++) listed(id)]);
+      backend.partialPosts.addAll([1, 2, 3]);
+      backend.fullPosts
+        ..['1'] = TestPost(id: 1, originalImageUrl: '$root/1.png')
+        ..['2'] = TestPost(
+          id: 2,
+          originalImageUrl: '$root/2.mp4',
+          format: 'mp4',
+        );
+    }, loadImages: true);
+    await harness.waitForListing(postId: 1);
+    await harness.pumpUntil(
+      () => images.contains('$root/1.png'),
+      description: 'the original image',
+    );
+    await harness.settle();
+
+    // The third can't be loaded, and the fourth was complete.
+    expect(backend.fetchedPosts.toSet(), {'1', '2', '3'});
+    expect(images, isNot(contains('$root/2.mp4')));
+    for (var id = 1; id <= 4; id++) {
+      expect(images, contains('$root/thumb$id.jpg'));
+    }
+
+    String shownUrl(int id) => tester
+        .widget<BooruImage>(
+          find.descendant(
+            of: postTile(id),
+            matching: find.byType(BooruImage),
+          ),
+        )
+        .imageUrl;
+    expect(shownUrl(1), '$root/1.png');
+    expect(shownUrl(2), '$root/thumb2.jpg');
+    expect(shownUrl(3), '$root/thumb3.jpg');
+
+    await harness.read(originalThumbnailsProvider.notifier).set(enabled: false);
+    await harness.settle();
+    expect(shownUrl(1), '$root/thumb1.jpg');
     expect(tester.takeException(), isNull);
   });
 

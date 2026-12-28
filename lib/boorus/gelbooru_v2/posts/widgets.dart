@@ -5,8 +5,6 @@ import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
-import '../../../core/boorus/engine/providers.dart';
-import '../../../core/boorus/engine/types.dart';
 import '../../../core/configs/config/providers.dart';
 import '../../../core/configs/config/types.dart';
 import '../../../core/posts/details/routes.dart';
@@ -14,6 +12,7 @@ import '../../../core/posts/details/types.dart';
 import '../../../core/posts/details/widgets.dart';
 import '../../../core/posts/details_parts/types.dart';
 import '../../../core/posts/details_parts/widgets.dart';
+import '../../../core/posts/post/providers.dart';
 import '../../../core/posts/post/types.dart';
 import '../../../core/router.dart';
 import '../../../core/search/search/routes.dart';
@@ -82,16 +81,13 @@ class _LazyPostDetailsPage extends ConsumerStatefulWidget {
 }
 
 class _LazyPostDetailsPageState extends ConsumerState<_LazyPostDetailsPage> {
-  late final BooruRepository? _repository = ref
-      .read(booruEngineRegistryProvider)
-      .getRepository(widget.config.booruType);
+  late final _completer = ref.read(postCompleterProvider);
 
   late final _feed = LazyPostFeed<GelbooruV2Post>(
     widget.payload.feedOf<GelbooruV2Post>(),
-    needsLoad: (post) =>
-        _repository?.isPartialPost(widget.config, post) ?? false,
+    needsLoad: (post) => _completer.isPartial(widget.config, post),
     load: (post) async =>
-        switch (await _repository?.completePost(widget.config, post)) {
+        switch (await _completer.complete(widget.config, post)) {
           final GelbooruV2Post full => full,
           _ => throw StateError('Post ${post.id} not found'),
         },

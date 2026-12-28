@@ -1289,6 +1289,10 @@
     "again": "Import again",
     "stop": "Stop"
   },
+  "original_thumbnails": {
+    "setting": "Original images in Realbooru's list",
+    "setting_description": "Realbooru only lists small thumbnails. This opens each post on screen to show the original instead, which uses more data. Videos keep their thumbnail."
+  },
   "manual_images": {
     "setting": "Load images only when I ask",
     "setting_description": "Nothing is loaded until you hold a post and tap Load image, or tap Load on an open post. Loaded images stay until you close the app.",
