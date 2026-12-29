@@ -1216,6 +1216,8 @@
     "find_tag": "Find a tag",
     "add_typed": "Use \"${tag}\"",
     "search": "Search in multi-search",
+    "open_on": "Open on ${service}",
+    "find_on": "Find on ${service}",
     "remove": "Remove from list",
     "compact": "Compact list",
     "merge": "Merge",

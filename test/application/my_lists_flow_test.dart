@@ -42,6 +42,7 @@ void main() {
   late List<ListedAnime> watched;
   ListProblem? problem;
   late FakeEmbeddedBrowserSession browser;
+  late RecordingExternalUrlLauncher launcher;
 
   Future<HeadlessAppHarness> mount(WidgetTester tester) async {
     tester.view
@@ -50,6 +51,7 @@ void main() {
     addTearDown(tester.view.reset);
     lookups = [];
     browser = FakeEmbeddedBrowserSession();
+    launcher = RecordingExternalUrlLauncher();
     fetches = [];
     problem = null;
     watched = [
@@ -106,6 +108,7 @@ void main() {
           configs: [b.config, b.configB],
           appFilePicker: TestAppFilePicker(filePath: '/games.csv'),
           fileSystem: files,
+          externalUrlLauncher: launcher,
           embeddedBrowserFactory: FakeEmbeddedBrowserFactory(
             sessions: [browser],
           ),
@@ -357,6 +360,14 @@ void main() {
     expect(find.text('AoT'), findsOneWidget);
     expect(find.text('Monster'), findsNothing);
     expect(find.text(t.sync.updated(time: t.sync.just_now)), findsOneWidget);
+
+    await tester.tap(find.text('AoT'));
+    await harness.settle();
+    await tester.tap(find.text(t.open_on(service: 'AniList')));
+    await harness.settle();
+    expect('${launcher.launched.single.$1}', 'https://anilist.co/anime/1');
+    await tester.tapAt(const Offset(10, 10));
+    await harness.settle();
 
     // They can count too, without reading the list again.
     await tester.tap(find.byTooltip(t.sync.settings(service: 'AniList')));

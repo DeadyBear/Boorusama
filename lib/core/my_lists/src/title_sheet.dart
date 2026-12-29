@@ -8,6 +8,7 @@ import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
+import '../../../foundation/url_launcher.dart';
 import '../../multi_search/routes.dart';
 import '../../tags/tag/types.dart';
 import 'my_lists.dart';
@@ -188,6 +189,21 @@ class _TitleSheetState extends ConsumerState<TitleSheet> {
                     onTap: () => _add(tags, [typed]),
                   ),
                 const Divider(),
+                for (final (:service, :uri, :exact) in pagesOf(title))
+                  ListTile(
+                    leading: const KurumiIcon(KurumiIcons.openExternalArrow),
+                    title: Text(
+                      exact
+                          ? t.open_on(service: service.title)
+                          : t.find_on(service: service.title),
+                    ),
+                    onTap: () => unawaited(
+                      launchExternalUrl(
+                        uri,
+                        launcher: ref.read(externalUrlLauncherProvider),
+                      ),
+                    ),
+                  ),
                 if (tags.isNotEmpty)
                   ListTile(
                     leading: const KurumiIcon(KurumiIcons.searchWeb),

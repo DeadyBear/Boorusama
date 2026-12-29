@@ -90,6 +90,34 @@ class ListTitle extends Equatable {
   ];
 }
 
+/// Where to read about a title: its own page if the site it comes from is
+/// known, and a search for it on AniList otherwise.
+List<({ListService service, Uri uri, bool exact})> pagesOf(ListTitle title) {
+  final service = ListService.byName(title.source?.split(':').first);
+  final id = title.sourceId;
+
+  return [
+    if (service != null && id != null)
+      (
+        service: service,
+        uri: Uri.https(switch (service) {
+          ListService.anilist => 'anilist.co',
+          ListService.mal => 'myanimelist.net',
+        }, '/anime/$id'),
+        exact: true,
+      ),
+    if (service != ListService.anilist || id == null)
+      (
+        service: ListService.anilist,
+        uri: Uri.parse(
+          'https://anilist.co/search/anime'
+          '?search=${Uri.encodeComponent(title.name)}',
+        ),
+        exact: false,
+      ),
+  ];
+}
+
 /// The list of a user on another site.
 class ListSource extends Equatable {
   const ListSource({
