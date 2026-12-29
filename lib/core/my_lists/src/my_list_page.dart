@@ -9,15 +9,17 @@ import 'package:kurumi/material.dart';
 
 // Project imports:
 import 'add_titles_sheet.dart';
+import 'backloggd_page.dart';
 import 'list_source_dialog.dart';
 import 'list_updater.dart';
 import 'my_lists.dart';
 import 'name_dialog.dart';
+import 'routes.dart';
 import 'title_matcher.dart';
 import 'title_names.dart';
 import 'title_sheet.dart';
 
-enum _MenuAction { compact, merge, retry, rename, delete }
+enum _MenuAction { compact, backloggd, merge, retry, rename, delete }
 
 /// The titles of a list and the tags they were matched with.
 class MyListPage extends ConsumerStatefulWidget {
@@ -101,6 +103,11 @@ class _MyListPageState extends ConsumerState<MyListPage> {
     switch (action) {
       case _MenuAction.compact:
         await notifier.setCompact(list.id, compact: !list.compact);
+      case _MenuAction.backloggd:
+        final user = await askBackloggdUser(context, ref);
+        if (user != null && mounted) {
+          goToBackloggdPage(ref, list.id, user: user);
+        }
       case _MenuAction.merge:
         await _merge(list);
       case _MenuAction.retry:
@@ -160,6 +167,10 @@ class _MyListPageState extends ConsumerState<MyListPage> {
                 value: _MenuAction.compact,
                 checked: list.compact,
                 child: Text(t.compact),
+              ),
+              PopupMenuItem(
+                value: _MenuAction.backloggd,
+                child: Text(t.backloggd.add_from),
               ),
               if (ref.read(myListsProvider).lists.length > 1)
                 PopupMenuItem(

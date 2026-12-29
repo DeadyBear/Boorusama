@@ -8,6 +8,8 @@ import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
+import 'backloggd.dart';
+import 'backloggd_page.dart';
 import 'list_service.dart';
 import 'list_source_dialog.dart';
 import 'list_updater.dart';
@@ -36,29 +38,40 @@ class _MyListsPageState extends ConsumerState<MyListsPage> {
 
   Future<void> _create() async {
     final t = context.t.my_lists;
-    // Null inside stands for a list without a site.
-    final choice = await Kurumi.showModalBottomSheet<({ListService? service})>(
+    final choice = await Kurumi.showModalBottomSheet<_NewList>(
       context: context,
       builder: (_) => const _NewListSheet(),
     );
     if (choice == null || !mounted) return;
 
+    final notifier = ref.read(myListsProvider.notifier);
     final int? id;
-    if (choice.service case final service?) {
-      id = await showListSourceDialog(context, service: service);
-    } else {
-      final name = await showListNameDialog(
-        context,
-        title: t.new_list,
-        action: t.create,
-      );
-      if (name == null || !mounted) return;
-      id = (await ref.read(myListsProvider.notifier).create(name)).id;
+    String? backloggdUser;
+    switch (choice) {
+      case _FromService(:final service):
+        id = await showListSourceDialog(context, service: service);
+      case _FromBackloggd():
+        backloggdUser = await askBackloggdUser(context, ref);
+        if (backloggdUser == null) return;
+        id = (await notifier.create(kBackloggd)).id;
+      case _Empty():
+        final name = await showListNameDialog(
+          context,
+          title: t.new_list,
+          action: t.create,
+        );
+        if (name == null || !mounted) return;
+        id = (await notifier.create(name)).id;
     }
     if (id == null || !mounted) return;
 
     await ref.read(myListsFilterProvider.notifier).select(id, selected: true);
-    if (mounted) goToMyListPage(ref, id);
+    if (!mounted) return;
+
+    goToMyListPage(ref, id);
+    if (backloggdUser != null) {
+      goToBackloggdPage(ref, id, user: backloggdUser);
+    }
   }
 
   @override
@@ -116,6 +129,24 @@ class _MyListsPageState extends ConsumerState<MyListsPage> {
   }
 }
 
+sealed class _NewList {
+  const _NewList();
+}
+
+class _Empty extends _NewList {
+  const _Empty();
+}
+
+class _FromBackloggd extends _NewList {
+  const _FromBackloggd();
+}
+
+class _FromService extends _NewList {
+  const _FromService(this.service);
+
+  final ListService service;
+}
+
 class _NewListSheet extends StatelessWidget {
   const _NewListSheet();
 
@@ -134,15 +165,21 @@ class _NewListSheet extends StatelessWidget {
               leading: const KurumiIcon(KurumiIcons.edit),
               title: Text(t.empty_list),
               subtitle: Text(t.empty_list_description),
-              onTap: () => Navigator.of(context).pop((service: null)),
+              onTap: () => Navigator.of(context).pop(const _Empty()),
             ),
             for (final service in ListService.values)
               ListTile(
                 leading: const KurumiIcon(KurumiIcons.refresh),
                 title: Text(t.sync.from(service: service.title)),
                 subtitle: Text(t.sync.from_description),
-                onTap: () => Navigator.of(context).pop((service: service)),
+                onTap: () => Navigator.of(context).pop(_FromService(service)),
               ),
+            ListTile(
+              leading: const KurumiIcon(KurumiIcons.searchWeb),
+              title: Text(t.backloggd.from),
+              subtitle: Text(t.backloggd.from_description),
+              onTap: () => Navigator.of(context).pop(const _FromBackloggd()),
+            ),
             const SizedBox(height: 16),
           ],
         ),

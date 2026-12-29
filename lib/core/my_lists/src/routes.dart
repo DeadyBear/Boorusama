@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Project imports:
 import '../../router.dart';
+import 'backloggd_page.dart';
 import 'my_list_page.dart';
 import 'my_lists_page.dart';
 
@@ -22,6 +23,18 @@ final myListsRoutes = GoRoute(
         builder: (_, state) =>
             MyListPage(id: int.tryParse(state.pathParameters['id'] ?? '') ?? 0),
       ),
+      routes: [
+        GoRoute(
+          path: 'backloggd',
+          name: '$_kMyListsPath/:id/backloggd',
+          pageBuilder: genericMobilePageBuilder(
+            builder: (_, state) => BackloggdPage(
+              listId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
+              user: state.uri.queryParameters['user'] ?? '',
+            ),
+          ),
+        ),
+      ],
     ),
   ],
 );
@@ -32,4 +45,13 @@ void goToMyListsPage(WidgetRef ref) {
 
 void goToMyListPage(WidgetRef ref, int id) {
   ref.router.push('$_kMyListsPath/$id');
+}
+
+void goToBackloggdPage(WidgetRef ref, int listId, {required String user}) {
+  ref.router.push(
+    Uri(
+      path: '$_kMyListsPath/$listId/backloggd',
+      queryParameters: {'user': user},
+    ).toString(),
+  );
 }

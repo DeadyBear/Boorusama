@@ -9,6 +9,7 @@ Future<String?> showListNameDialog(
   required String action,
   String initialName = '',
   String? description,
+  String? label,
 }) => showDialog<String>(
   context: context,
   builder: (_) => _NameDialog(
@@ -16,6 +17,7 @@ Future<String?> showListNameDialog(
     action: action,
     initialName: initialName,
     description: description,
+    label: label,
   ),
 );
 
@@ -25,12 +27,16 @@ class _NameDialog extends StatefulWidget {
     required this.action,
     required this.initialName,
     required this.description,
+    required this.label,
   });
 
   final String title;
   final String action;
   final String initialName;
   final String? description;
+
+  /// What to call the field, if it isn't for the name of a list.
+  final String? label;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -54,11 +60,14 @@ class _NameDialogState extends State<_NameDialog> {
     controller: _text,
     // The description is easier to read without the keyboard.
     autofocus: widget.description == null,
-    textCapitalization: TextCapitalization.sentences,
+    autocorrect: widget.label == null,
+    textCapitalization: widget.label == null
+        ? TextCapitalization.sentences
+        : TextCapitalization.none,
     onSubmitted: (_) => _submit(),
     decoration: InputDecoration(
-      labelText: context.t.my_lists.name,
-      hintText: context.t.my_lists.name_hint,
+      labelText: widget.label ?? context.t.my_lists.name,
+      hintText: widget.label == null ? context.t.my_lists.name_hint : null,
     ),
   );
 

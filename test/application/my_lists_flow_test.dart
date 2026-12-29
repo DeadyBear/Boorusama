@@ -1,3 +1,6 @@
+// Dart imports:
+import 'dart:convert';
+
 // Package imports:
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kurumi/material.dart';
@@ -6,10 +9,13 @@ import 'package:kurumi/material.dart';
 import 'package:boorusama/core/cache/providers.dart';
 import 'package:boorusama/core/multi_search/src/multi_search_grid_item.dart';
 import 'package:boorusama/core/my_lists/providers.dart';
+import 'package:boorusama/core/my_lists/src/backloggd.dart';
+import 'package:boorusama/core/my_lists/src/backloggd_page.dart';
 import 'package:boorusama/core/my_lists/src/my_list_page.dart';
 import 'package:boorusama/core/my_lists/widgets.dart';
 import 'package:boorusama/core/router.dart';
 
+import '../support/fake_embedded_browser.dart';
 import '../support/fakes/memory_app_file_system.dart';
 import '../support/fakes/test_platform_services.dart';
 import 'support/app_flow_finders.dart';
@@ -35,6 +41,7 @@ void main() {
   late List<String> fetches;
   late List<ListedAnime> watched;
   ListProblem? problem;
+  late FakeEmbeddedBrowserSession browser;
 
   Future<HeadlessAppHarness> mount(WidgetTester tester) async {
     tester.view
@@ -42,6 +49,7 @@ void main() {
       ..devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     lookups = [];
+    browser = FakeEmbeddedBrowserSession();
     fetches = [];
     problem = null;
     watched = [
@@ -98,6 +106,9 @@ void main() {
           configs: [b.config, b.configB],
           appFilePicker: TestAppFilePicker(filePath: '/games.csv'),
           fileSystem: files,
+          embeddedBrowserFactory: FakeEmbeddedBrowserFactory(
+            sessions: [browser],
+          ),
         );
       },
       additionalOverrides: [
@@ -578,5 +589,74 @@ void main() {
     ]);
     expect(list.counted.map((e) => e.name), ['Mine', 'Lost OVA', 'AoT']);
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('adds the games of a page on Backloggd', (tester) async {
+    final harness = await mount(tester);
+    final t = appStrings(tester).my_lists;
+    void show(String url, List<String> games) {
+      browser
+        ..current = Uri.parse(url)
+        ..javascriptResults[kBackloggdGamesScript] = jsonEncode(
+          jsonEncode(games),
+        );
+    }
+
+    GoRouter.of(tester.element(postGrid().first)).push('/my_lists').ignore();
+    await harness.pumpUntilFound(find.text(t.new_list));
+    await harness.settle();
+    await tester.tap(find.text(t.new_list));
+    await harness.settle();
+    await tester.tap(find.text(t.backloggd.from));
+    await harness.settle();
+    await tester.enterText(find.byType(TextField).last, 'some one');
+    await harness.settle();
+    await tester.tap(find.text(t.backloggd.open));
+    await harness.pumpUntilFound(find.byType(BackloggdPage));
+    await harness.pumpUntil(() => browser.loadedUris.isNotEmpty);
+    expect(
+      '${browser.loadedUris.single}',
+      'https://backloggd.com/u/some%20one/games/',
+    );
+    await harness.pumpUntilFound(find.text(t.backloggd.no_games));
+
+    // Changes without a new load are noticed too.
+    show('https://backloggd.com/u/a/games/', ['Elden Ring', 'elden ring']);
+    await harness.pumpUntilFound(find.text(t.backloggd.add(n: 1)));
+    expect(harness.read(myListsProvider).lists.single.titles, isEmpty);
+    await tester.tap(find.text(t.backloggd.add(n: 1)));
+    await harness.pumpUntilFound(find.text(t.backloggd.all_added));
+
+    show('https://www.backloggd.com/u/a/games?page=2', [
+      'Elden Ring',
+      'Monster',
+    ]);
+    await harness.pumpUntilFound(find.text(t.backloggd.add(n: 1)));
+    await tester.tap(find.text(t.backloggd.add(n: 1)));
+    await harness.pumpUntilFound(find.text(t.backloggd.all_added));
+
+    // Other sites aren't read.
+    show('https://example.com/games/', ['Okami']);
+    await harness.pumpUntilFound(find.text(t.backloggd.no_games));
+
+    await harness.pumpUntil(
+      () => harness.read(myListsProvider).pending.isEmpty,
+    );
+    final list = harness.read(myListsProvider).lists.single;
+    expect(list.name, 'Backloggd');
+    expect(
+      {for (final e in list.titles) e.name: e.tags},
+      {
+        'Elden Ring': ['elden_ring'],
+        'Monster': <String>[],
+      },
+    );
+    expect(harness.read(backloggdUserProvider), 'some one');
+
+    Navigator.of(tester.element(find.byType(BackloggdPage))).pop();
+    await harness.settle();
+    expect(find.byType(MyListPage), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    expect(tester.takeException(), isNull);
   });
 }

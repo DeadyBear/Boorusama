@@ -1222,6 +1222,20 @@
     "merge_with": "Merge with another list",
     "merge_title": "Merge ${first} and ${second}",
     "merge_description": "Everything in ${name} moves into one list, and titles that are in both show once. Connected sites keep updating it. This can't be undone.",
+    "backloggd": {
+      "from": "From Backloggd",
+      "from_description": "Open your games there and add them page by page",
+      "add_from": "Add games from Backloggd",
+      "description": "Your games open here in the app. Nothing is added until you tap the button.",
+      "open": "Open",
+      "steps": "Open the games you want, such as only the played ones, and add them. Then go to the next page.",
+      "no_games": "No games on this page",
+      "all_added": "All games here are in the list",
+      "add": {
+        "one": "Add 1 game",
+        "other": "Add $n games"
+      }
+    },
     "empty_list": "Empty list",
     "empty_list_description": "Add titles yourself, or from a file",
     "sync": {
