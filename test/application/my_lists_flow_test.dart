@@ -716,4 +716,56 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('imports tags as a new list, and into one', (tester) async {
+    final harness = await mount(tester);
+    final t = appStrings(tester).my_lists;
+    GoRouter.of(tester.element(postGrid().first)).push('/my_lists').ignore();
+    await harness.pumpUntilFound(find.byTooltip(t.import_list));
+    await harness.settle();
+
+    // Titles aren't tags.
+    await files.writeString('/games.csv', 'Attack on Titan\nElden Ring');
+    await tester.tap(find.byTooltip(t.import_list));
+    await harness.settle();
+    expect(find.text(t.no_tags), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+
+    await files.writeString(
+      '/games.csv',
+      '-Elden_Ring -monster_(manga) -kiss_x_sis -kissxsis '
+          '-ani_(xai) -ani_(studio) -elden_ring',
+    );
+    await tester.tap(find.byTooltip(t.import_list));
+    await harness.settle();
+    expect(find.text(t.import_description(n: 6)), findsOneWidget);
+    await tester.tap(find.text(t.create));
+    await harness.pumpUntilFound(find.byType(MyListPage));
+    await harness.settle();
+    MyList list() => harness.read(myListsProvider).lists.single;
+    Map<String, List<String>?> tags() => {
+      for (final title in list().titles) title.name: title.tags,
+    };
+    expect(list().name, 'games');
+    expect(tags(), {
+      'elden ring': ['elden_ring'],
+      'monster (manga)': ['monster_(manga)'],
+      'kiss x sis': ['kiss_x_sis', 'kissxsis'],
+      'ani (xai)': ['ani_(xai)'],
+      'ani studio': ['ani_(studio)'],
+    });
+    // The tags are known, so nobody asks.
+    expect(lookups, isEmpty);
+    expect(harness.read(myListsFilterProvider).selected, {1});
+
+    await files.writeString('/games.csv', 'elden_ring\nnaruto\nkiss_x_sis!');
+    await tester.tap(find.byTooltip(t.import_tags));
+    await harness.settle();
+    expect(find.text(t.imported(n: 2)), findsOneWidget);
+    expect(tags()['naruto'], ['naruto']);
+    expect(tags()['kiss x sis'], ['kiss_x_sis', 'kissxsis', 'kiss_x_sis!']);
+    expect(tags()['elden ring'], ['elden_ring']);
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
 }

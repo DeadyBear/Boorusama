@@ -1219,6 +1219,18 @@
     "open_on": "Open on ${service}",
     "find_on": "Find on ${service}",
     "remove": "Remove from list",
+    "import_list": "Import a list",
+    "import_tags": "Import tags",
+    "import_description": {
+      "one": "1 tag was found in the file. It becomes a new list.",
+      "other": "$n tags were found in the file. They become a new list."
+    },
+    "imported": {
+      "zero": "All of these tags are in the list already",
+      "one": "Added 1 tag",
+      "other": "Added $n tags"
+    },
+    "no_tags": "No tags found. The file needs tags like -elden_ring -naruto, or one per line.",
     "export_tags": "Export tags",
     "exported": "Saved ${file}",
     "export_failed": "The file couldn't be saved there. Try another folder.",

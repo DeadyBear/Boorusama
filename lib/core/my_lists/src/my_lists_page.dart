@@ -10,6 +10,7 @@ import 'package:kurumi/material.dart';
 // Project imports:
 import 'backloggd.dart';
 import 'backloggd_page.dart';
+import 'list_importer.dart';
 import 'list_service.dart';
 import 'list_source_dialog.dart';
 import 'list_updater.dart';
@@ -74,6 +75,27 @@ class _MyListsPageState extends ConsumerState<MyListsPage> {
     }
   }
 
+  Future<void> _import() async {
+    final file = await pickTagList(context, ref);
+    if (file == null || !mounted) return;
+
+    final t = context.t.my_lists;
+    final name = await showListNameDialog(
+      context,
+      title: t.import_list,
+      description: t.import_description(n: file.tags.length),
+      action: t.create,
+      initialName: file.name,
+    );
+    if (name == null || !mounted) return;
+
+    final notifier = ref.read(myListsProvider.notifier);
+    final id = (await notifier.create(name)).id;
+    await notifier.importTags(id, file.tags);
+    await ref.read(myListsFilterProvider.notifier).select(id, selected: true);
+    if (mounted) goToMyListPage(ref, id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t.my_lists;
@@ -84,7 +106,16 @@ class _MyListsPageState extends ConsumerState<MyListsPage> {
     final style = Theme.of(context).textTheme.bodySmall;
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.title)),
+      appBar: AppBar(
+        title: Text(t.title),
+        actions: [
+          IconButton(
+            tooltip: t.import_list,
+            onPressed: () => unawaited(_import()),
+            icon: const KurumiIcon(KurumiIcons.folder),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         // The theme's circle is too narrow for the text.
         shape: const StadiumBorder(),

@@ -12,6 +12,7 @@ import '../../../foundation/picker.dart';
 import 'add_titles_sheet.dart';
 import 'backloggd_page.dart';
 import 'list_exporter.dart';
+import 'list_importer.dart';
 import 'list_source_dialog.dart';
 import 'list_updater.dart';
 import 'my_lists.dart';
@@ -96,6 +97,20 @@ class _MyListPageState extends ConsumerState<MyListPage> {
 
     await filter.select(other.id, selected: false);
     await filter.select(list.id, selected: true);
+  }
+
+  Future<void> _import(MyList list) async {
+    final file = await pickTagList(context, ref);
+    if (file == null || !mounted) return;
+
+    final added = await ref
+        .read(myListsProvider.notifier)
+        .importTags(list.id, file.tags);
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.t.my_lists.imported(n: added))),
+    );
   }
 
   Future<void> _export(MyList list) => pickDirectoryPathToastOnError(
@@ -184,6 +199,11 @@ class _MyListPageState extends ConsumerState<MyListPage> {
       appBar: AppBar(
         title: Text(list.name),
         actions: [
+          IconButton(
+            tooltip: t.import_tags,
+            onPressed: () => unawaited(_import(list)),
+            icon: const KurumiIcon(KurumiIcons.folder),
+          ),
           IconButton(
             tooltip: t.export_tags,
             onPressed: excludedTagsOf(list).isEmpty

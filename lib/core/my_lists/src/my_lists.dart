@@ -304,6 +304,52 @@ class MyListsNotifier extends Notifier<MyLists> {
     return added.length;
   }
 
+  /// Adds a title for every tag the list doesn't have yet, without looking
+  /// anything up, and returns how many tags are new.
+  Future<int> importTags(int id, Iterable<String> tags) async {
+    final list = state.byId(id);
+    if (list == null) return 0;
+
+    final known = {for (final title in list.counted) ...?title.tags};
+    final titles = {for (final title in list.counted) title.key: title};
+    final changed = <String, List<String>>{};
+    final added = <String, ListTitle>{};
+    var count = 0;
+    for (final tag in tags) {
+      if (!known.add(tag)) continue;
+      count++;
+
+      var name = tag.replaceAll('_', ' ').trim();
+      // Two things with the same name, such as `catherine_(game)` and a
+      // character, stay apart.
+      final same = added[titleKey(name)] ?? titles[titleKey(name)];
+      if (same?.tags?.isNotEmpty ?? false) {
+        name = name.replaceAll(RegExp('[()]'), '');
+      }
+      final key = titleKey(name);
+      if (added[key] case final title?) {
+        added[key] = title.copyWith(tags: [...?title.tags, tag]);
+      } else if (titles[key] case final title?) {
+        changed[key] = [...?changed[key] ?? title.tags, tag];
+      } else {
+        added[key] = ListTitle(name, tags: [tag]);
+      }
+    }
+    if (count > 0) {
+      await _update(
+        id,
+        (list) => list.copyWith(
+          titles: _sorted([
+            for (final title in list.titles)
+              title.copyWith(tags: changed[title.key]),
+            ...added.values,
+          ], list.sources),
+        ),
+      );
+    }
+    return count;
+  }
+
   Future<void> setCompact(int id, {required bool compact}) =>
       _update(id, (list) => list.copyWith(compact: compact));
 
