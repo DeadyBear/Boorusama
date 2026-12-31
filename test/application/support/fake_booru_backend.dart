@@ -313,6 +313,10 @@ final class FakeBooruBackend {
   /// Finds the tags of a name. Null if the site can't.
   Future<List<FoundTag>> Function(String name)? findTags;
 
+  /// Finds the characters of a series.
+  Future<List<FoundTag>> Function(String tag) findCharacters = (_) async =>
+      const [];
+
   /// Pictures the site finds behind links to other sites.
   var linkedImages = <String>[];
 
@@ -728,6 +732,13 @@ final class _FakeBooruRepository extends BooruRepositoryDefault {
     BooruConfigAuth config,
     String name,
   ) => backend.findTags!(name);
+
+  @override
+  Future<List<FoundTag>> findCharacters(
+    Ref ref,
+    BooruConfigAuth config,
+    String tag,
+  ) => backend.findCharacters(tag);
 
   @override
   bool? canSearchByImage(BooruConfigAuth config) =>

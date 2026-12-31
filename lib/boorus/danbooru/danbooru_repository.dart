@@ -75,6 +75,24 @@ import 'text_markup/providers.dart';
 /// https://danbooru.donmai.us/wiki_pages/howto:tag
 const _kCopyrightCategory = '3';
 
+const _kMaxCharacters = 200;
+
+/// Characters that belong to a series. Others are drawn with it at times, such
+/// as in crossovers: most of their posts, and of those of the series, are
+/// without the other.
+List<FoundTag> charactersOf(RelatedTagDto related) => [
+  for (final item in related.relatedTags ?? const <TagDetailDto>[])
+    if (item.tag?.name case final name?
+        when (item.overlapCoefficient ?? 1) >= 0.3 ||
+            (item.frequency ?? 0) >= 0.05)
+      (
+        name: name,
+        alias: null,
+        isSeries: false,
+        postCount: item.tag?.postCount ?? 0,
+      ),
+];
+
 class DanbooruRepository extends BooruRepositoryDefault {
   const DanbooruRepository({
     required this.ref,
@@ -179,6 +197,22 @@ class DanbooruRepository extends BooruRepositoryDefault {
           ),
     ];
   }
+
+  @override
+  Future<List<FoundTag>> findCharacters(
+    Ref ref,
+    BooruConfigAuth config,
+    String tag,
+  ) async => charactersOf(
+    await ref
+        .read(danbooruClientProvider(config))
+        .getRelatedTag(
+          query: tag,
+          category: TagCategory.character,
+          order: RelatedType.frequency,
+          limit: _kMaxCharacters,
+        ),
+  );
 
   @override
   Future<List<ImageMatch>> searchByImage(

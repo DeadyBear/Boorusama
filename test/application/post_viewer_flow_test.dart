@@ -13,6 +13,7 @@ import 'package:boorusama/core/errors/error.dart';
 import 'package:boorusama/core/home/src/pages/entry_page.dart';
 import 'package:boorusama/core/search/search/widgets.dart';
 import 'package:boorusama/core/multi_search/widgets.dart';
+import 'package:boorusama/core/my_lists/providers.dart';
 import 'package:boorusama/core/tags/tag/widgets.dart';
 import 'package:boorusama/core/posts/details/src/widgets/page_turn_indicator.dart';
 import 'package:boorusama/core/posts/details/src/widgets/post_feed_load_status.dart';
@@ -1588,6 +1589,36 @@ void main() {
     await flow.harness.settle();
     await tester.longPress(tag);
     await tester.pump();
+    await flow.harness.pumpUntilFound(find.text(t.search_multi));
+    await flow.harness.settle();
+
+    // It can go in a list too.
+    final lists = appStrings(tester).my_lists;
+    final notifier = flow.harness.read(myListsProvider.notifier);
+    await notifier.create('Colors');
+    await tester.tap(find.text(lists.add_tag));
+    await flow.harness.pumpUntilFound(find.text('Colors'));
+    await flow.harness.settle();
+    await tester.tap(find.text('Colors'));
+    await flow.harness.settle();
+    expect(find.text(lists.has_tag), findsOneWidget);
+    expect(
+      flow.harness.read(myListsProvider).lists.single.titles.single.tags,
+      ['blue_hair'],
+    );
+    await tester.tap(find.text(lists.favorites.characters));
+    await flow.harness.settle();
+    expect(
+      flow.harness
+          .read(listFavoritesProvider)[FavoriteKind.characters]!
+          .single
+          .tag,
+      'blue_hair',
+    );
+    await tester.tapAt(const Offset(10, 10));
+    await flow.harness.settle();
+
+    await tester.longPress(tag);
     await flow.harness.pumpUntilFound(find.text(t.search_multi));
     await flow.harness.settle();
     await tester.tap(find.text(t.search_multi));

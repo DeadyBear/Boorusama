@@ -10,6 +10,8 @@ import 'package:kurumi/material.dart';
 // Project imports:
 import 'backloggd.dart';
 import 'backloggd_page.dart';
+import 'favorite_widgets.dart';
+import 'list_favorites.dart';
 import 'list_importer.dart';
 import 'list_service.dart';
 import 'list_source_dialog.dart';
@@ -154,6 +156,7 @@ class _MyListsPageState extends ConsumerState<MyListsPage> {
               trailing: const KurumiIcon(KurumiIcons.chevronRight),
               onTap: () => goToMyListPage(ref, list.id),
             ),
+          for (final kind in FavoriteKind.values) FavoriteSection(kind: kind),
         ],
       ),
     );

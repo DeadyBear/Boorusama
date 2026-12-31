@@ -88,6 +88,14 @@ abstract class BooruRepository {
   /// can't be asked.
   Future<List<FoundTag>> findTags(Ref ref, BooruConfigAuth config, String name);
 
+  /// Characters of the series with this tag, the most drawn ones first. Works
+  /// where [canFindTags] is true.
+  Future<List<FoundTag>> findCharacters(
+    Ref ref,
+    BooruConfigAuth config,
+    String tag,
+  );
+
   Future<bool> canAddToFavorites(Ref ref, BooruConfigAuth config);
 
   /// Watches whether the post is a favorite. Null while that isn't known.

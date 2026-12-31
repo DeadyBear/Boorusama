@@ -9,6 +9,7 @@ import '../../../../../foundation/clipboard.dart';
 import '../../../../blacklists/providers.dart';
 import '../../../../following/widgets.dart';
 import '../../../../multi_search/routes.dart';
+import '../../../../my_lists/widgets.dart';
 import '../../../../search/search/routes.dart';
 
 class GeneralTagContextMenu extends ConsumerWidget
@@ -45,7 +46,13 @@ class GeneralTagContextMenu extends ConsumerWidget
           onTap: () =>
               goToMultiSearchPage(ref, query: tag.replaceAll(' ', '_')),
         ),
-        if (isArtist) FollowTagContextMenuTile(tag: tag),
+        if (isArtist)
+          FollowTagContextMenuTile(tag: tag)
+        else
+          KurumiContextMenuTile(
+            title: context.t.my_lists.add_tag,
+            onTap: () => showAddTagSheet(context, tag),
+          ),
         ?favoriteItemBuilder?.call(context, ref),
         KurumiContextMenuTile(
           title: context.t.tags.actions.add_to_blacklist_global,

@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 // Project imports:
 import '../../router.dart';
 import 'backloggd_page.dart';
+import 'list_favorites.dart';
 import 'my_list_page.dart';
 import 'my_lists_page.dart';
+import 'title_characters_page.dart';
 
 const _kMyListsPath = '/my_lists';
 
@@ -16,6 +18,19 @@ final myListsRoutes = GoRoute(
     builder: (_, _) => const MyListsPage(),
   ),
   routes: [
+    // Has to come before the lists, or it would be taken for one.
+    GoRoute(
+      path: 'characters',
+      name: '$_kMyListsPath/characters',
+      pageBuilder: genericMobilePageBuilder(
+        builder: (_, state) => TitleCharactersPage(
+          title: ListFavorite(
+            name: state.uri.queryParameters['name'] ?? '',
+            tag: state.uri.queryParameters['tag'] ?? '',
+          ),
+        ),
+      ),
+    ),
     GoRoute(
       path: ':id',
       name: '$_kMyListsPath/:id',
@@ -52,6 +67,15 @@ void goToBackloggdPage(WidgetRef ref, int listId, {required String user}) {
     Uri(
       path: '$_kMyListsPath/$listId/backloggd',
       queryParameters: {'user': user},
+    ).toString(),
+  );
+}
+
+void goToTitleCharactersPage(WidgetRef ref, ListFavorite title) {
+  ref.router.push(
+    Uri(
+      path: '$_kMyListsPath/characters',
+      queryParameters: {'name': title.name, 'tag': title.tag},
     ).toString(),
   );
 }

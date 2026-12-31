@@ -1219,6 +1219,27 @@
     "open_on": "Open on ${service}",
     "find_on": "Find on ${service}",
     "remove": "Remove from list",
+    "add_tag": "Add to a list",
+    "has_tag": "Already in this list",
+    "characters": {
+      "title": "Characters",
+      "find": "Find a character",
+      "posts": "${n} posts",
+      "none": "No characters were found for this title",
+      "failed": "The characters couldn't be loaded",
+      "no_site": "Add a Danbooru profile to see the characters of a title."
+    },
+    "favorites": {
+      "titles": "Favorite titles",
+      "characters": "Favorite characters",
+      "no_titles": "Tap the star on a title to keep it here",
+      "no_characters": "Open a title's characters and tap the star on one to keep it here",
+      "add": "Add to favorites",
+      "remove": "Remove from favorites",
+      "removed": "Removed ${name}",
+      "undo": "Undo",
+      "show_more": "Show ${n} more"
+    },
     "import_list": "Import a list",
     "import_tags": "Import tags",
     "import_description": {

@@ -76,6 +76,13 @@ void main() {
     await lists.setEnabled(2, {'eldenring'}, enabled: false);
     await lists.removeTitle(2, 'monster');
     await lists.setCompact(2, compact: true);
+    await old
+        .read(listFavoritesProvider.notifier)
+        .set(
+          FavoriteKind.characters,
+          ListFavorite.character('saber_(fate)'),
+          isFavorite: true,
+        );
     final filter = old.read(myListsFilterProvider.notifier);
     await filter.select(2, selected: true);
     await filter.setEnabled(enabled: true);
@@ -119,6 +126,10 @@ void main() {
     expect(fresh.read(myListsProvider).lists, hasLength(2));
     expect(fresh.read(myListsProvider).known['monster'], ['monster_(manga)']);
     expect(fresh.read(myListsFilterProvider), old.read(myListsFilterProvider));
+    expect(
+      fresh.read(listFavoritesProvider)[FavoriteKind.characters]!.single.tag,
+      'saber_(fate)',
+    );
     expect(fresh.read(malClientIdProvider), isNull);
   });
 }

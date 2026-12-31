@@ -92,6 +92,13 @@ abstract class BooruRepositoryDefault implements BooruRepository {
   ) async => const [];
 
   @override
+  Future<List<FoundTag>> findCharacters(
+    Ref ref,
+    BooruConfigAuth config,
+    String tag,
+  ) async => const [];
+
+  @override
   bool? canSearchByImage(BooruConfigAuth config) => null;
 
   @override

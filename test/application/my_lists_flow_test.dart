@@ -11,10 +11,12 @@ import 'package:kurumi/material.dart';
 // Project imports:
 import 'package:boorusama/core/cache/providers.dart';
 import 'package:boorusama/core/multi_search/src/multi_search_grid_item.dart';
+import 'package:boorusama/core/multi_search/widgets.dart';
 import 'package:boorusama/core/my_lists/providers.dart';
 import 'package:boorusama/core/my_lists/src/backloggd.dart';
 import 'package:boorusama/core/my_lists/src/backloggd_page.dart';
 import 'package:boorusama/core/my_lists/src/my_list_page.dart';
+import 'package:boorusama/core/my_lists/src/title_characters_page.dart';
 import 'package:boorusama/core/my_lists/widgets.dart';
 import 'package:boorusama/core/router.dart';
 
@@ -765,6 +767,84 @@ void main() {
     expect(tags()['naruto'], ['naruto']);
     expect(tags()['kiss x sis'], ['kiss_x_sis', 'kissxsis', 'kiss_x_sis!']);
     expect(tags()['elden ring'], ['elden_ring']);
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows the characters of a title, and keeps favorites', (
+    tester,
+  ) async {
+    final harness = await mount(tester);
+    final t = appStrings(tester).my_lists;
+    await addList(harness, 'Anime', ['Attack on Titan']);
+    final asked = <String>[];
+    var offline = true;
+    backend.findCharacters = (tag) async {
+      asked.add(tag);
+      if (offline) throw Exception('offline');
+      return [
+        for (final name in ['mikasa_ackerman', 'levi_(shingeki_no_kyojin)'])
+          (name: name, alias: null, isSeries: false, postCount: 1200),
+      ];
+    };
+    GoRouter.of(tester.element(postGrid().first)).push('/my_lists/1').ignore();
+    await harness.pumpUntilFound(find.byType(MyListPage));
+    await harness.settle();
+    await tester.tap(find.text('Attack on Titan'));
+    await harness.settle();
+    await tester.tap(find.byTooltip(t.favorites.add));
+    await harness.settle();
+    await tester.tap(find.text(t.characters.title));
+    await harness.pumpUntilFound(find.text(t.characters.failed));
+    await harness.settle();
+    offline = false;
+    await tester.tap(find.text(appStrings(tester).generic.action.retry));
+    await harness.pumpUntilFound(find.text('mikasa ackerman'));
+    await harness.settle();
+    expect(asked, ['shingeki_no_kyojin', 'shingeki_no_kyojin']);
+    expect(find.text(t.characters.posts(n: '1.2K')), findsNWidgets(2));
+
+    await tester.enterText(find.byType(TextField).last, 'levi');
+    await harness.settle();
+    expect(find.text('mikasa ackerman'), findsNothing);
+    await tester.tap(find.byTooltip(t.favorites.add));
+    await harness.settle();
+
+    // Both are on the first page, and stay without the list.
+    final navigator = Navigator.of(
+      tester.element(find.byType(TitleCharactersPage)),
+    );
+    navigator
+      ..pop()
+      ..pop();
+    await harness.settle();
+    await harness.read(myListsProvider.notifier).delete(1);
+    GoRouter.of(tester.element(postGrid().first)).push('/my_lists').ignore();
+    await harness.pumpUntilFound(find.text(t.favorites.titles));
+    await harness.settle();
+    expect(find.widgetWithText(InputChip, 'Attack on Titan'), findsOneWidget);
+    const levi = 'levi (shingeki no kyojin)';
+    final chip = find.widgetWithText(InputChip, levi);
+    expect(chip, findsOneWidget);
+    harness.container.invalidate(listFavoritesProvider);
+    await harness.settle();
+    expect(chip, findsOneWidget);
+
+    // Removing can be undone.
+    tester.widget<InputChip>(chip).onDeleted!();
+    await harness.settle();
+    expect(chip, findsNothing);
+    await tester.tap(find.text(t.favorites.undo));
+    await harness.settle();
+    expect(chip, findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+
+    await tester.tap(chip);
+    await harness.pumpUntilFound(find.byType(MultiSearchPage));
+    expect(
+      tester.widget<MultiSearchPage>(find.byType(MultiSearchPage)).initialQuery,
+      'levi_(shingeki_no_kyojin)',
+    );
     await tester.pump(const Duration(seconds: 6));
     expect(tester.takeException(), isNull);
   });

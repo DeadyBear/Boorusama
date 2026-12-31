@@ -11,7 +11,10 @@ import 'package:kurumi/material.dart';
 import '../../../foundation/url_launcher.dart';
 import '../../multi_search/routes.dart';
 import '../../tags/tag/types.dart';
+import 'favorite_widgets.dart';
+import 'list_favorites.dart';
 import 'my_lists.dart';
+import 'routes.dart';
 import 'title_matcher.dart';
 import 'title_names.dart';
 
@@ -119,6 +122,9 @@ class _TitleSheetState extends ConsumerState<TitleSheet> {
     if (title == null) return const SizedBox.shrink();
 
     final tags = title.tags ?? const <String>[];
+    final favorite = tags.isEmpty
+        ? null
+        : ListFavorite(name: title.name, tag: tags.first);
     final typed = normalizeTag(_text.text);
     final found = (_found ?? const <FoundTag>[]).take(_kMaxFound);
 
@@ -143,7 +149,30 @@ class _TitleSheetState extends ConsumerState<TitleSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 8,
                     children: [
-                      Text(title.name, style: theme.textTheme.titleLarge),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title.name,
+                              style: theme.textTheme.titleLarge,
+                            ),
+                          ),
+                          if (favorite != null)
+                            FavoriteStarButton(
+                              kind: FavoriteKind.titles,
+                              favorite: favorite,
+                            ),
+                        ],
+                      ),
+                      if (favorite != null)
+                        FilledButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            goToTitleCharactersPage(ref, favorite);
+                          },
+                          icon: const KurumiIcon(KurumiIcons.person),
+                          label: Text(t.characters.title),
+                        ),
                       Text(
                         t.tags_description,
                         style: theme.textTheme.bodySmall,

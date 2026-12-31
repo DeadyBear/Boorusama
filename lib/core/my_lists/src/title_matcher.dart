@@ -33,6 +33,19 @@ final tagLookupProvider = Provider<TagLookup?>((ref) {
   return null;
 });
 
+/// Finds the characters of a series on the same site as [tagLookupProvider].
+final characterLookupProvider = Provider<TagLookup?>((ref) {
+  final registry = ref.watch(booruEngineRegistryProvider);
+
+  for (final site in ref.watch(booruConfigProvider)) {
+    final repo = registry.getRepository(site.auth.booruType);
+    if (repo != null && repo.canFindTags) {
+      return (tag) => repo.findCharacters(ref, site.auth, tag);
+    }
+  }
+  return null;
+});
+
 enum TitleMatchStatus { idle, running, failed, noSite }
 
 typedef TitleMatchProgress = ({TitleMatchStatus status, int done, int total});
