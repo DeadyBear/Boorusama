@@ -12,6 +12,7 @@ import 'package:boorusama/core/image_search/providers.dart';
 import 'package:boorusama/core/multi_search/providers.dart';
 import 'package:boorusama/core/multi_search/types.dart';
 import 'package:boorusama/core/multi_search/widgets.dart';
+import 'package:boorusama/core/my_lists/providers.dart';
 import 'package:boorusama/core/save_everywhere/providers.dart';
 import 'package:boorusama/foundation/filesystem.dart';
 import 'package:boorusama/foundation/info/package_info.dart';
@@ -49,6 +50,35 @@ void main() {
     await old.read(disabledBlacklistTagsProvider.notifier).disable(['cat']);
     await old.read(followingSettingsProvider.notifier).markSeen({'a.test': 5});
     await old.read(sauceNaoKeyProvider.notifier).save('private');
+    await old.read(malClientIdProvider.notifier).save('private');
+
+    final lists = old.read(myListsProvider.notifier);
+    await lists.create(
+      'Anime',
+      source: const ListSource(
+        service: ListService.mal,
+        user: 'someone',
+        statuses: {AnimeStatus.completed},
+      ),
+    );
+    await lists.takeOver(1, 'mal:someone', [
+      (
+        id: '1',
+        name: 'Attack on Titan',
+        otherNames: const ['進撃の巨人'],
+        status: AnimeStatus.completed,
+      ),
+    ]);
+    await lists.create('Games');
+    await lists.addTitles(2, ['Elden Ring', 'Monster']);
+    await lists.setTags('eldenring', ['elden_ring']);
+    await lists.setTags('monster', ['monster_(manga)']);
+    await lists.setEnabled(2, {'eldenring'}, enabled: false);
+    await lists.removeTitle(2, 'monster');
+    await lists.setCompact(2, compact: true);
+    final filter = old.read(myListsFilterProvider.notifier);
+    await filter.select(2, selected: true);
+    await filter.setEnabled(enabled: true);
 
     final response = await old
         .read(choicesBackupSourceProvider)
@@ -63,6 +93,8 @@ void main() {
     // Read before, so it has to notice.
     expect(fresh.read(disabledBlacklistTagsProvider), isEmpty);
     expect(fresh.read(saveEverywhereSettingsProvider), isNull);
+    expect(fresh.read(myListsProvider).lists, isEmpty);
+    expect(fresh.read(myListsFilterProvider).enabled, isFalse);
     final import = await fresh
         .read(choicesBackupSourceProvider)
         .capabilities
@@ -82,5 +114,11 @@ void main() {
     );
     expect(fresh.read(disabledBlacklistTagsProvider), {'cat'});
     expect(fresh.read(followingSettingsProvider).seen, {'a.test': 5});
+    // With tags, switches, sources, and the tags of removed titles.
+    expect(fresh.read(myListsProvider), old.read(myListsProvider));
+    expect(fresh.read(myListsProvider).lists, hasLength(2));
+    expect(fresh.read(myListsProvider).known['monster'], ['monster_(manga)']);
+    expect(fresh.read(myListsFilterProvider), old.read(myListsFilterProvider));
+    expect(fresh.read(malClientIdProvider), isNull);
   });
 }

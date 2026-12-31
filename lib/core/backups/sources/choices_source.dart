@@ -29,7 +29,8 @@ const kChoicesBackupVersion = 1;
 
 /// Choices that are saved apart from the settings, and who reads them.
 ///
-/// The SauceNAO key is left out on purpose, as backups may be shared.
+/// The SauceNAO key and the MyAnimeList client ID are left out on purpose, as
+/// backups may be shared.
 final Map<String, ProviderOrFamily> _choices = {
   kMultiSearchSitesKey: multiSearchSitesProvider,
   kMultiSearchBlacklistsKey: multiSearchBlacklistChoicesProvider,
@@ -84,7 +85,7 @@ class ChoicesBackupSource extends JsonBackupSource<Map<String, String>> {
       );
 
   @override
-  String get displayName => 'Multi-search and following choices';
+  String get displayName => 'My lists, multi-search and following';
 
   @override
   Widget buildTile(BuildContext context) => DefaultBackupTile(
