@@ -1,6 +1,9 @@
 // Dart imports:
 import 'dart:convert';
 
+// Flutter imports:
+import 'package:flutter/services.dart';
+
 // Package imports:
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kurumi/material.dart';
@@ -106,7 +109,10 @@ void main() {
         };
         return b.createRuntime(
           configs: [b.config, b.configB],
-          appFilePicker: TestAppFilePicker(filePath: '/games.csv'),
+          appFilePicker: TestAppFilePicker(
+            filePath: '/games.csv',
+            directoryPath: '/out',
+          ),
           fileSystem: files,
           externalUrlLauncher: launcher,
           embeddedBrowserFactory: FakeEmbeddedBrowserFactory(
@@ -668,6 +674,46 @@ void main() {
     await harness.settle();
     expect(find.byType(MyListPage), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('exports the tags of a list to leave them out', (tester) async {
+    const channel = MethodChannel('flutter.baseflow.com/permissions/methods');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'checkPermissionStatus' ? 1 : null,
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final harness = await mount(tester);
+    final t = appStrings(tester).my_lists;
+    await addList(harness, 'My: anime/games!', [
+      'Elden Ring',
+      'Attack on Titan',
+      'Attack on Titan Season 2',
+      'Monster',
+      'Okami',
+    ]);
+    final notifier = harness.read(myListsProvider.notifier);
+    await notifier.setTags('okami', ['okami']);
+    await notifier.setEnabled(1, {'okami'}, enabled: false);
+    await files.createDirectory('/out');
+
+    GoRouter.of(tester.element(postGrid().first)).push('/my_lists/1').ignore();
+    await harness.pumpUntilFound(find.byType(MyListPage));
+    await harness.settle();
+    await tester.tap(find.byTooltip(t.export_tags));
+    await harness.settle();
+
+    // Each once, without those that are off or have no tag.
+    final file = (await files.listDirectory('/out')).single.path;
+    expect(file, matches(r'^/out/My_anime_games_tags_[\d.]+\.txt$'));
+    expect(
+      await files.readString(file),
+      '-elden_ring -shingeki_no_kyojin -attack_on_titan',
+    );
+    expect(find.textContaining('My_anime_games_tags_'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
     expect(tester.takeException(), isNull);
   });
 }

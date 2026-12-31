@@ -8,8 +8,10 @@ import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
+import '../../../foundation/picker.dart';
 import 'add_titles_sheet.dart';
 import 'backloggd_page.dart';
+import 'list_exporter.dart';
 import 'list_source_dialog.dart';
 import 'list_updater.dart';
 import 'my_lists.dart';
@@ -96,6 +98,28 @@ class _MyListPageState extends ConsumerState<MyListPage> {
     await filter.select(list.id, selected: true);
   }
 
+  Future<void> _export(MyList list) => pickDirectoryPathToastOnError(
+    context: context,
+    picker: ref.read(appFilePickerProvider),
+    onPick: (path) => unawaited(_exportTo(list, path)),
+  );
+
+  Future<void> _exportTo(MyList list, String path) async {
+    final t = context.t.my_lists;
+    String message;
+    try {
+      final file = await ref.read(listExporterProvider).export(list, path);
+      message = t.exported(file: file);
+    } catch (_) {
+      message = t.export_failed;
+    }
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _onMenu(_MenuAction action, MyList list) async {
     final t = context.t.my_lists;
     final notifier = ref.read(myListsProvider.notifier);
@@ -160,6 +184,13 @@ class _MyListPageState extends ConsumerState<MyListPage> {
       appBar: AppBar(
         title: Text(list.name),
         actions: [
+          IconButton(
+            tooltip: t.export_tags,
+            onPressed: excludedTagsOf(list).isEmpty
+                ? null
+                : () => unawaited(_export(list)),
+            icon: const KurumiIcon(KurumiIcons.save),
+          ),
           PopupMenuButton<_MenuAction>(
             onSelected: (action) => unawaited(_onMenu(action, list)),
             itemBuilder: (_) => [
