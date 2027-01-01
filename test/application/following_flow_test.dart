@@ -14,6 +14,7 @@ import 'package:boorusama/core/configs/config/types.dart';
 import 'package:boorusama/core/following/providers.dart';
 import 'package:boorusama/core/following/widgets.dart';
 import 'package:boorusama/core/multi_search/widgets.dart';
+import 'package:boorusama/core/my_lists/providers.dart';
 import 'package:boorusama/core/posts/listing/widgets.dart';
 import 'package:boorusama/core/router.dart';
 import 'package:boorusama/core/search/local/widgets.dart';
@@ -358,6 +359,66 @@ void main() {
     expect(tester.widget<EditableText>(field).controller.text, '-other ');
     expect(find.byType(FollowingSuggestions), findsNothing);
     expect(tiles, findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('lists new posts of favorite titles and characters', (
+    tester,
+  ) async {
+    const b = FakeBooruBackend.siteUrlB;
+    final harness = await mount(tester, followed: ['some_artist']);
+    final t = appStrings(tester);
+    void page(String query, List<(int, String)> posts) =>
+        fake.enqueuePostSuccess(
+          siteUrl: b,
+          query: query,
+          page: 1,
+          result: testPostResult([
+            for (final (id, tag) in posts)
+              TestPost(id: id, tags: {tag}, originalImageUrl: '$b$id.jpg'),
+          ]),
+        );
+    page('( mikasa ~ naruto_(series) )', [
+      (52, 'mikasa'),
+      (51, 'naruto_(series)'),
+    ]);
+    page('mikasa', [(52, 'mikasa')]);
+
+    Future<void> open() async {
+      GoRouter.of(
+        tester.element(postGrid().first),
+      ).push('/following/favorites').ignore();
+      await harness.pumpUntilFound(find.byType(FollowingPage));
+      await harness.settle();
+    }
+
+    await open();
+    expect(find.text(t.following.favorites.empty), findsOneWidget);
+    final favorites = harness.read(listFavoritesProvider.notifier);
+    await favorites.set(
+      FavoriteKind.titles,
+      const ListFavorite(name: 'Naruto', tag: 'naruto_(series)'),
+      isFavorite: true,
+    );
+    await favorites.set(
+      FavoriteKind.characters,
+      ListFavorite.character('mikasa'),
+      isFavorite: true,
+    );
+    await harness.pumpUntil(() => tiles.evaluate().length == 2);
+    await harness.settle();
+    expect(find.widgetWithText(FilterChip, 'Naruto'), findsOneWidget);
+
+    // The feed of artists doesn't take these for seen.
+    final settings = harness.read(followingSettingsProvider);
+    expect(settings.seen, isEmpty);
+    expect(settings.seenFavorites.values, [52]);
+    harness.container.invalidate(followingSettingsProvider);
+    expect(harness.read(followingSettingsProvider), settings);
+
+    await tester.tap(find.widgetWithText(FilterChip, 'mikasa'));
+    await harness.pumpUntil(() => tiles.evaluate().length == 1);
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
   });

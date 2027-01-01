@@ -8,6 +8,7 @@ import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
+import '../../following/routes.dart';
 import 'backloggd.dart';
 import 'backloggd_page.dart';
 import 'favorite_widgets.dart';
@@ -157,6 +158,19 @@ class _MyListsPageState extends ConsumerState<MyListsPage> {
               onTap: () => goToMyListPage(ref, list.id),
             ),
           for (final kind in FavoriteKind.values) FavoriteSection(kind: kind),
+          if (ref.watch(
+            listFavoritesProvider.select(
+              (e) => e.values.any((e) => e.isNotEmpty),
+            ),
+          ))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: FilledButton.tonalIcon(
+                onPressed: () => goToFavoritesFeedPage(ref),
+                icon: const KurumiIcon(KurumiIcons.star),
+                label: Text(context.t.following.favorites.title),
+              ),
+            ),
         ],
       ),
     );

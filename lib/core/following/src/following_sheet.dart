@@ -13,20 +13,25 @@ import '../../configs/config/types.dart';
 import '../../configs/manage/providers.dart';
 import '../../multi_search/types.dart';
 import '../../search/search/routes.dart';
+import 'feed_kind.dart';
 import 'follow_actions.dart';
 import 'followed_artists.dart';
 import 'following_settings.dart';
 
-Future<void> showFollowingSheet(BuildContext context) =>
-    Kurumi.showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const FollowingSheet(),
-    );
+Future<void> showFollowingSheet(
+  BuildContext context, {
+  FeedKind kind = FeedKind.artists,
+}) => Kurumi.showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  builder: (_) => FollowingSheet(kind: kind),
+);
 
 /// The followed artists, and the sites their posts come from.
 class FollowingSheet extends ConsumerWidget {
-  const FollowingSheet({super.key});
+  const FollowingSheet({this.kind = FeedKind.artists, super.key});
+
+  final FeedKind kind;
 
   void _add(BuildContext context, WidgetRef ref) {
     void follow(String tag) {
@@ -93,30 +98,33 @@ class FollowingSheet extends ConsumerWidget {
                         .setSite(site, enabled: value ?? false),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Text(
-                  t.artists(n: artists.length),
-                  style: theme.textTheme.titleLarge,
-                ),
-              ),
-              ListTile(
-                leading: const KurumiIcon(KurumiIcons.add),
-                title: Text(t.add),
-                onTap: () => _add(context, ref),
-              ),
-              for (final artist in artists)
-                ListTile(
-                  title: Text(artist.name.replaceAll('_', ' ')),
-                  trailing: TextButton(
-                    onPressed: () => unawaited(
-                      ref.read(followedArtistsProvider.notifier).unfollow({
-                        artist.name,
-                      }),
-                    ),
-                    child: Text(t.unfollow_short),
+              // Favorites are chosen with their stars.
+              if (kind == FeedKind.artists) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Text(
+                    t.artists(n: artists.length),
+                    style: theme.textTheme.titleLarge,
                   ),
                 ),
+                ListTile(
+                  leading: const KurumiIcon(KurumiIcons.add),
+                  title: Text(t.add),
+                  onTap: () => _add(context, ref),
+                ),
+                for (final artist in artists)
+                  ListTile(
+                    title: Text(artist.name.replaceAll('_', ' ')),
+                    trailing: TextButton(
+                      onPressed: () => unawaited(
+                        ref.read(followedArtistsProvider.notifier).unfollow({
+                          artist.name,
+                        }),
+                      ),
+                      child: Text(t.unfollow_short),
+                    ),
+                  ),
+              ],
             ],
           ),
         ),

@@ -1331,6 +1331,13 @@
     "slow_site": "Slower, as it takes more searches",
     "new_posts": "${n} new since your last visit",
     "new_badge": "New",
+    "favorites": {
+      "title": "New from favorites",
+      "all": "All",
+      "hint": "Search favorites and tags",
+      "favorite": "Favorite",
+      "empty": "Star titles and characters in My lists to see their new posts here."
+    },
     "search": {
       "hint": "Search artists and tags",
       "status": "${found} of ${loaded} loaded posts match",

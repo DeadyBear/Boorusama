@@ -20,6 +20,7 @@ import '../../search/selected_tags/types.dart';
 import '../../search/local/types.dart';
 import '../../tags/autocompletes/providers.dart';
 import '../../tags/autocompletes/types.dart';
+import 'feed_kind.dart';
 import 'followed_artists.dart';
 import 'following_query.dart';
 import 'following_session.dart';
@@ -28,7 +29,11 @@ const kFollowingFeedKey = 'following_feed';
 const _kLookupPause = Duration(milliseconds: 500);
 
 class FollowingSettings extends Equatable {
-  const FollowingSettings({this.sites = const {}, this.seen = const {}});
+  const FollowingSettings({
+    this.sites = const {},
+    this.seen = const {},
+    this.seenFavorites = const {},
+  });
 
   /// The user's choices by profile ID. The others have a default.
   final Map<String, bool> sites;
@@ -36,8 +41,16 @@ class FollowingSettings extends Equatable {
   /// The newest post of each site when the feed was last opened.
   final Map<String, int> seen;
 
+  /// The same for the feed of favorites.
+  final Map<String, int> seenFavorites;
+
+  Map<String, int> seenIn(FeedKind kind) => switch (kind) {
+    FeedKind.artists => seen,
+    FeedKind.favorites => seenFavorites,
+  };
+
   @override
-  List<Object?> get props => [sites, seen];
+  List<Object?> get props => [sites, seen, seenFavorites];
 }
 
 final followingSettingsProvider =
@@ -54,11 +67,19 @@ class FollowingSettingsNotifier extends Notifier<FollowingSettings> {
     FollowingSettings(
       sites: {...state.sites, '${site.id}': enabled},
       seen: state.seen,
+      seenFavorites: state.seenFavorites,
     ),
   );
 
-  Future<void> markSeen(Map<String, int> newest) => _save(
-    FollowingSettings(sites: state.sites, seen: {...state.seen, ...newest}),
+  Future<void> markSeen(FeedKind kind, Map<String, int> newest) => _save(
+    FollowingSettings(
+      sites: state.sites,
+      seen: {...state.seen, if (kind == FeedKind.artists) ...newest},
+      seenFavorites: {
+        ...state.seenFavorites,
+        if (kind == FeedKind.favorites) ...newest,
+      },
+    ),
   );
 
   Future<void> _save(FollowingSettings settings) {
@@ -67,7 +88,11 @@ class FollowingSettingsNotifier extends Notifier<FollowingSettings> {
         .read(miscDataStoreProvider)
         .put(
           kFollowingFeedKey,
-          jsonEncode({'sites': settings.sites, 'seen': settings.seen}),
+          jsonEncode({
+            'sites': settings.sites,
+            'seen': settings.seen,
+            'seenFavorites': settings.seenFavorites,
+          }),
         );
   }
 
@@ -77,18 +102,17 @@ class FollowingSettingsNotifier extends Notifier<FollowingSettings> {
     try {
       return switch (jsonDecode(value)) {
         {
-          'sites': final Map<String, dynamic> sites,
-          'seen': final Map<String, dynamic> seen,
-        } =>
+              'sites': final Map<String, dynamic> sites,
+              'seen': final Map<String, dynamic> seen,
+            } &&
+            final Map<String, dynamic> json =>
           FollowingSettings(
             sites: {
               for (final MapEntry(:key, :value) in sites.entries)
                 if (value is bool) key: value,
             },
-            seen: {
-              for (final MapEntry(:key, :value) in seen.entries)
-                if (value is int) key: value,
-            },
+            seen: _decodeSeen(seen),
+            seenFavorites: _decodeSeen(json['seenFavorites']),
           ),
         _ => const FollowingSettings(),
       };
@@ -97,6 +121,12 @@ class FollowingSettingsNotifier extends Notifier<FollowingSettings> {
     }
   }
 }
+
+Map<String, int> _decodeSeen(Object? json) => {
+  if (json is Map<String, dynamic>)
+    for (final MapEntry(:key, :value) in json.entries)
+      if (value is int) key: value,
+};
 
 /// Sites the feed is made of. By default those that find many artists with one
 /// search. Gelbooru also has what is posted on Danbooru.
@@ -195,6 +225,7 @@ FollowingSession createFollowingSession(
   WidgetRef ref,
   List<FollowedArtist> artists, {
   required bool isWholeFeed,
+  FeedKind kind = FeedKind.artists,
   TagMatcher? matcher,
 }) {
   final settings = ref.read(followingSettingsProvider);
@@ -230,8 +261,10 @@ FollowingSession createFollowingSession(
         ),
     ],
     actionSites: ref.read(multiSearchSitesProvider),
-    seen: settings.seen,
-    onSeen: isWholeFeed ? settingsNotifier.markSeen : null,
+    seen: settings.seenIn(kind),
+    onSeen: isWholeFeed
+        ? (newest) => settingsNotifier.markSeen(kind, newest)
+        : null,
     fetcher: (site, artists, page) => ref
         .read(postRepoProvider(site.search))
         .getPostsFromController(_tagsFor(ref, site, artists), page),

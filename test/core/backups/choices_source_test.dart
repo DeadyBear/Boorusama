@@ -48,7 +48,10 @@ void main() {
         .read(saveEverywhereSettingsProvider.notifier)
         .save(const SaveEverywhereSettings(automatic: true, siteIds: {2}));
     await old.read(disabledBlacklistTagsProvider.notifier).disable(['cat']);
-    await old.read(followingSettingsProvider.notifier).markSeen({'a.test': 5});
+    await old.read(followingSettingsProvider.notifier).markSeen(
+      FeedKind.artists,
+      {'a.test': 5},
+    );
     await old.read(sauceNaoKeyProvider.notifier).save('private');
     await old.read(malClientIdProvider.notifier).save('private');
 

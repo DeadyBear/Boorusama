@@ -10,8 +10,10 @@ import 'package:kurumi/material.dart';
 
 // Project imports:
 import '../../multi_search/widgets.dart';
+import '../../my_lists/routes.dart';
 import '../../search/local/types.dart';
 import '../../search/local/widgets.dart';
+import 'feed_kind.dart';
 import 'followed_artists.dart';
 import 'following_session.dart';
 import 'following_settings.dart';
@@ -19,9 +21,11 @@ import 'following_sheet.dart';
 import 'following_suggestions.dart';
 import 'routes.dart';
 
-/// New posts of the followed artists.
+/// New posts of the followed artists, or of the user's favorites.
 class FollowingPage extends ConsumerStatefulWidget {
-  const FollowingPage({super.key});
+  const FollowingPage({this.kind = FeedKind.artists, super.key});
+
+  final FeedKind kind;
 
   @override
   ConsumerState<FollowingPage> createState() => _FollowingPageState();
@@ -41,7 +45,9 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
   void initState() {
     super.initState();
     _session = _createSession();
-    unawaited(ref.read(artistNameResolverProvider).resolve());
+    if (widget.kind == FeedKind.artists) {
+      unawaited(ref.read(artistNameResolverProvider).resolve());
+    }
   }
 
   @override
@@ -61,7 +67,7 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
   }
 
   FollowingSession? _createSession() {
-    final all = ref.read(followedArtistsProvider);
+    final all = ref.read(feedMembersProvider(widget.kind));
     if (!all.any((e) => e.name == _selected)) _selected = null;
     final artists = [
       for (final artist in all)
@@ -74,6 +80,7 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
     return createFollowingSession(
       ref,
       artists,
+      kind: widget.kind,
       isWholeFeed: _selected == null,
       // Another artist or site doesn't end the search.
       matcher: _session?.matcher,
@@ -118,7 +125,7 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
     ref
       ..listen(
         // Names found in the meantime are used the next time.
-        followedArtistsProvider.select(
+        feedMembersProvider(widget.kind).select(
           (artists) => names.hash([for (final e in artists) e.name]),
         ),
         (_, _) => _onChanged(),
@@ -132,25 +139,29 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
       });
     final t = context.t.following;
     final session = _session;
-    final artists = ref.watch(followedArtistsProvider);
+    final artists = ref.watch(feedMembersProvider(widget.kind));
+    final isFavorites = widget.kind == FeedKind.favorites;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(t.title),
+        title: Text(isFavorites ? t.favorites.title : t.title),
         actions: [
-          IconButton(
-            tooltip: t.suggestions.title,
-            onPressed: () => goToSuggestedArtistsPage(ref),
-            icon: const KurumiIcon(KurumiIcons.star),
-          ),
+          if (!isFavorites)
+            IconButton(
+              tooltip: t.suggestions.title,
+              onPressed: () => goToSuggestedArtistsPage(ref),
+              icon: const KurumiIcon(KurumiIcons.star),
+            ),
           IconButton(
             tooltip: context.t.multi_search.blacklists.title,
             onPressed: () => unawaited(showMultiSearchBlacklistSheet(context)),
             icon: const KurumiIcon(KurumiIcons.blacklist),
           ),
           IconButton(
-            tooltip: t.manage,
-            onPressed: () => unawaited(showFollowingSheet(context)),
+            tooltip: isFavorites ? t.sites : t.manage,
+            onPressed: () => unawaited(
+              showFollowingSheet(context, kind: widget.kind),
+            ),
             icon: const KurumiIcon(KurumiIcons.options),
           ),
         ],
@@ -160,10 +171,11 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
           if (session != null)
             LocalSearchBar(
               controller: _search,
-              hintText: t.search.hint,
+              hintText: isFavorites ? t.favorites.hint : t.search.hint,
               onSearch: () => _session?.search(_search.text),
               suggestionsBuilder: (context, close) => FollowingSuggestions(
                 controller: _search,
+                kind: widget.kind,
                 artists: artists,
                 posts: session.posts,
                 onArtist: (artist) {
@@ -190,7 +202,13 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: FilterChip(
                       showCheckmark: false,
-                      label: Text(artist?.replaceAll('_', ' ') ?? t.everyone),
+                      label: Text(
+                        artist == null
+                            ? (isFavorites ? t.favorites.all : t.everyone)
+                            : ref.watch(
+                                feedMemberNameProvider((widget.kind, artist)),
+                              ),
+                      ),
                       selected: _selected == artist,
                       onSelected: (_) => _select(artist),
                     ),
@@ -202,11 +220,23 @@ class _FollowingPageState extends ConsumerState<FollowingPage> {
           Expanded(
             child: session == null
                 ? _Empty(
-                    text: artists.isEmpty ? t.empty : t.no_sites,
-                    action: artists.isEmpty ? t.suggestions.title : t.manage,
-                    onPressed: () => artists.isEmpty
-                        ? goToSuggestedArtistsPage(ref)
-                        : unawaited(showFollowingSheet(context)),
+                    text: artists.isNotEmpty
+                        ? t.no_sites
+                        : isFavorites
+                        ? t.favorites.empty
+                        : t.empty,
+                    action: artists.isNotEmpty
+                        ? (isFavorites ? t.sites : t.manage)
+                        : isFavorites
+                        ? context.t.my_lists.title
+                        : t.suggestions.title,
+                    onPressed: () => artists.isNotEmpty
+                        ? unawaited(
+                            showFollowingSheet(context, kind: widget.kind),
+                          )
+                        : isFavorites
+                        ? goToMyListsPage(ref)
+                        : goToSuggestedArtistsPage(ref),
                   )
                 : MultiSearchResults(
                     key: ObjectKey(session),

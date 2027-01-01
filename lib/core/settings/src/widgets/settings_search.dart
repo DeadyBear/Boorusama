@@ -283,6 +283,12 @@ List<SettingsSearchItem> settingsSearchItems(
       (_, ref) => goToFollowingPage(ref),
     ),
     elsewhere(
+      context.t.following.favorites.title,
+      context.t.my_lists.title,
+      'feed characters titles newest following',
+      (_, ref) => goToFavoritesFeedPage(ref),
+    ),
+    elsewhere(
       context.t.my_lists.title,
       t.settings,
       'anime games watched played filter only titles import',
