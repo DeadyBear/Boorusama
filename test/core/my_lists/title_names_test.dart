@@ -123,6 +123,42 @@ void main() {
     expect(tagsNamed('Another', [_tag('another_world')]), isEmpty);
   });
 
+  test('tells songs from games and anime', () {
+    final blur = [_tag('blur_(band)', postCount: 900)];
+    expect(tagsNamed('Blur', blur), isEmpty);
+    final mafia = [
+      _tag('mafia_(vocaloid)', postCount: 900),
+      _tag('mafia_(series)', postCount: 5),
+    ];
+    expect(tagsNamed('Mafia', mafia), ['mafia_(series)']);
+    expect(tagsNamed('Mafia', mafia, isMusic: true), ['mafia_(vocaloid)']);
+    // A writer is fine for a well-known series.
+    expect(
+      tagsNamed('Overlord', [_tag('overlord_(maruyama)', postCount: 5000)]),
+      [
+        'overlord_(maruyama)',
+      ],
+    );
+    expect(
+      tagsNamed('Overlord', [_tag('overlord_(nobody)', postCount: 9)]),
+      isEmpty,
+    );
+    expect(tagsNamed('Modern Warfare', [_tag('modern_warfare_(2019)')]), [
+      'modern_warfare_(2019)',
+    ]);
+  });
+
+  test('drops songs that were found before', () {
+    expect(withoutSongs('Blur', ['blur_(band)', 'ブラー']), isNull);
+    expect(withoutSongs('Mafia', ['mafia', 'mafia_(vocaloid)']), ['mafia']);
+    // Imported by the user.
+    expect(withoutSongs('blur (band)', ['blur_(band)']), ['blur_(band)']);
+    expect(withoutSongs('blur band', ['blur_(band)']), ['blur_(band)']);
+    expect(withoutSongs('Nier', ['nier_(series)']), ['nier_(series)']);
+    expect(withoutSongs('Lost', []), isEmpty);
+    expect(withoutSongs('Lost', null), isNull);
+  });
+
   test('reads titles from lines and CSV files', () {
     expect(
       parseTitles('1. Frieren\r\n- Elden Ring\n\n86\n• frieren \nSteins;Gate'),

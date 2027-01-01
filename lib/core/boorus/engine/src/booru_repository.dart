@@ -96,6 +96,10 @@ abstract class BooruRepository {
     String tag,
   );
 
+  /// Address of a small, safe picture that shows what a tag stands for. Null if
+  /// there is none. Works where [canFindTags] is true.
+  Future<String?> findPicture(Ref ref, BooruConfigAuth config, String tag);
+
   Future<bool> canAddToFavorites(Ref ref, BooruConfigAuth config);
 
   /// Watches whether the post is a favorite. Null while that isn't known.

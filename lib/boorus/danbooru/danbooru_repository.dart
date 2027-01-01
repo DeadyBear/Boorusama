@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 // Package imports:
 import 'package:booru_clients/danbooru.dart';
+import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:foundation/foundation.dart';
@@ -76,6 +77,27 @@ import 'text_markup/providers.dart';
 const _kCopyrightCategory = '3';
 
 const _kMaxCharacters = 200;
+const _kPicturesToChooseFrom = 20;
+
+/// The best picture of a single character, or of more if there is none.
+String? pictureOf(List<PostDto> posts) {
+  final pictures = [
+    for (final post in posts)
+      if (post.mediaAsset?.variants
+                  ?.firstWhereOrNull((e) => e.type == '360x360')
+                  ?.url ??
+              post.previewFileUrl
+          case final url?)
+        (
+          url: url,
+          isSolo: post.tagStringGeneral?.split(' ').contains('solo') ?? false,
+          score: post.score ?? 0,
+        ),
+  ];
+  final solo = pictures.where((e) => e.isSolo);
+
+  return maxBy(solo.isEmpty ? pictures : solo, (e) => e.score)?.url;
+}
 
 /// Characters that belong to a series. Others are drawn with it at times, such
 /// as in crossovers: most of their posts, and of those of the series, are
@@ -212,6 +234,18 @@ class DanbooruRepository extends BooruRepositoryDefault {
           order: RelatedType.frequency,
           limit: _kMaxCharacters,
         ),
+  );
+
+  @override
+  Future<String?> findPicture(
+    Ref ref,
+    BooruConfigAuth config,
+    String tag,
+  ) async => pictureOf(
+    // Free accounts can search for two tags.
+    await ref
+        .read(danbooruClientProvider(config))
+        .getPosts(tags: [tag, 'rating:general'], limit: _kPicturesToChooseFrom),
   );
 
   @override

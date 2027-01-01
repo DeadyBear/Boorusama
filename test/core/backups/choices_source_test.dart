@@ -67,6 +67,7 @@ void main() {
         name: 'Attack on Titan',
         otherNames: const ['進撃の巨人'],
         status: AnimeStatus.completed,
+        isMusic: false,
       ),
     ]);
     await lists.create('Games');

@@ -9,6 +9,7 @@ import 'package:kurumi/material.dart';
 
 // Project imports:
 import '../../multi_search/routes.dart';
+import 'character_picture.dart';
 import 'list_favorites.dart';
 import 'routes.dart';
 
@@ -122,6 +123,13 @@ class _FavoriteSectionState extends ConsumerState<FavoriteSection> {
                 for (final favorite
                     in hidden > 0 ? favorites.take(_kShown) : favorites)
                   InputChip(
+                    avatar: widget.kind == FavoriteKind.characters
+                        ? CharacterPicture(
+                            key: ValueKey(favorite.tag),
+                            tag: favorite.tag,
+                            size: 24,
+                          )
+                        : null,
                     label: Text(favorite.name),
                     onPressed: () => _open(favorite),
                     onDeleted: () => _remove(favorite),

@@ -10,6 +10,7 @@ import '../../../foundation/platform.dart';
 import '../../bookmarks/providers.dart';
 import '../../cache/providers.dart';
 import '../../following/providers.dart';
+import '../../my_lists/providers.dart';
 import '../../posts/hidden/providers.dart';
 import '../../settings/providers.dart';
 import '../auto/trigger.dart';
@@ -116,6 +117,7 @@ final _hasDataToLoseProvider = Provider.autoDispose<bool>(
   (ref) =>
       ref.watch(followedArtistsProvider).isNotEmpty ||
       ref.watch(hiddenArtistNamesProvider).isNotEmpty ||
+      ref.watch(myListsProvider.select((e) => e.lists.isNotEmpty)) ||
       (ref.watch(bookmarkProvider).valueOrNull?.bookmarks.isNotEmpty ?? false),
 );
 

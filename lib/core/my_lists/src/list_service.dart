@@ -39,6 +39,7 @@ typedef ListedAnime = ({
   String name,
   List<String> otherNames,
   AnimeStatus status,
+  bool isMusic,
 });
 
 enum ListProblem { userNotFound, private, badKey, empty, unavailable }
@@ -118,7 +119,7 @@ query ($user: String) {
     lists {
       entries {
         status
-        media { id title { romaji english native } }
+        media { id format title { romaji english native } }
       }
     }
   }
@@ -158,7 +159,9 @@ List<ListedAnime> parseAniList(Object? json) {
         for (final entry in entries) {
           if (entry case {
             'status': final String status,
-            'media': {'id': final int id, 'title': final Map title},
+            'media':
+                {'id': final int id, 'title': final Map title} &&
+                final Map media,
           }) {
             final names = _namesOf([
               title['english'],
@@ -178,6 +181,7 @@ List<ListedAnime> parseAniList(Object? json) {
                 'PLANNING' => AnimeStatus.planned,
                 _ => AnimeStatus.watching,
               },
+              isMusic: media['format'] == 'MUSIC',
             );
           }
         }
@@ -198,7 +202,7 @@ Future<List<ListedAnime>> _fetchMal(Dio dio, String user, String? key) async {
       'https://api.myanimelist.net/v2/users/${Uri.encodeComponent(user)}'
       '/animelist',
       queryParameters: {
-        'fields': 'list_status,alternative_titles',
+        'fields': 'list_status,alternative_titles,media_type',
         'limit': _kMalPageSize,
         'offset': page * _kMalPageSize,
         'nsfw': true,
@@ -248,6 +252,7 @@ Future<List<ListedAnime>> _fetchMal(Dio dio, String user, String? key) async {
                 'plan_to_watch' => AnimeStatus.planned,
                 _ => AnimeStatus.watching,
               },
+              isMusic: node['media_type'] == 'music',
             ),
       ],
       hasMore: paging['next'] != null,

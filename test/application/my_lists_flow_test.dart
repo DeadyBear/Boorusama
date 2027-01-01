@@ -10,11 +10,13 @@ import 'package:kurumi/material.dart';
 
 // Project imports:
 import 'package:boorusama/core/cache/providers.dart';
+import 'package:boorusama/core/images/booru_image.dart';
 import 'package:boorusama/core/multi_search/src/multi_search_grid_item.dart';
 import 'package:boorusama/core/multi_search/widgets.dart';
 import 'package:boorusama/core/my_lists/providers.dart';
 import 'package:boorusama/core/my_lists/src/backloggd.dart';
 import 'package:boorusama/core/my_lists/src/backloggd_page.dart';
+import 'package:boorusama/core/my_lists/src/character_picture.dart';
 import 'package:boorusama/core/my_lists/src/my_list_page.dart';
 import 'package:boorusama/core/my_lists/src/title_characters_page.dart';
 import 'package:boorusama/core/my_lists/widgets.dart';
@@ -35,7 +37,14 @@ ListedAnime _anime(
   String name,
   List<String> otherNames, [
   AnimeStatus status = AnimeStatus.completed,
-]) => (id: id, name: name, otherNames: otherNames, status: status);
+  bool isMusic = false,
+]) => (
+  id: id,
+  name: name,
+  otherNames: otherNames,
+  status: status,
+  isMusic: isMusic,
+);
 
 const _shared = '0cc175b9c0f1b6a831c399e269772661';
 
@@ -787,6 +796,11 @@ void main() {
           (name: name, alias: null, isSeries: false, postCount: 1200),
       ];
     };
+    final pictures = <String>[];
+    backend.findPicture = (tag) async {
+      pictures.add(tag);
+      return tag.startsWith('levi') ? 'https://a.test/levi.jpg' : null;
+    };
     GoRouter.of(tester.element(postGrid().first)).push('/my_lists/1').ignore();
     await harness.pumpUntilFound(find.byType(MyListPage));
     await harness.settle();
@@ -803,6 +817,13 @@ void main() {
     await harness.settle();
     expect(asked, ['shingeki_no_kyojin', 'shingeki_no_kyojin']);
     expect(find.text(t.characters.posts(n: '1.2K')), findsNWidgets(2));
+
+    await harness.pumpUntil(() => pictures.length == 2);
+    await harness.settle();
+    final picture = find.byWidgetPredicate(
+      (e) => e is BooruImage && e.imageUrl == 'https://a.test/levi.jpg',
+    );
+    expect(picture, findsOneWidget);
 
     await tester.enterText(find.byType(TextField).last, 'levi');
     await harness.settle();
@@ -826,9 +847,14 @@ void main() {
     const levi = 'levi (shingeki no kyojin)';
     final chip = find.widgetWithText(InputChip, levi);
     expect(chip, findsOneWidget);
-    harness.container.invalidate(listFavoritesProvider);
+    // The picture is there again, without asking for it.
+    harness.container
+      ..invalidate(listFavoritesProvider)
+      ..invalidate(characterPicturesProvider);
     await harness.settle();
     expect(chip, findsOneWidget);
+    expect(picture, findsOneWidget);
+    expect(pictures.toSet(), hasLength(pictures.length));
 
     // Removing can be undone.
     tester.widget<InputChip>(chip).onDeleted!();
@@ -847,5 +873,62 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 6));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('looks again for titles that got a song', (tester) async {
+    final harness = await mount(tester);
+    watched = [
+      _anime('1', 'Blur', []),
+      _anime('2', 'Answer', [], AnimeStatus.completed, true),
+      _anime('3', 'Elden Ring', []),
+    ];
+    final now = DateTime.now().toIso8601String();
+    String title(String name, String tag, [String id = '']) =>
+        '{"name":"$name","tags":["$tag"]'
+        '${id.isEmpty ? '' : ',"id":"$id","source":"anilist:a","status":"completed"'}}';
+    await harness
+        .read(miscDataStoreProvider)
+        .put(
+          kMyListsKey,
+          '{"matching":2,"lists":[{"id":1,"name":"Anime","sources":[{'
+          '"service":"anilist","user":"a","statuses":["completed"],'
+          '"updatedAt":"$now"}],"titles":[${[
+            title('Mafia', 'mafia_(vocaloid)'),
+            title('taidada (zutomayo)', 'taidada_(zutomayo)'),
+            title('Blur', 'blur_(band)', '1'),
+            title('Answer', 'answer_(vocaloid)', '2'),
+            title('Elden Ring', 'my_own_tag', '3'),
+          ].join(',')}]}],"known":{"blur":["blur_(band)"],"ico":["ico"]}}',
+        );
+    harness.container.invalidate(myListsProvider);
+    MyLists lists() => harness.read(myListsProvider);
+    Map<String, List<String>?> tags() => {
+      for (final title in lists().lists.single.titles) title.name: title.tags,
+    };
+    expect(lists().known, {
+      'ico': ['ico'],
+    });
+    expect(tags()['Mafia'], isNull);
+    expect(tags()['taidada (zutomayo)'], ['taidada_(zutomayo)']);
+    // It isn't known yet whether these are music.
+    expect(tags()['Blur'], ['blur_(band)']);
+
+    // Updated right away for that, though it's not a day old.
+    await harness.pumpUntilFound(toggle);
+    await harness.pumpUntil(() => fetches.isNotEmpty);
+    await harness.pumpUntil(() => lists().pending.isEmpty);
+    await harness.settle();
+    expect(tags(), {
+      'Mafia': <String>[],
+      'taidada (zutomayo)': ['taidada_(zutomayo)'],
+      'Answer': ['answer_(vocaloid)'],
+      'Blur': <String>[],
+      'Elden Ring': ['my_own_tag'],
+    });
+
+    // Only once.
+    harness.container.invalidate(listUpdaterProvider);
+    await tester.pump(const Duration(seconds: 2));
+    expect(fetches, hasLength(1));
   });
 }

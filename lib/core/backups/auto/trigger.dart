@@ -9,6 +9,8 @@ import '../../../foundation/loggers.dart';
 import '../../settings/providers.dart';
 import '../zip/providers.dart';
 
+const _kResumeInterval = Duration(hours: 1);
+
 final backupTriggerProvider =
     NotifierProvider<BackupTriggerNotifier, BackupTriggerState>(
       BackupTriggerNotifier.new,
@@ -47,6 +49,17 @@ class BackupTriggerNotifier extends Notifier<BackupTriggerState> {
 
   Future<void> triggerOnAppLaunch() async {
     await _performTrigger(isInitialTrigger: true);
+  }
+
+  /// For those who never close the app. A backup that fails isn't tried again
+  /// right away.
+  Future<void> triggerOnResume() async {
+    final last = state.lastTriggerTime;
+    if (!state.hasTriggeredOnce ||
+        (last != null && DateTime.now().difference(last) < _kResumeInterval)) {
+      return;
+    }
+    await _performTrigger(isInitialTrigger: false);
   }
 
   Future<void> _performTrigger({required bool isInitialTrigger}) async {
@@ -97,6 +110,13 @@ class _AutoBackupAppLifecycleState extends ConsumerState<AutoBackupAppLifecycle>
         ref.read(backupTriggerProvider.notifier).triggerOnAppLaunch();
       }
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.onAppLaunch == null) {
+      ref.read(backupTriggerProvider.notifier).triggerOnResume();
+    }
   }
 
   @override

@@ -9,7 +9,11 @@ import 'package:boorusama/core/backups/auto/types.dart';
 import 'package:boorusama/core/backups/reminder/providers.dart';
 import 'package:boorusama/core/bookmarks/providers.dart';
 import 'package:boorusama/core/cache/providers.dart';
+import 'package:boorusama/core/backups/zip/backup_notifier.dart';
+import 'package:boorusama/core/backups/zip/providers.dart';
 import 'package:boorusama/core/following/providers.dart';
+import 'package:boorusama/core/my_lists/providers.dart';
+import 'package:boorusama/foundation/loggers.dart';
 import 'package:boorusama/core/settings/providers.dart';
 import 'package:boorusama/core/settings/types.dart';
 import 'package:boorusama/foundation/platform.dart';
@@ -57,6 +61,39 @@ void main() {
     expect((await app(launched: false)).read(backupReminderProvider), isNull);
   });
 
+  test('lists are worth a backup too', () async {
+    final container = await app(hasData: false);
+    await container.read(myListsProvider.notifier).create('Anime');
+    expect(container.read(backupReminderProvider), BackupReminder.off);
+  });
+
+  test('backs up when coming back, but not all the time', () async {
+    final container = ProviderContainer(
+      overrides: [
+        settingsProvider.overrideWithValue(Settings.defaultSettings),
+        loggerProvider.overrideWithValue(MultiChannelLogger(loggers: [])),
+        backupProvider.overrideWith(_Backups.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    final trigger = container.read(backupTriggerProvider.notifier);
+    final backups = container.read(backupProvider.notifier) as _Backups;
+
+    // The app isn't ready yet.
+    await trigger.triggerOnResume();
+    expect(backups.checks, 0);
+    await trigger.triggerOnAppLaunch();
+    await trigger.triggerOnResume();
+    expect(backups.checks, 1);
+
+    trigger.state = trigger.state.copyWith(
+      lastTriggerTime: () => now.subtract(const Duration(hours: 2)),
+    );
+    await trigger.triggerOnResume();
+    await trigger.triggerOnResume();
+    expect(backups.checks, 2);
+  });
+
   test('reminds when automatic backups stopped working', () async {
     Future<BackupReminder?> after(int days) async => (await app(
       auto: working.copyWith(
@@ -87,6 +124,15 @@ void main() {
       expect(container.read(backupReminderProvider), isNull);
     }
   });
+}
+
+class _Backups extends BackupNotifier {
+  var checks = 0;
+
+  @override
+  Future<void> performAutoBackupIfNeeded(AutoBackupSettings settings) async {
+    checks++;
+  }
 }
 
 class _NoBookmarks extends BookmarkNotifier {

@@ -50,15 +50,21 @@ class ListUpdater extends Notifier<ListUpdates> {
     final now = DateTime.now();
     final sources = [
       for (final list in ref.read(myListsProvider).lists)
-        for (final source in list.sources) (list.id, source),
+        for (final source in list.sources)
+          (
+            list.id,
+            source,
+            // Saved before music was told apart.
+            list.titles.any((e) => e.source == source.key && e.isMusic == null),
+          ),
     ];
-    for (final (listId, source) in sources) {
+    for (final (listId, source, isOutdated) in sources) {
       final age = switch (source.updatedAt) {
         final date? => now.difference(date),
         null => _kUpdateInterval,
       };
       // The clock may have been set back.
-      if (age >= _kUpdateInterval || age.isNegative) {
+      if (isOutdated || age >= _kUpdateInterval || age.isNegative) {
         await update((listId, source.key));
       }
       if (_disposed) return;

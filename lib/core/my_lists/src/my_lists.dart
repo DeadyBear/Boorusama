@@ -18,7 +18,13 @@ const kMyListsFilterKey = 'my_lists_filter';
 
 /// Goes up when more titles can be matched, to look again for those that
 /// weren't.
-const _kMatching = 2;
+const _kMatching = 3;
+
+/// From here on, movies and the like find the tag of their series.
+const _kMoviesMatched = 2;
+
+/// From here on, songs aren't taken for a game or an anime.
+const _kSongsToldApart = 3;
 
 /// An anime, a game or anything else that has tags of its own.
 class ListTitle extends Equatable {
@@ -30,6 +36,7 @@ class ListTitle extends Equatable {
     this.source,
     this.sourceId,
     this.status,
+    this.isMusic,
   });
 
   final String name;
@@ -49,6 +56,10 @@ class ListTitle extends Equatable {
   final String? sourceId;
   final AnimeStatus? status;
 
+  /// Whether it's a music video, which AniList and MyAnimeList have too. Null
+  /// if that was never asked.
+  final bool? isMusic;
+
   String get key => titleKey(name);
   bool get isPending => tags == null;
   bool get needsTag => tags?.isEmpty ?? false;
@@ -66,6 +77,7 @@ class ListTitle extends Equatable {
     source: source,
     sourceId: sourceId,
     status: status,
+    isMusic: isMusic,
   );
 
   ListTitle movedTo(ListSource source) => ListTitle(
@@ -76,6 +88,7 @@ class ListTitle extends Equatable {
     source: source.key,
     sourceId: sourceId,
     status: status,
+    isMusic: isMusic,
   );
 
   @override
@@ -87,6 +100,7 @@ class ListTitle extends Equatable {
     source,
     sourceId,
     status,
+    isMusic,
   ];
 }
 
@@ -247,11 +261,15 @@ class MyLists extends Equatable {
 
   MyList? byId(int id) => lists.firstWhereOrNull((e) => e.id == id);
 
-  /// Names of the titles that still have to be looked for, by key.
-  Map<String, List<String>> get pending => {
+  /// Titles that still have to be looked for, by key.
+  Map<String, ({List<String> names, bool isMusic})> get pending => {
     for (final list in lists)
       for (final title in list.counted)
-        if (title.isPending) title.key: [title.name, ...title.otherNames],
+        if (title.isPending)
+          title.key: (
+            names: [title.name, ...title.otherNames],
+            isMusic: title.isMusic ?? false,
+          ),
   };
 
   @override
@@ -416,17 +434,26 @@ class MyListsNotifier extends Notifier<MyLists> {
               source: key,
               sourceId: e.id,
               status: e.status,
+              isMusic: e.isMusic,
               enabled: old[e.id]?.enabled ?? true,
-              tags:
-                  old[e.id]?.tags ??
-                  [e.name, ...e.otherNames]
-                      .map((name) => state.known[titleKey(name)])
-                      .nonNulls
-                      .firstOrNull,
+              tags: _tagsOf(e, old[e.id]),
             ),
       ], list.sources),
     );
   });
+
+  List<String>? _tagsOf(ListedAnime anime, ListTitle? old) {
+    if (old?.tags case final tags?) {
+      // Songs were found for anything before music was told apart.
+      return old?.isMusic == null && !anime.isMusic
+          ? withoutSongs(anime.name, tags)
+          : tags;
+    }
+    return [
+      anime.name,
+      ...anime.otherNames,
+    ].map((name) => state.known[titleKey(name)]).nonNulls.firstOrNull;
+  }
 
   /// Moves everything in [other] to [id], which goes on updating from the
   /// sites of both.
@@ -583,6 +610,7 @@ class MyListsNotifier extends Notifier<MyLists> {
                         'source': ?title.source,
                         'id': ?title.sourceId,
                         'status': ?title.status?.name,
+                        'music': ?title.isMusic,
                       },
                   ],
                 },
@@ -597,19 +625,9 @@ class MyListsNotifier extends Notifier<MyLists> {
 
     try {
       return switch (jsonDecode(value)) {
-        {'lists': final List lists} && final Map json => MyLists(
-          lists: [
-            for (final list in lists)
-              ?_decodeList(
-                list,
-                retryMissing: json['matching'] != _kMatching,
-              ),
-          ],
-          known: {
-            if (json['known'] case final Map known)
-              for (final MapEntry(:key, :value) in known.entries)
-                if (key is String) key: ?_decodeTags(value),
-          },
+        {'lists': final List lists} && final Map json => _decodeLists(
+          lists,
+          json,
         ),
         _ => const MyLists(),
       };
@@ -619,10 +637,30 @@ class MyListsNotifier extends Notifier<MyLists> {
   }
 }
 
+MyLists _decodeLists(List<Object?> lists, Map<Object?, Object?> json) {
+  final matching = switch (json['matching']) {
+    final int version => version,
+    _ => 1,
+  };
+  return MyLists(
+    lists: [
+      for (final list in lists) ?_decodeList(list, matching: matching),
+    ],
+    known: {
+      if (json['known'] case final Map known)
+        for (final MapEntry(:key, :value) in known.entries)
+          if (key is String)
+            key: ?matching < _kSongsToldApart
+                ? withoutSongs('', _decodeTags(value))
+                : _decodeTags(value),
+    },
+  );
+}
+
 List<String>? _decodeTags(Object? value) =>
     value is List ? value.whereType<String>().toList() : null;
 
-MyList? _decodeList(Object? json, {required bool retryMissing}) {
+MyList? _decodeList(Object? json, {required int matching}) {
   if (json case {
     'id': final int id,
     'name': final String name,
@@ -647,7 +685,12 @@ MyList? _decodeList(Object? json, {required bool retryMissing}) {
             ListTitle(
               name,
               tags: switch (_decodeTags(title['tags'])) {
-                [] when retryMissing => null,
+                [] when matching < _kMoviesMatched => null,
+                // Those of other sites wait for an update, which tells whether
+                // they are music.
+                final tags
+                    when matching < _kSongsToldApart && title['id'] == null =>
+                  withoutSongs(name, tags),
                 final tags => tags,
               },
               enabled: title['enabled'] != false,
@@ -661,6 +704,10 @@ MyList? _decodeList(Object? json, {required bool retryMissing}) {
                 _ => null,
               },
               status: AnimeStatus.byName(title['status']),
+              isMusic: switch (title['music']) {
+                final bool music => music,
+                _ => null,
+              },
             ),
       ],
     );

@@ -46,6 +46,25 @@ final characterLookupProvider = Provider<TagLookup?>((ref) {
   return null;
 });
 
+/// Finds a picture of a character there, with the profile to load it with.
+final characterPictureLookupProvider =
+    Provider<
+      ({BooruConfigAuth auth, Future<String?> Function(String tag) find})?
+    >((ref) {
+      final registry = ref.watch(booruEngineRegistryProvider);
+
+      for (final site in ref.watch(booruConfigProvider)) {
+        final repo = registry.getRepository(site.auth.booruType);
+        if (repo != null && repo.canFindTags) {
+          return (
+            auth: site.auth,
+            find: (tag) => repo.findPicture(ref, site.auth, tag),
+          );
+        }
+      }
+      return null;
+    });
+
 enum TitleMatchStatus { idle, running, failed, noSite }
 
 typedef TitleMatchProgress = ({TitleMatchStatus status, int done, int total});
@@ -106,8 +125,8 @@ class TitleMatcher extends Notifier<TitleMatchProgress> {
           done: done,
           total: done + pending.length,
         );
-        final MapEntry(:key, value: names) = pending.entries.first;
-        found[key] = await _find(lookup, names);
+        final MapEntry(:key, value: title) = pending.entries.first;
+        found[key] = await _find(lookup, title);
         done++;
         if (found.length >= _kBatchSize) await save();
       }
@@ -120,12 +139,19 @@ class TitleMatcher extends Notifier<TitleMatchProgress> {
     if (!_disposed) state = (status: status, done: done, total: done);
   }
 
-  Future<List<String>> _find(TagLookup lookup, List<String> titles) async {
-    for (final name in searchNamesOfAll(titles)) {
+  Future<List<String>> _find(
+    TagLookup lookup,
+    ({List<String> names, bool isMusic}) title,
+  ) async {
+    for (final name in searchNamesOfAll(title.names)) {
       await _wait();
       if (_disposed) return const [];
 
-      final tags = tagsNamed(name, await lookup(name));
+      final tags = tagsNamed(
+        name,
+        await lookup(name),
+        isMusic: title.isMusic,
+      );
       if (tags.isNotEmpty) return tags;
     }
     return const [];

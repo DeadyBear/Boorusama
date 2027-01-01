@@ -8,6 +8,7 @@ import 'package:kurumi/material.dart';
 // Project imports:
 import '../../multi_search/routes.dart';
 import '../../tags/tag/types.dart';
+import 'character_picture.dart';
 import 'favorite_widgets.dart';
 import 'list_favorites.dart';
 import 'title_matcher.dart';
@@ -112,6 +113,8 @@ class _Characters extends ConsumerWidget {
         final favorite = ListFavorite.character(name);
 
         return ListTile(
+          key: ValueKey(name),
+          leading: CharacterPicture(tag: name, size: 48),
           title: Text(favorite.name),
           subtitle: Text(
             context.t.my_lists.characters.posts(

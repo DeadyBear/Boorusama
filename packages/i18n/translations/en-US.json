@@ -766,7 +766,7 @@
       "backup_data": "Backup data",
       "advanced_export_import": "Advanced export/import",
       "auto_backup": "Auto backup",
-      "auto_backup_tooltip": "Backups are created when you open the app. No backups occur when the app is closed.",
+      "auto_backup_tooltip": "Backups are created when you open the app or come back to it. No backups occur when the app is closed.",
       "backup_in_progress": "Backup already in progress",
       "export_operation_failed": "Export failed: {error}",
       "import_operation_failed": "Import failed: {error}",
@@ -2164,7 +2164,7 @@
   },
   "backup_reminder": {
     "off": "Keep your bookmarks safe",
-    "off_description": "Your bookmarks, followed artists and hidden posts are only on this device. Turn on automatic backup so you don't lose them.",
+    "off_description": "Your bookmarks, lists, followed artists and hidden posts are only on this device. Turn on automatic backup so you don't lose them.",
     "overdue": "No recent backup",
     "overdue_description": "Automatic backup is on, but it hasn't worked for a while. Check that the backup folder still exists.",
     "set_up": "Set up",

@@ -57,6 +57,7 @@ void main() {
       'status': status,
       'media': {
         'id': id,
+        'format': id == 2 ? 'MUSIC' : 'TV',
         'title': {'romaji': 'Romaji $id', 'english': english, 'native': '題$id'},
       },
     };
@@ -94,6 +95,7 @@ void main() {
       ('3', 'Romaji 3', AnimeStatus.planned),
     ]);
     expect(list.first.otherNames, ['Romaji 1', '題1']);
+    expect(list.map((e) => e.isMusic), [false, true, false]);
     expect((adapter.requests.single.data as Map)['variables'], {
       'user': 'someone',
     });
@@ -110,6 +112,7 @@ void main() {
               'node': {
                 'id': offset + 1,
                 'title': 'Shingeki no Kyojin',
+                'media_type': offset == 0 ? 'tv' : 'music',
                 'alternative_titles': {
                   'synonyms': <String>[],
                   'en': 'Attack on Titan',
@@ -130,6 +133,7 @@ void main() {
       ('1001', AnimeStatus.paused),
     ]);
     expect(list.first.otherNames, ['Attack on Titan', '進撃の巨人']);
+    expect(list.map((e) => e.isMusic), [false, true]);
     expect(adapter.requests, hasLength(2));
     expect(adapter.requests.first.headers['X-MAL-CLIENT-ID'], 'key');
     expect(adapter.requests.first.uri.path, '/v2/users/some%20one/animelist');

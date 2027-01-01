@@ -111,20 +111,73 @@ List<String> searchNamesOfAll(List<String> titles) {
 String normalizeTag(String tag) =>
     tag.trim().toLowerCase().replaceAll(_spaces, '_');
 
+/// Notes that stand for music and the like. Boorus keep songs and bands with
+/// series, and many are called like a game or an anime.
+const _kSongNotes = {
+  'vocaloid', 'song', 'band', 'album', 'music', 'single', 'idol', 'singer', //
+  'group', 'zutomayo', 'eve', 'mili', 'tooboe', 'yoasobi', 'project_moon',
+};
+
+/// Notes that only tell a series apart from something else with its name.
+final _seriesNote = RegExp(
+  r'series|game|manga|anime|novel|movie|film|mmorpg|hentai|ova|comic|webtoon'
+  r'|manhwa|manhua|cartoon|franchise|tv|show|\d{4}',
+);
+
+/// A note of someone's name also stands for small works nobody means by the
+/// plain title, but for well-known ones too, like `overlord_(maruyama)`.
+const _kMinPostsWithOtherNote = 1000;
+
+final _note = RegExp(r'_\(([^()]*)\)$');
+
+String? _noteOf(String tag) => _note.firstMatch(normalizeTag(tag))?.group(1);
+
+/// Whether a tag stands for a song or a band, such as `blur_(band)`.
+bool isSongTag(String tag) => _kSongNotes.contains(_noteOf(tag));
+
+/// Drops songs from the tags that were found for a title that isn't one. Null
+/// if it has to be looked for again. Tags the title is named after were put
+/// there by the user.
+List<String>? withoutSongs(String title, List<String>? tags) {
+  if (tags == null || tags.isEmpty) return tags;
+
+  String plain(String name) =>
+      normalizeTag(name).replaceAll(RegExp('[()]'), '');
+  bool isWrong(String tag) => isSongTag(tag) && plain(tag) != plain(title);
+  // The others are other names of the first.
+  if (isWrong(tags.first)) return null;
+
+  return tags.whereNot(isWrong).toList();
+}
+
+bool _isMeant(FoundTag tag, {required bool isMusic}) {
+  final note = _noteOf(tag.name);
+  if (note == null || isMusic) return true;
+  if (_kSongNotes.contains(note)) return false;
+
+  return _seriesNote.hasMatch(note) || tag.postCount >= _kMinPostsWithOtherNote;
+}
+
 /// The tags of the series called [name], or none if [found] only has others.
-List<String> tagsNamed(String name, Iterable<FoundTag> found) {
+List<String> tagsNamed(
+  String name,
+  Iterable<FoundTag> found, {
+  bool isMusic = false,
+}) {
   final key = titleKey(name);
   final best = maxBy(
     found.where(
       (e) =>
           e.isSeries &&
+          _isMeant(e, isMusic: isMusic) &&
           (titleKey(e.name) == key ||
               switch (e.alias) {
                 final alias? => titleKey(alias) == key,
                 null => false,
               }),
     ),
-    (e) => e.postCount,
+    // For music, a song is more likely than a series of that name.
+    (e) => e.postCount + (isMusic && isSongTag(e.name) ? 1e9 : 0),
   );
   if (best == null) return const [];
 
