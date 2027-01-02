@@ -40,6 +40,7 @@ typedef ListedAnime = ({
   List<String> otherNames,
   AnimeStatus status,
   bool isMusic,
+  String? cover,
 });
 
 enum ListProblem { userNotFound, private, badKey, empty, unavailable }
@@ -119,7 +120,12 @@ query ($user: String) {
     lists {
       entries {
         status
-        media { id format title { romaji english native } }
+        media {
+          id
+          format
+          title { romaji english native }
+          coverImage { large }
+        }
       }
     }
   }
@@ -182,6 +188,7 @@ List<ListedAnime> parseAniList(Object? json) {
                 _ => AnimeStatus.watching,
               },
               isMusic: media['format'] == 'MUSIC',
+              cover: _coverOf(media['coverImage']),
             );
           }
         }
@@ -202,7 +209,7 @@ Future<List<ListedAnime>> _fetchMal(Dio dio, String user, String? key) async {
       'https://api.myanimelist.net/v2/users/${Uri.encodeComponent(user)}'
       '/animelist',
       queryParameters: {
-        'fields': 'list_status,alternative_titles,media_type',
+        'fields': 'list_status,alternative_titles,media_type,main_picture',
         'limit': _kMalPageSize,
         'offset': page * _kMalPageSize,
         'nsfw': true,
@@ -253,6 +260,7 @@ Future<List<ListedAnime>> _fetchMal(Dio dio, String user, String? key) async {
                 _ => AnimeStatus.watching,
               },
               isMusic: node['media_type'] == 'music',
+              cover: _coverOf(node['main_picture']),
             ),
       ],
       hasMore: paging['next'] != null,
@@ -260,6 +268,12 @@ Future<List<ListedAnime>> _fetchMal(Dio dio, String user, String? key) async {
   }
   throw const FormatException('Not a list');
 }
+
+String? _coverOf(Object? pictures) => switch (pictures) {
+  {'large': final String url} when url.startsWith('https://') => url,
+  {'medium': final String url} when url.startsWith('https://') => url,
+  _ => null,
+};
 
 List<String> _namesOf(List<Object?> names) => {
   for (final name in names)

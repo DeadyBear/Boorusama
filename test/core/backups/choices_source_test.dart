@@ -71,6 +71,7 @@ void main() {
         otherNames: const ['進撃の巨人'],
         status: AnimeStatus.completed,
         isMusic: false,
+        cover: 'https://a.test/1.jpg',
       ),
     ]);
     await lists.create('Games');

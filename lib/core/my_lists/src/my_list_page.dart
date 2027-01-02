@@ -18,6 +18,7 @@ import 'list_updater.dart';
 import 'my_lists.dart';
 import 'name_dialog.dart';
 import 'routes.dart';
+import 'tag_picture.dart';
 import 'title_matcher.dart';
 import 'title_names.dart';
 import 'title_sheet.dart';
@@ -369,6 +370,12 @@ class _TitleTile extends ConsumerWidget {
     final t = context.t.my_lists;
 
     return ListTile(
+      leading: TagPicture.title(
+        key: ValueKey(title.key),
+        tag: title.tags?.firstOrNull,
+        cover: title.cover,
+        size: 48,
+      ),
       contentPadding: indented
           ? const EdgeInsets.only(left: 40, right: 24)
           : null,
@@ -424,6 +431,12 @@ class _SeriesTile extends ConsumerWidget {
     final tag = titles.first.tags!.first.replaceAll('_', ' ');
 
     return ListTile(
+      leading: TagPicture.title(
+        key: ValueKey(titles.first.key),
+        tag: titles.first.tags!.first,
+        cover: titles.map((e) => e.cover).nonNulls.firstOrNull,
+        size: 48,
+      ),
       title: Text(name),
       subtitle: Text(
         '${context.t.my_lists.titles(n: titles.length)} · $tag',

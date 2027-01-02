@@ -37,6 +37,7 @@ class ListTitle extends Equatable {
     this.sourceId,
     this.status,
     this.isMusic,
+    this.cover,
   });
 
   final String name;
@@ -60,6 +61,9 @@ class ListTitle extends Equatable {
   /// if that was never asked.
   final bool? isMusic;
 
+  /// Address of its cover on the site it comes from.
+  final String? cover;
+
   String get key => titleKey(name);
   bool get isPending => tags == null;
   bool get needsTag => tags?.isEmpty ?? false;
@@ -78,6 +82,7 @@ class ListTitle extends Equatable {
     sourceId: sourceId,
     status: status,
     isMusic: isMusic,
+    cover: cover,
   );
 
   ListTitle movedTo(ListSource source) => ListTitle(
@@ -89,6 +94,7 @@ class ListTitle extends Equatable {
     sourceId: sourceId,
     status: status,
     isMusic: isMusic,
+    cover: cover,
   );
 
   @override
@@ -101,6 +107,7 @@ class ListTitle extends Equatable {
     sourceId,
     status,
     isMusic,
+    cover,
   ];
 }
 
@@ -132,6 +139,9 @@ List<({ListService service, Uri uri, bool exact})> pagesOf(ListTitle title) {
   ];
 }
 
+/// Goes up when more is read from the sites, so lists are updated for it.
+const kListVersion = 2;
+
 /// The list of a user on another site.
 class ListSource extends Equatable {
   const ListSource({
@@ -139,6 +149,7 @@ class ListSource extends Equatable {
     required this.user,
     required this.statuses,
     this.updatedAt,
+    this.version = kListVersion,
   });
 
   final ListService service;
@@ -148,11 +159,14 @@ class ListSource extends Equatable {
   final Set<AnimeStatus> statuses;
   final DateTime? updatedAt;
 
+  /// The [kListVersion] when it was read.
+  final int version;
+
   /// Tells it apart from the other sources of a list.
   String get key => '${service.name}:${user.toLowerCase()}';
 
   @override
-  List<Object?> get props => [service, user, statuses, updatedAt];
+  List<Object?> get props => [service, user, statuses, updatedAt, version];
 }
 
 class MyList extends Equatable {
@@ -435,6 +449,7 @@ class MyListsNotifier extends Notifier<MyLists> {
               sourceId: e.id,
               status: e.status,
               isMusic: e.isMusic,
+              cover: e.cover,
               enabled: old[e.id]?.enabled ?? true,
               tags: _tagsOf(e, old[e.id]),
             ),
@@ -597,6 +612,7 @@ class MyListsNotifier extends Notifier<MyLists> {
                           'user': source.user,
                           'statuses': [for (final e in source.statuses) e.name],
                           'updatedAt': ?source.updatedAt?.toIso8601String(),
+                          'version': source.version,
                         },
                     ],
                   'titles': [
@@ -611,6 +627,7 @@ class MyListsNotifier extends Notifier<MyLists> {
                         'id': ?title.sourceId,
                         'status': ?title.status?.name,
                         'music': ?title.isMusic,
+                        'cover': ?title.cover,
                       },
                   ],
                 },
@@ -704,6 +721,10 @@ MyList? _decodeList(Object? json, {required int matching}) {
                 _ => null,
               },
               status: AnimeStatus.byName(title['status']),
+              cover: switch (title['cover']) {
+                final String cover => cover,
+                _ => null,
+              },
               isMusic: switch (title['music']) {
                 final bool music => music,
                 _ => null,
@@ -731,6 +752,10 @@ ListSource? _decodeSource(Object? value) {
       updatedAt: switch (value['updatedAt']) {
         final String date => DateTime.tryParse(date),
         _ => null,
+      },
+      version: switch (value['version']) {
+        final int version => version,
+        _ => 1,
       },
     );
   }

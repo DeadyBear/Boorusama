@@ -8,9 +8,10 @@ import 'package:kurumi/material.dart';
 // Project imports:
 import '../../multi_search/routes.dart';
 import '../../tags/tag/types.dart';
-import 'character_picture.dart';
 import 'favorite_widgets.dart';
 import 'list_favorites.dart';
+import 'picture_tile.dart';
+import 'tag_picture.dart';
 import 'title_matcher.dart';
 import 'title_names.dart';
 
@@ -49,6 +50,7 @@ class _TitleCharactersPageState extends ConsumerState<TitleCharactersPage> {
       appBar: AppBar(
         title: Text(widget.title.name),
         actions: [
+          const ThumbnailViewButton(),
           FavoriteStarButton(kind: FavoriteKind.titles, favorite: widget.title),
           IconButton(
             tooltip: context.t.my_lists.search,
@@ -103,10 +105,28 @@ class _Characters extends ConsumerWidget {
     final text = normalizeTag(query);
     final found = characters.where((e) => e.name.contains(text)).toList();
 
+    final bottom = MediaQuery.paddingOf(context).bottom + 16;
+    if (ref.watch(thumbnailViewProvider)) {
+      return GridView.builder(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: kPictureTileWidth + 24,
+          mainAxisExtent: kPictureTileHeight,
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
+        ),
+        itemCount: found.length,
+        itemBuilder: (context, index) => PictureTile(
+          key: ValueKey(found[index].name),
+          kind: FavoriteKind.characters,
+          favorite: ListFavorite.character(found[index].name),
+          onTap: () => goToMultiSearchPage(ref, query: found[index].name),
+        ),
+      );
+    }
+
     return ListView.builder(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.paddingOf(context).bottom + 16,
-      ),
+      padding: EdgeInsets.only(bottom: bottom),
       itemCount: found.length,
       itemBuilder: (context, index) {
         final (:name, alias: _, isSeries: _, :postCount) = found[index];
@@ -114,7 +134,7 @@ class _Characters extends ConsumerWidget {
 
         return ListTile(
           key: ValueKey(name),
-          leading: CharacterPicture(tag: name, size: 48),
+          leading: TagPicture.character(tag: name, size: 48),
           title: Text(favorite.name),
           subtitle: Text(
             context.t.my_lists.characters.posts(

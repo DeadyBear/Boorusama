@@ -1219,6 +1219,8 @@
     "open_on": "Open on ${service}",
     "find_on": "Find on ${service}",
     "remove": "Remove from list",
+    "view_list": "Show as a list",
+    "view_thumbnails": "Show as thumbnails",
     "add_tag": "Add to a list",
     "has_tag": "Already in this list",
     "characters": {

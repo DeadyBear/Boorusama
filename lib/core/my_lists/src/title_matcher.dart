@@ -46,8 +46,8 @@ final characterLookupProvider = Provider<TagLookup?>((ref) {
   return null;
 });
 
-/// Finds a picture of a character there, with the profile to load it with.
-final characterPictureLookupProvider =
+/// Finds a picture for a tag there, with the profile to load it with.
+final tagPictureLookupProvider =
     Provider<
       ({BooruConfigAuth auth, Future<String?> Function(String tag) find})?
     >((ref) {

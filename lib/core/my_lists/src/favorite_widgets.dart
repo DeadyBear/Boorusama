@@ -9,9 +9,10 @@ import 'package:kurumi/material.dart';
 
 // Project imports:
 import '../../multi_search/routes.dart';
-import 'character_picture.dart';
 import 'list_favorites.dart';
+import 'picture_tile.dart';
 import 'routes.dart';
+import 'tag_picture.dart';
 
 const _kShown = 12;
 
@@ -20,11 +21,13 @@ class FavoriteStarButton extends ConsumerWidget {
   const FavoriteStarButton({
     required this.kind,
     required this.favorite,
+    this.isCompact = false,
     super.key,
   });
 
   final FavoriteKind kind;
   final ListFavorite favorite;
+  final bool isCompact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,6 +36,7 @@ class FavoriteStarButton extends ConsumerWidget {
 
     return IconButton(
       tooltip: isFavorite ? t.remove : t.add,
+      visualDensity: isCompact ? VisualDensity.compact : null,
       onPressed: () => unawaited(
         ref
             .read(listFavoritesProvider.notifier)
@@ -40,6 +44,7 @@ class FavoriteStarButton extends ConsumerWidget {
       ),
       icon: KurumiIcon(
         KurumiIcons.star,
+        size: isCompact ? 20 : null,
         color: isFavorite
             ? Theme.of(context).colorScheme.primary
             : Theme.of(context).disabledColor,
@@ -94,6 +99,8 @@ class _FavoriteSectionState extends ConsumerState<FavoriteSection> {
       listFavoritesProvider.select((e) => e[widget.kind]!),
     );
     final hidden = _all ? 0 : favorites.length - _kShown;
+    final shown = hidden > 0 ? favorites.take(_kShown) : favorites;
+    final thumbnails = ref.watch(thumbnailViewProvider);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -101,12 +108,19 @@ class _FavoriteSectionState extends ConsumerState<FavoriteSection> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 8,
         children: [
-          Text(
-            switch (widget.kind) {
-              FavoriteKind.titles => t.titles,
-              FavoriteKind.characters => t.characters,
-            },
-            style: theme.textTheme.titleMedium,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  switch (widget.kind) {
+                    FavoriteKind.titles => t.titles,
+                    FavoriteKind.characters => t.characters,
+                  },
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              if (favorites.isNotEmpty) const ThumbnailViewButton(),
+            ],
           ),
           if (favorites.isEmpty)
             Text(
@@ -119,21 +133,38 @@ class _FavoriteSectionState extends ConsumerState<FavoriteSection> {
           else
             Wrap(
               spacing: 8,
+              runSpacing: thumbnails ? 8 : 0,
               children: [
-                for (final favorite
-                    in hidden > 0 ? favorites.take(_kShown) : favorites)
-                  InputChip(
-                    avatar: widget.kind == FavoriteKind.characters
-                        ? CharacterPicture(
-                            key: ValueKey(favorite.tag),
-                            tag: favorite.tag,
-                            size: 24,
-                          )
-                        : null,
-                    label: Text(favorite.name),
-                    onPressed: () => _open(favorite),
-                    onDeleted: () => _remove(favorite),
-                  ),
+                for (final favorite in shown)
+                  if (thumbnails)
+                    SizedBox(
+                      key: ValueKey(favorite.tag),
+                      width: kPictureTileWidth,
+                      height: kPictureTileHeight,
+                      child: PictureTile(
+                        kind: widget.kind,
+                        favorite: favorite,
+                        onTap: () => _open(favorite),
+                      ),
+                    )
+                  else
+                    InputChip(
+                      avatar: switch (widget.kind) {
+                        FavoriteKind.titles => TagPicture.title(
+                          key: ValueKey(favorite.tag),
+                          tag: favorite.tag,
+                          size: 24,
+                        ),
+                        FavoriteKind.characters => TagPicture.character(
+                          key: ValueKey(favorite.tag),
+                          tag: favorite.tag,
+                          size: 24,
+                        ),
+                      },
+                      label: Text(favorite.name),
+                      onPressed: () => _open(favorite),
+                      onDeleted: () => _remove(favorite),
+                    ),
                 if (hidden > 0)
                   ActionChip(
                     label: Text(t.show_more(n: hidden)),

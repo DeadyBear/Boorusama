@@ -19,6 +19,7 @@ import '../../multi_search/providers.dart';
 import '../../multi_search/types.dart';
 import '../../multi_search/widgets.dart';
 import '../../my_lists/providers.dart';
+import '../../my_lists/src/picture_tile.dart';
 import '../../posts/listing/providers.dart';
 import '../../save_everywhere/providers.dart';
 import '../utils/json_handler.dart';
@@ -52,6 +53,7 @@ final Map<String, ProviderOrFamily> _choices = {
   kMyListsKey: myListsProvider,
   kMyListsFilterKey: myListsFilterProvider,
   kListFavoritesKey: listFavoritesProvider,
+  kThumbnailViewKey: thumbnailViewProvider,
 };
 
 class ChoicesBackupSource extends JsonBackupSource<Map<String, String>> {

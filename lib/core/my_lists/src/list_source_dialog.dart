@@ -86,6 +86,7 @@ class _ListSourceDialogState extends ConsumerState<ListSourceDialog> {
       user: user,
       statuses: _statuses,
       updatedAt: old?.updatedAt,
+      version: old?.version ?? kListVersion,
     );
 
     List<ListedAnime>? anime;

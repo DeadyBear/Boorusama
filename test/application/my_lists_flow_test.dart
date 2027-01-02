@@ -16,8 +16,9 @@ import 'package:boorusama/core/multi_search/widgets.dart';
 import 'package:boorusama/core/my_lists/providers.dart';
 import 'package:boorusama/core/my_lists/src/backloggd.dart';
 import 'package:boorusama/core/my_lists/src/backloggd_page.dart';
-import 'package:boorusama/core/my_lists/src/character_picture.dart';
+import 'package:boorusama/core/my_lists/src/tag_picture.dart';
 import 'package:boorusama/core/my_lists/src/my_list_page.dart';
+import 'package:boorusama/core/my_lists/src/picture_tile.dart';
 import 'package:boorusama/core/my_lists/src/title_characters_page.dart';
 import 'package:boorusama/core/my_lists/widgets.dart';
 import 'package:boorusama/core/router.dart';
@@ -44,6 +45,7 @@ ListedAnime _anime(
   otherNames: otherNames,
   status: status,
   isMusic: isMusic,
+  cover: 'https://a.test/cover$id.jpg',
 );
 
 const _shared = '0cc175b9c0f1b6a831c399e269772661';
@@ -377,6 +379,12 @@ void main() {
     expect(find.text('AoT'), findsOneWidget);
     expect(find.text('Monster'), findsNothing);
     expect(find.text(t.sync.updated(time: t.sync.just_now)), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (e) => e is BooruRawImage && e.imageUrl == 'https://a.test/cover1.jpg',
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('AoT'));
     await harness.settle();
@@ -818,12 +826,26 @@ void main() {
     expect(asked, ['shingeki_no_kyojin', 'shingeki_no_kyojin']);
     expect(find.text(t.characters.posts(n: '1.2K')), findsNWidgets(2));
 
-    await harness.pumpUntil(() => pictures.length == 2);
+    // The title has no cover, so it got one of these too.
+    await harness.pumpUntil(() => pictures.length == 3);
+    expect(pictures.first, 'shingeki_no_kyojin');
     await harness.settle();
     final picture = find.byWidgetPredicate(
       (e) => e is BooruImage && e.imageUrl == 'https://a.test/levi.jpg',
     );
     expect(picture, findsOneWidget);
+
+    // As large pictures, and that stays.
+    await tester.tap(find.byTooltip(t.view_thumbnails));
+    await harness.settle();
+    expect(find.byType(PictureTile), findsNWidgets(2));
+    expect(picture, findsOneWidget);
+    expect(pictures, hasLength(3));
+    harness.container.invalidate(thumbnailViewProvider);
+    expect(harness.read(thumbnailViewProvider), isTrue);
+    await tester.tap(find.byTooltip(t.view_list));
+    await harness.settle();
+    expect(find.byType(PictureTile), findsNothing);
 
     await tester.enterText(find.byType(TextField).last, 'levi');
     await harness.settle();
@@ -850,11 +872,17 @@ void main() {
     // The picture is there again, without asking for it.
     harness.container
       ..invalidate(listFavoritesProvider)
-      ..invalidate(characterPicturesProvider);
+      ..invalidate(tagPicturesProvider);
     await harness.settle();
     expect(chip, findsOneWidget);
     expect(picture, findsOneWidget);
     expect(pictures.toSet(), hasLength(pictures.length));
+
+    await harness.read(thumbnailViewProvider.notifier).set(enabled: true);
+    await harness.settle();
+    expect(find.byType(PictureTile), findsNWidgets(2));
+    await harness.read(thumbnailViewProvider.notifier).set(enabled: false);
+    await harness.settle();
 
     // Removing can be undone.
     tester.widget<InputChip>(chip).onDeleted!();

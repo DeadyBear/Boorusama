@@ -54,8 +54,7 @@ class ListUpdater extends Notifier<ListUpdates> {
           (
             list.id,
             source,
-            // Saved before music was told apart.
-            list.titles.any((e) => e.source == source.key && e.isMusic == null),
+            source.version < kListVersion,
           ),
     ];
     for (final (listId, source, isOutdated) in sources) {
