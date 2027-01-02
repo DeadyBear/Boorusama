@@ -95,7 +95,7 @@ class MultiSearchGridItem extends ConsumerWidget {
                   ? () => selection.toggleItem(index)
                   : () => goToMultiSearchDetailsPage(
                       ref,
-                      controller: controller,
+                      feed: controller,
                       index: index,
                       thumbnailUrl: media.url,
                     ),

@@ -3,10 +3,14 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 
+// Flutter imports:
+import 'package:flutter/services.dart';
+
 // Package imports:
 import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:i18n/i18n.dart';
 import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
@@ -18,6 +22,9 @@ import '../../images/booru_image.dart';
 import '../../images/manual_loading.dart';
 import '../../images/providers.dart';
 import '../../developer_options/providers.dart';
+import '../../multi_search/routes.dart';
+import '../../multi_search/types.dart';
+import '../../posts/post/types.dart';
 import 'my_lists.dart';
 import 'picture_finder.dart';
 import 'picture_settings.dart';
@@ -61,9 +68,9 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
             for (final MapEntry(:key, :value) in pictures.entries)
               if ((key, value) case (
                 final String tag,
-                [final int siteId, final String url],
+                [final int siteId, final String url, final String postId],
               ))
-                tag: (siteId: siteId, url: url),
+                tag: (siteId: siteId, url: url, postId: postId),
           },
         _ => const {},
       };
@@ -117,7 +124,8 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
     state = {...state, tag: picture};
     final found = [
       for (final MapEntry(:key, :value) in state.entries)
-        if (value != null) MapEntry(key, [value.siteId, value.url]),
+        if (value != null)
+          MapEntry(key, [value.siteId, value.url, value.postId]),
     ];
 
     return ref
@@ -155,6 +163,85 @@ final _coverDioProvider = Provider<Dio>((_) => Dio());
 
 /// A picture of what a tag stands for, which is looked for when it's first
 /// shown. Fills the space it has without a [size].
+/// The tag whose post is being loaded.
+final _openingProvider = StateProvider.autoDispose<String?>((_) => null);
+
+/// Opens the post a picture is from, or shows the cover of a title. Does nothing
+/// if there is no picture.
+Future<void> openTagPicture(
+  BuildContext context,
+  WidgetRef ref,
+  String? tag, {
+  required bool isTitle,
+  String? cover,
+}) async {
+  final shownCover = isTitle
+      ? cover ?? ref.read(_titleCoversProvider)[tag]
+      : null;
+  if (shownCover != null) {
+    unawaited(HapticFeedback.mediumImpact());
+    return showDialog<void>(
+      context: context,
+      builder: (_) => _CoverDialog(url: shownCover),
+    );
+  }
+
+  final picture = ref.read(tagPicturesProvider)[tag];
+  final opening = ref.read(_openingProvider.notifier);
+  if (picture == null || opening.state != null) return;
+
+  unawaited(HapticFeedback.mediumImpact());
+  opening.state = tag;
+  final failed = context.t.my_lists.pictures.open_failed;
+  PostCopy? source;
+  try {
+    source = await ref.read(pictureSourceProvider)(picture);
+  } catch (_) {
+    // Told below.
+  } finally {
+    if (opening.mounted) opening.state = null;
+  }
+  // The user may have gone elsewhere meanwhile.
+  if (!context.mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+
+  if (source == null) {
+    Kurumi.showErrorToast(context, failed);
+    return;
+  }
+  goToMultiSearchDetailsPage(
+    ref,
+    feed: FixedPostFeed([
+      MultiSearchPost(id: 0, primary: source, sites: [source.site]),
+    ]),
+    index: 0,
+    thumbnailUrl: picture.url,
+  );
+}
+
+class _CoverDialog extends ConsumerWidget {
+  const _CoverDialog({required this.url});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () => Navigator.of(context).pop(),
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: InteractiveViewer(
+        child: BooruRawImage(
+          dio: ref.watch(_coverDioProvider),
+          imageUrl: url,
+          imageCacheManager: ref.watch(defaultImageCacheManagerProvider),
+          aspectRatio: null,
+          fit: BoxFit.contain,
+        ),
+      ),
+    ),
+  );
+}
+
 class TagPicture extends ConsumerStatefulWidget {
   const TagPicture.character({required String this.tag, this.size, super.key})
     : isTitle = false,
@@ -276,8 +363,38 @@ class _TagPictureState extends ConsumerState<TagPicture> {
       );
     }
 
+    final canOpen = cover != null || (picture != null && auth != null);
+    final isOpening =
+        widget.tag != null && ref.watch(_openingProvider) == widget.tag;
+    final content = GestureDetector(
+      onLongPress: canOpen
+          ? () => unawaited(
+              openTagPicture(
+                context,
+                ref,
+                widget.tag,
+                isTitle: widget.isTitle,
+                cover: widget.cover,
+              ),
+            )
+          : null,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          child,
+          if (isOpening)
+            const Center(
+              child: SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+        ],
+      ),
+    );
+
     return size == null
-        ? SizedBox.expand(child: child)
-        : SizedBox.square(dimension: size, child: child);
+        ? SizedBox.expand(child: content)
+        : SizedBox.square(dimension: size, child: content);
   }
 }

@@ -148,22 +148,33 @@ class _FavoriteSectionState extends ConsumerState<FavoriteSection> {
                       ),
                     )
                   else
-                    InputChip(
-                      avatar: switch (widget.kind) {
-                        FavoriteKind.titles => TagPicture.title(
-                          key: ValueKey(favorite.tag),
-                          tag: favorite.tag,
-                          size: 24,
+                    // The picture in it is too small to press.
+                    GestureDetector(
+                      onLongPress: () => unawaited(
+                        openTagPicture(
+                          context,
+                          ref,
+                          favorite.tag,
+                          isTitle: widget.kind == FavoriteKind.titles,
                         ),
-                        FavoriteKind.characters => TagPicture.character(
-                          key: ValueKey(favorite.tag),
-                          tag: favorite.tag,
-                          size: 24,
-                        ),
-                      },
-                      label: Text(favorite.name),
-                      onPressed: () => _open(favorite),
-                      onDeleted: () => _remove(favorite),
+                      ),
+                      child: InputChip(
+                        avatar: switch (widget.kind) {
+                          FavoriteKind.titles => TagPicture.title(
+                            key: ValueKey(favorite.tag),
+                            tag: favorite.tag,
+                            size: 24,
+                          ),
+                          FavoriteKind.characters => TagPicture.character(
+                            key: ValueKey(favorite.tag),
+                            tag: favorite.tag,
+                            size: 24,
+                          ),
+                        },
+                        label: Text(favorite.name),
+                        onPressed: () => _open(favorite),
+                        onDeleted: () => _remove(favorite),
+                      ),
                     ),
                 if (hidden > 0)
                   ActionChip(

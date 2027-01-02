@@ -4,14 +4,14 @@ import 'package:foundation/foundation.dart';
 import 'package:kurumi/cupertino.dart';
 
 // Project imports:
-import '../../posts/listing/providers.dart';
+import '../../posts/post/types.dart';
 import '../../router.dart';
 import 'multi_search_details_page.dart';
 import 'multi_search_page.dart';
 import 'multi_search_post.dart';
 
 typedef _DetailsExtra = ({
-  PostGridController<MultiSearchPost> controller,
+  PostFeed<MultiSearchPost> feed,
   int index,
   String? thumbnailUrl,
 });
@@ -34,7 +34,7 @@ final multiSearchRoutes = GoRoute(
         child: switch (castOrNull<_DetailsExtra>(state.extra)) {
           null => const InvalidPage(message: 'Invalid multi-search post'),
           final extra => MultiSearchDetailsPage(
-            controller: extra.controller,
+            feed: extra.feed,
             initialIndex: extra.index,
             initialThumbnailUrl: extra.thumbnailUrl,
           ),
@@ -55,12 +55,12 @@ void goToMultiSearchPage(WidgetRef ref, {String? query}) {
 
 void goToMultiSearchDetailsPage(
   WidgetRef ref, {
-  required PostGridController<MultiSearchPost> controller,
+  required PostFeed<MultiSearchPost> feed,
   required int index,
   required String? thumbnailUrl,
 }) {
   ref.router.push(
     '/multi_search/details',
-    extra: (controller: controller, index: index, thumbnailUrl: thumbnailUrl),
+    extra: (feed: feed, index: index, thumbnailUrl: thumbnailUrl),
   );
 }

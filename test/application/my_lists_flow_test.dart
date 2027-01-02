@@ -12,6 +12,7 @@ import 'package:kurumi/material.dart';
 import 'package:boorusama/core/cache/providers.dart';
 import 'package:boorusama/core/errors/types.dart';
 import 'package:boorusama/core/images/booru_image.dart';
+import 'package:boorusama/core/multi_search/src/multi_search_details_page.dart';
 import 'package:boorusama/core/multi_search/src/multi_search_grid_item.dart';
 import 'package:boorusama/core/multi_search/widgets.dart';
 import 'package:boorusama/core/my_lists/providers.dart';
@@ -398,6 +399,21 @@ void main() {
       ),
       findsOneWidget,
     );
+    // It can be seen large.
+    final coverImage = find.byWidgetPredicate(
+      (e) => e is BooruRawImage && e.imageUrl == 'https://a.test/cover1.jpg',
+    );
+    await tester.longPress(coverImage.first);
+    await harness.settle();
+    final large = find.descendant(
+      of: find.byType(InteractiveViewer),
+      matching: coverImage,
+    );
+    expect(large, findsOneWidget);
+    expect(tester.getSize(large).width, greaterThan(250));
+    await tester.tapAt(const Offset(180, 400));
+    await harness.settle();
+    expect(large, findsNothing);
 
     await tester.tap(find.text('AoT'));
     await harness.settle();
@@ -1092,6 +1108,11 @@ void main() {
 
     // Random finds another one when asked to.
     backend.enqueuePosts(
+      query: 'eren $filters',
+      page: 1,
+      posts: [_picture(503, 'eren_2')],
+    );
+    backend.enqueuePosts(
       siteUrl: FakeBooruBackend.siteUrlB,
       query: 'levi $filters',
       page: 1,
@@ -1101,6 +1122,25 @@ void main() {
     await harness.settle();
     await tester.tap(find.text(t.pictures.reload));
     await harness.pumpUntilFound(_image('levi_c'));
+    await harness.pumpUntilFound(_image('eren_2'));
+
+    // Long-pressing one opens its post, on the site it is from.
+    backend.postsB.add(_picture(602, 'levi_c'));
+    await tester.longPress(_image('levi_c'), warnIfMissed: false);
+    final viewer = find.byType(MultiSearchDetailsPage);
+    await harness.pumpUntilFound(viewer);
+    await harness.settle();
+    final opened = tester.widget<MultiSearchDetailsPage>(viewer).feed.posts;
+    expect(opened.single.primary.post.id, 602);
+    expect(opened.single.primary.site.id, 2);
+    Navigator.of(tester.element(viewer)).pop();
+    await harness.settle();
+    // That one is gone.
+    await tester.longPress(_image('eren_2'), warnIfMissed: false);
+    await harness.pumpUntilFound(find.text(t.pictures.open_failed));
+    expect(viewer, findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+    await harness.settle();
 
     // A query of the user's own, written for another kind of site. The best
     // match is the first one, and posts without a picture don't count.

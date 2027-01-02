@@ -15,7 +15,6 @@ import '../../posts/details/widgets.dart';
 import '../../posts/details_parts/types.dart';
 import '../../posts/details_parts/widgets.dart';
 import '../../posts/hidden/widgets.dart';
-import '../../posts/listing/providers.dart';
 import '../../posts/post/providers.dart';
 import '../../posts/post/types.dart';
 import '../../posts/shares/widgets.dart';
@@ -30,13 +29,13 @@ import 'routes.dart';
 
 class MultiSearchDetailsPage extends ConsumerStatefulWidget {
   const MultiSearchDetailsPage({
-    required this.controller,
+    required this.feed,
     required this.initialIndex,
     required this.initialThumbnailUrl,
     super.key,
   });
 
-  final PostGridController<MultiSearchPost> controller;
+  final PostFeed<MultiSearchPost> feed;
   final int initialIndex;
   final String? initialThumbnailUrl;
 
@@ -49,7 +48,7 @@ class _MultiSearchDetailsPageState
     extends ConsumerState<MultiSearchDetailsPage> {
   /// Some sites list posts without the links of their files.
   late final _feed = LazyPostFeed<MultiSearchPost>(
-    widget.controller,
+    widget.feed,
     needsLoad: (post) => _isPartial(post.primary),
     load: _complete,
     previewUrlOf: (post) => post.thumbnailImageUrl,

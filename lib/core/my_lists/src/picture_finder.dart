@@ -18,8 +18,9 @@ import '../../posts/rating/types.dart';
 import '../../search/queries/providers.dart';
 import 'picture_settings.dart';
 
-/// A picture on one of the user's sites, by the ID of its profile.
-typedef SitePicture = ({int siteId, String url});
+/// A picture on one of the user's sites, by the ID of its profile, and the post
+/// it is from.
+typedef SitePicture = ({int siteId, String url, String postId});
 
 typedef PictureFinder = Future<SitePicture?> Function(String tag);
 
@@ -52,11 +53,41 @@ final pictureFinderProvider = Provider<PictureFinder>((ref) {
       final post = await _findPost(ref, site, tag, settings, refused);
       if (post == null) continue;
 
-      return (siteId: site.id, url: _urlOf(ref, site, post));
+      return (
+        siteId: site.id,
+        url: _urlOf(ref, site, post),
+        postId: post.sitePostId ?? '${post.id}',
+      );
     }
     return null;
   };
 });
+
+/// Gets the post of a picture. Fails if the site can't be asked, and is null if
+/// it's gone.
+final pictureSourceProvider =
+    Provider<Future<PostCopy?> Function(SitePicture picture)>(
+      (ref) => (picture) async {
+        final site = ref
+            .read(booruConfigProvider)
+            .firstWhereOrNull((e) => e.id == picture.siteId);
+        if (site == null) return null;
+
+        final repo = ref
+            .read(booruEngineRegistryProvider)
+            .getRepository(site.auth.booruType);
+        final post =
+            // Some sites have IDs that only this understands.
+            await repo?.fetchPost(site.auth, picture.postId) ??
+            (await ref
+                    .read(postRepoProvider(site.search))
+                    .getPost(PostId.from(picture.postId))
+                    .run())
+                .fold((error) => throw error, (post) => post);
+
+        return post == null ? null : (site: site, post: post);
+      },
+    );
 
 Future<Post?> _findPost(
   Ref ref,
