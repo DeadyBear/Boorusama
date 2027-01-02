@@ -14,6 +14,7 @@ import '../../multi_search/routes.dart';
 import '../../multi_search/types.dart';
 import '../../multi_search/widgets.dart';
 import '../../posts/post/types.dart';
+import 'locked_pictures.dart';
 import 'picture_finder.dart';
 import 'picture_settings.dart';
 import 'tag_picture.dart';
@@ -95,6 +96,8 @@ class _PictureMenuState extends ConsumerState<PictureMenu> {
 
   void _reject(String tag, SitePicture picture) {
     final pictures = ref.read(tagPicturesProvider.notifier);
+    final locks = ref.read(lockedPicturesProvider.notifier);
+    final wasLocked = ref.read(lockedPicturesProvider)[tag] == picture;
     unawaited(pictures.reject(tag, picture));
 
     final colors = Theme.of(context).colorScheme;
@@ -112,10 +115,24 @@ class _PictureMenuState extends ConsumerState<PictureMenu> {
           action: SnackBarAction(
             label: context.t.favorite_tags.undo,
             textColor: colors.onInverseSurface,
-            onPressed: () => unawaited(pictures.allow(tag, picture)),
+            onPressed: () async {
+              await pictures.allow(tag, picture);
+              if (wasLocked) await locks.lock(tag, picture);
+            },
           ),
         ),
       );
+  }
+
+  void _toggleLock(String tag, SitePicture picture, {required bool isLocked}) {
+    final locks = ref.read(lockedPicturesProvider.notifier);
+    final t = context.t.my_lists.pictures;
+    unawaited(isLocked ? locks.unlock([tag]) : locks.lock(tag, picture));
+    Kurumi.showSuccessToast(
+      context,
+      isLocked ? t.unlocked : t.locked,
+      duration: KurumiDurations.shortToast,
+    );
   }
 
   List<Widget> _items(BuildContext menuContext) {
@@ -158,6 +175,13 @@ class _PictureMenuState extends ConsumerState<PictureMenu> {
           withPost: (run) => unawaited(_withPost(picture, run)),
         ),
         const KurumiContextMenuDivider(),
+        if (tag != null)
+          if (ref.read(lockedPicturesProvider).containsKey(tag)
+              case final isLocked)
+            KurumiContextMenuTile(
+              title: isLocked ? t.unlock : t.lock,
+              onTap: () => _toggleLock(tag, picture, isLocked: isLocked),
+            ),
         if (tag != null)
           KurumiContextMenuTile(
             title: widget.isTitle ? t.reject_title : t.reject_character,

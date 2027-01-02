@@ -34,7 +34,7 @@ Mostly made for and used with Danbooru, Gelbooru and Rule34.
 ### My lists
 - Make lists of anime you've watched, games you've played or anything else, and show only images from them with a button in every listing.
 - See the characters of a title, keep favorite titles and characters (also by long-pressing a tag of a post), and get a feed of their new posts.
-- Choose which site pictures of characters and titles come from, and their sorting, rating and number of posts to pick from, or use your own query. Long-press a picture to view, save or replace it.
+- Choose which site pictures of characters and titles come from, and their sorting, rating and number of posts to pick from, or use your own query. Long-press a picture to view, save, lock or replace it.
 - Add a tag to a list by holding it under a post.
 - Export the tags of a list to a text file, as a search that leaves them out, and import such a file as a list.
 - Merge lists into one, and show titles with the same tag, such as seasons, as one entry.

@@ -1227,6 +1227,50 @@ void main() {
     await tester.tapAt(const Offset(180, 10));
     await harness.settle();
 
+    // A locked one stays when others are looked for.
+    await pick('eren_2', t.pictures.lock);
+    backend
+      ..enqueuePosts(
+        siteUrl: FakeBooruBackend.siteUrlB,
+        query: 'levi $filters',
+        page: 1,
+        posts: [_picture(608, 'levi_h')],
+      )
+      ..enqueuePosts(
+        query: 'eren $filters',
+        page: 1,
+        posts: [_picture(505, 'eren_4')],
+      );
+    await tester.tap(find.byTooltip(t.pictures.title));
+    await harness.settle();
+    await tester.tap(find.text(t.pictures.reload));
+    await harness.pumpUntilFound(_image('levi_h'));
+    expect(_image('eren_2'), findsOneWidget);
+    // Also with other settings, and after a restart.
+    final pictureSettings = harness.read(pictureSettingsProvider.notifier);
+    await pictureSettings.save(const PictureSettings(limit: 50));
+    await harness.settle();
+    harness.container
+      ..invalidate(lockedPicturesProvider)
+      ..invalidate(tagPicturesProvider);
+    await harness.settle();
+    expect(_image('eren_2'), findsOneWidget);
+    await pick('eren_2', t.pictures.unlock);
+    expect(harness.read(lockedPicturesProvider), isEmpty);
+    expect(_image('eren_2'), findsOneWidget);
+    // Turning down a locked one unlocks it, and undoing that locks it again.
+    await pick('eren_2', t.pictures.lock);
+    await pick('eren_2', t.pictures.reject_character);
+    expect(harness.read(lockedPicturesProvider), isEmpty);
+    expect(_image('eren_2'), findsNothing);
+    await tester.tap(find.text(appStrings(tester).favorite_tags.undo));
+    await harness.pumpUntilFound(_image('eren_2'));
+    expect(harness.read(lockedPicturesProvider).keys, ['eren']);
+    await harness.read(lockedPicturesProvider.notifier).unlock(['eren']);
+    await pictureSettings.save(settings);
+    await tester.pump(const Duration(seconds: 6));
+    await harness.settle();
+
     // A query of the user's own, written for another kind of site. The best
     // match is the first one, and posts without a picture don't count.
     backend

@@ -26,6 +26,21 @@ String _idOf(Post post) => post.sitePostId ?? '${post.id}';
 /// it is from.
 typedef SitePicture = ({int siteId, String url, String postId});
 
+List<Object> encodePicture(SitePicture picture) => [
+  picture.siteId,
+  picture.url,
+  picture.postId,
+];
+
+SitePicture? decodePicture(Object? value) => switch (value) {
+  [final int siteId, final String url, final String postId] => (
+    siteId: siteId,
+    url: url,
+    postId: postId,
+  ),
+  _ => null,
+};
+
 typedef PictureFinder = Future<SitePicture?> Function(String tag);
 
 /// The site that is used unless the user chose one: the one that finds the tags

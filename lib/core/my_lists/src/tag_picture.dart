@@ -19,6 +19,7 @@ import '../../images/manual_loading.dart';
 import '../../images/providers.dart';
 import '../../developer_options/providers.dart';
 import '../../posts/hidden/providers.dart';
+import 'locked_pictures.dart';
 import 'my_lists.dart';
 import 'picture_finder.dart';
 import 'picture_menu.dart';
@@ -64,6 +65,15 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
 
     ref.listen(rejectedPicturesProvider, (_, _) => _replaceUnwanted());
 
+    ref.listen(
+      lockedPicturesProvider,
+      (_, _) => state = {...state, ..._locked()},
+    );
+
+    return {..._saved(settings), ..._locked()};
+  }
+
+  Map<String, SitePicture> _saved(String settings) {
     final saved = ref.watch(miscDataStoreProvider).get(_kStoreKey);
     try {
       return switch (saved == null ? null : jsonDecode(saved)) {
@@ -71,20 +81,30 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
             when of == settings =>
           {
             for (final MapEntry(:key, :value) in pictures.entries)
-              if ((key, value) case (
-                final String tag,
-                [final int siteId, final String url, final String postId],
-              ))
-                if ((siteId: siteId, url: url, postId: postId)
-                    case final picture
-                    when !isPictureUnwanted(ref, tag, picture))
-                  tag: picture,
+              if ((key, decodePicture(value))
+                  case (
+                    final String tag,
+                    final picture?,
+                  )
+                  when !isPictureUnwanted(ref, tag, picture))
+                tag: picture,
           },
         _ => const {},
       };
     } on FormatException {
       return const {};
     }
+  }
+
+  /// Without those of sites the user no longer has.
+  Map<String, SitePicture> _locked() {
+    final sites = {for (final site in ref.read(booruConfigProvider)) site.id};
+    return {
+      for (final MapEntry(:key, :value)
+          in ref.read(lockedPicturesProvider).entries)
+        if (sites.contains(value.siteId) && !isPictureUnwanted(ref, key, value))
+          key: value,
+    };
   }
 
   void _startOver() {
@@ -102,6 +122,8 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
     };
     if (hidden.isEmpty) return;
 
+    unawaited(ref.read(lockedPicturesProvider.notifier).unlock(hidden));
+
     _asked.removeAll(hidden);
     state = {
       for (final MapEntry(:key, :value) in state.entries)
@@ -109,10 +131,10 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
     };
   }
 
-  /// Looks for new pictures of everything.
+  /// Looks for new pictures of everything that isn't locked.
   void clear() {
     _startOver();
-    state = const {};
+    state = _locked();
   }
 
   /// Doesn't use [picture] for [tag] from now on.
@@ -164,8 +186,7 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
     state = {...state, tag: picture};
     final found = [
       for (final MapEntry(:key, :value) in state.entries)
-        if (value != null)
-          MapEntry(key, [value.siteId, value.url, value.postId]),
+        if (value != null) MapEntry(key, encodePicture(value)),
     ];
 
     return ref
