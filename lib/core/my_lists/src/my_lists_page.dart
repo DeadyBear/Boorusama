@@ -114,6 +114,11 @@ class _MyListsPageState extends ConsumerState<MyListsPage> {
         title: Text(t.title),
         actions: [
           IconButton(
+            tooltip: t.find_all.title,
+            onPressed: () => goToMyListsSearchPage(ref),
+            icon: const KurumiIcon(KurumiIcons.search),
+          ),
+          IconButton(
             tooltip: t.import_list,
             onPressed: () => unawaited(_import()),
             icon: const KurumiIcon(KurumiIcons.folder),

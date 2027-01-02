@@ -1298,6 +1298,14 @@
       "search": "Search with picture query",
       "reload": "Look for new pictures"
     },
+    "find_all": {
+      "title": "Find a title or character",
+      "titles": "Titles",
+      "characters": "Characters",
+      "hint": "Looks through all your lists and favorites, and for characters on Danbooru.",
+      "none": "Nothing with this name",
+      "failed": "Characters couldn't be looked for right now"
+    },
     "import_list": "Import a list",
     "import_tags": "Import tags",
     "import_description": {

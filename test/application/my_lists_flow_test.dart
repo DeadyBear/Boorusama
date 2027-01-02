@@ -422,6 +422,24 @@ void main() {
     await tester.tapAt(const Offset(180, 400));
     await harness.settle();
     expect(large, findsNothing);
+    // One the user picked comes before it, until it's unlocked.
+    await harness.read(tagPicturesProvider.notifier).choose(
+      'shingeki_no_kyojin',
+      (
+        siteId: backend.config.id,
+        url: 'https://a.test/picked.jpg',
+        postId: '900',
+        artists: null,
+      ),
+    );
+    await harness.settle();
+    expect(_image('picked'), findsOneWidget);
+    expect(coverImage, findsNothing);
+    await harness.read(lockedPicturesProvider.notifier).unlock([
+      'shingeki_no_kyojin',
+    ]);
+    await harness.settle();
+    expect(coverImage, findsOneWidget);
 
     await tester.tap(find.text('AoT'));
     await harness.settle();
@@ -1404,6 +1422,62 @@ void main() {
     await harness.pumpUntilFound(_image('levi_d'));
     await harness.pumpUntilFound(_image('eren_3'));
     expect(harness.read(pictureSettingsProvider).query, '{tag} tea sort:score');
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('titles and characters are found in every list', (tester) async {
+    final asked = <String>[];
+    final harness = await mount(tester);
+    backend.findTags = (_) async => const [];
+    backend.searchCharacters = (name) async {
+      asked.add(name);
+      return [
+        for (final tag in ['mikasa_ackerman', 'mika_(blue_archive)'])
+          (name: tag, alias: null, isSeries: false, postCount: 1200),
+      ];
+    };
+    final t = appStrings(tester).my_lists;
+    final notifier = harness.read(myListsProvider.notifier);
+    for (final name in ['First', 'Second']) {
+      final list = await notifier.create(name);
+      await notifier.importTags(list.id, ['mikagura_school_suite', 'naruto']);
+    }
+    await harness
+        .read(listFavoritesProvider.notifier)
+        .set(
+          FavoriteKind.characters,
+          ListFavorite.character('mikasa_ackerman'),
+          isFavorite: true,
+        );
+    GoRouter.of(tester.element(postGrid().first)).push('/my_lists').ignore();
+    await harness.pumpUntilFound(find.byTooltip(t.find_all.title));
+    await harness.settle();
+    await tester.tap(find.byTooltip(t.find_all.title));
+    await harness.pumpUntilFound(find.text(t.find_all.hint));
+    await harness.settle();
+
+    await tester.enterText(find.byType(TextField), 'mi');
+    await tester.pump();
+    // Once, with the lists it's in.
+    expect(find.text('First · Second'), findsOneWidget);
+    expect(find.text('mikasa ackerman'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(asked, isEmpty);
+
+    await tester.enterText(find.byType(TextField), 'mik');
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'mika');
+    await harness.pumpUntilFound(find.text('mika (blue archive)'));
+    expect(asked, ['mika']);
+    // The favorite isn't there twice.
+    expect(find.text('mikasa ackerman'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'naru');
+    await harness.settle();
+    expect(find.text('First · Second'), findsOneWidget);
+    await tester.tap(find.text('First · Second'));
+    await harness.pumpUntilFound(find.text(t.search));
     await tester.pump(const Duration(seconds: 6));
     expect(tester.takeException(), isNull);
   });

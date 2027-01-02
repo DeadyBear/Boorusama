@@ -96,6 +96,13 @@ abstract class BooruRepository {
     String tag,
   );
 
+  /// Characters with a name like this. Works where [canFindTags] is true.
+  Future<List<FoundTag>> searchCharacters(
+    Ref ref,
+    BooruConfigAuth config,
+    String name,
+  );
+
   Future<bool> canAddToFavorites(Ref ref, BooruConfigAuth config);
 
   /// Watches whether the post is a favorite. Null while that isn't known.

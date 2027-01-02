@@ -46,6 +46,19 @@ final characterLookupProvider = Provider<TagLookup?>((ref) {
   return null;
 });
 
+/// Finds characters by a part of their name on the same site.
+final characterSearchProvider = Provider<TagLookup?>((ref) {
+  final registry = ref.watch(booruEngineRegistryProvider);
+
+  for (final site in ref.watch(booruConfigProvider)) {
+    final repo = registry.getRepository(site.auth.booruType);
+    if (repo != null && repo.canFindTags) {
+      return (name) => repo.searchCharacters(ref, site.auth, name);
+    }
+  }
+  return null;
+});
+
 enum TitleMatchStatus { idle, running, failed, noSite }
 
 typedef TitleMatchProgress = ({TitleMatchStatus status, int done, int total});

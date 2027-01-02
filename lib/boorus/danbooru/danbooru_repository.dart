@@ -73,6 +73,7 @@ import 'tags/user_metatags/providers.dart';
 import 'text_markup/providers.dart';
 
 /// https://danbooru.donmai.us/wiki_pages/howto:tag
+const _kCharacterCategory = '4';
 const _kCopyrightCategory = '3';
 
 const _kMaxCharacters = 200;
@@ -181,6 +182,25 @@ class DanbooruRepository extends BooruRepositoryDefault {
     Ref ref,
     BooruConfigAuth config,
     String name,
+  ) => _findTags(ref, config, name, (category) => category != null);
+
+  @override
+  Future<List<FoundTag>> searchCharacters(
+    Ref ref,
+    BooruConfigAuth config,
+    String name,
+  ) => _findTags(
+    ref,
+    config,
+    name,
+    (category) => category == _kCharacterCategory,
+  );
+
+  Future<List<FoundTag>> _findTags(
+    Ref ref,
+    BooruConfigAuth config,
+    String name,
+    bool Function(String? category) isWanted,
   ) async {
     final tags = await ref
         .read(danbooruClientProvider(config))
@@ -188,7 +208,7 @@ class DanbooruRepository extends BooruRepositoryDefault {
 
     return [
       for (final tag in tags)
-        if (tag.value case final value? when tag.category != null)
+        if (tag.value case final value? when isWanted(tag.category?.toString()))
           (
             name: value,
             alias: tag.antecedent,

@@ -7,6 +7,7 @@ import 'backloggd_page.dart';
 import 'list_favorites.dart';
 import 'my_list_page.dart';
 import 'my_lists_page.dart';
+import 'my_lists_search_page.dart';
 import 'title_characters_page.dart';
 
 const _kMyListsPath = '/my_lists';
@@ -29,6 +30,13 @@ final myListsRoutes = GoRoute(
             tag: state.uri.queryParameters['tag'] ?? '',
           ),
         ),
+      ),
+    ),
+    GoRoute(
+      path: 'search',
+      name: '$_kMyListsPath/search',
+      pageBuilder: genericMobilePageBuilder(
+        builder: (_, _) => const MyListsSearchPage(),
       ),
     ),
     GoRoute(
@@ -56,6 +64,10 @@ final myListsRoutes = GoRoute(
 
 void goToMyListsPage(WidgetRef ref) {
   ref.router.push(_kMyListsPath);
+}
+
+void goToMyListsSearchPage(WidgetRef ref) {
+  ref.router.push('$_kMyListsPath/search');
 }
 
 void goToMyListPage(WidgetRef ref, int id) {
