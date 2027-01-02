@@ -1101,6 +1101,45 @@ void main() {
     await harness.settle();
     await tester.tap(find.text(t.pictures.reload));
     await harness.pumpUntilFound(_image('levi_c'));
+
+    // A query of the user's own, written for another kind of site. The best
+    // match is the first one, and posts without a picture don't count.
+    backend
+      ..enqueuePosts(
+        siteUrl: FakeBooruBackend.siteUrlB,
+        query: 'levi tea order:score',
+        page: 1,
+        posts: [
+          TestPost(id: 603),
+          TestPost(id: 604, thumbnailImageUrl: 'https://a.test/levi_d.jpg'),
+          _picture(605, 'levi_e'),
+        ],
+      )
+      ..enqueuePostFailure(
+        siteUrl: FakeBooruBackend.siteUrlB,
+        query: 'eren tea order:score',
+        page: 1,
+        error: ServerError(httpStatusCode: 422, message: ''),
+      )
+      ..enqueuePosts(
+        query: 'eren tea order:score',
+        page: 1,
+        posts: [_picture(504, 'eren_3')],
+      );
+    await tester.tap(find.byTooltip(t.pictures.title));
+    await harness.settle();
+    await choose(find.text(t.pictures.use_query));
+    expect(find.text(t.pictures.sort), findsNothing);
+    await tester.enterText(
+      find.descendant(of: sheet, matching: find.byType(TextField)),
+      '{tag} tea sort:score',
+    );
+    await harness.settle();
+    expect(find.textContaining('hatsune_miku tea sort:score'), findsOneWidget);
+    await tester.tap(find.text(appStrings(tester).generic.action.save));
+    await harness.pumpUntilFound(_image('levi_d'));
+    await harness.pumpUntilFound(_image('eren_3'));
+    expect(harness.read(pictureSettingsProvider).query, '{tag} tea sort:score');
     await tester.pump(const Duration(seconds: 6));
     expect(tester.takeException(), isNull);
   });

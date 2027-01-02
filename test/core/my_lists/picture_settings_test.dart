@@ -45,12 +45,24 @@ void main() {
     );
   });
 
+  test('puts the tag in a query of the user', () {
+    String search(String query) =>
+        PictureSettings(query: query).queryFor('levi');
+
+    expect(search('{tag} solo'), 'levi solo');
+    expect(search('solo {tag}_(cosplay)'), 'solo levi_(cosplay)');
+    expect(search(' solo '), 'levi solo');
+    expect(search(''), 'levi');
+  });
+
   test('settings survive saving, and broken ones are the default', () {
     const settings = PictureSettings(
       siteId: 3,
       sort: PictureSort.random,
       limit: 100,
       ratings: {Rating.general, Rating.explicit},
+      usesQuery: true,
+      query: '{tag} solo',
     );
 
     expect(PictureSettings.decode(settings.encode()), settings);

@@ -1267,6 +1267,10 @@
         "questionable": "Questionable",
         "explicit": "Explicit"
       },
+      "use_query": "Use my own query instead",
+      "use_query_description": "Replaces the sorting, rating and number of posts",
+      "query": "Query",
+      "query_help": "${tag} stands for the character or title. The first post found is used.\nExample: ${example}",
       "reload": "Look for new pictures"
     },
     "import_list": "Import a list",

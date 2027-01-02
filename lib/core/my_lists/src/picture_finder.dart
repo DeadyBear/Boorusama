@@ -73,14 +73,30 @@ Future<Post?> _findPost(
   );
   final language = ref.read(queryLanguageProvider(site.auth));
 
-  Future<Either<BooruError, PostResult<Post>>> search(List<String> query) => ref
+  Future<Either<BooruError, PostResult<Post>>> search(List<String> tags) => ref
       .read(postRepoProvider(site.search))
       .getPostsFromController(
-        multiSearchTags(translator.translate(query).tags.join(' '), language),
+        multiSearchTags(tags.join(' '), language),
         1,
         limit: settings.limit,
       )
       .run();
+
+  if (settings.usesQuery) {
+    final query = translator.translate(
+      splitMultiSearchQuery(settings.queryFor(tag)),
+    );
+    final result = await search(query.tags);
+
+    return result.fold(
+      // Asking again won't help if the site doesn't take the search.
+      (error) => _isRefusal(error) ? null : throw error,
+      // The user decides what comes first.
+      (data) => data.posts.firstWhereOrNull(
+        (e) => e.thumbnailImageUrl.isNotEmpty && query.accepts(e),
+      ),
+    );
+  }
 
   // Sites whose filters aren't known only get the tag.
   final rating = dialect == null ? null : _ratingOf(settings);
@@ -95,7 +111,9 @@ Future<Post?> _findPost(
 
   for (var i = refused[site.id] ?? 0; ; i++) {
     final index = i.clamp(0, attempts.length - 1);
-    final result = await search(attempts[index].split(' '));
+    final result = await search(
+      translator.translate(attempts[index].split(' ')).tags,
+    );
     if (index < attempts.length - 1 && result.fold(_isRefusal, (_) => false)) {
       refused[site.id] = index + 1;
       continue;

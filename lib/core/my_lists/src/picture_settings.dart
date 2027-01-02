@@ -11,6 +11,9 @@ import '../../posts/rating/types.dart';
 
 const kPictureSettingsKey = 'my_lists_pictures';
 
+/// Stands for the title or character in a search of the user's own.
+const kPictureTag = '{tag}';
+
 /// How many posts to choose a picture from.
 const kPictureLimits = [10, 20, 50, 100];
 
@@ -37,6 +40,8 @@ class PictureSettings extends Equatable {
     this.sort = PictureSort.score,
     this.limit = 20,
     this.ratings = const {Rating.general},
+    this.usesQuery = false,
+    this.query = '',
   });
 
   /// A profile of the user. Null for the site that finds the tags of titles.
@@ -47,16 +52,35 @@ class PictureSettings extends Equatable {
   /// Never empty.
   final Set<Rating> ratings;
 
+  /// Whether [query] is used instead of the sorting and the ratings.
+  final bool usesQuery;
+
+  /// A search of the user's own, with [kPictureTag] for the title or character.
+  final String query;
+
+  /// What to search for to get a picture of [tag].
+  String queryFor(String tag) {
+    final query = this.query.trim();
+    // Without it every picture would be the same.
+    return query.contains(kPictureTag)
+        ? query.replaceAll(kPictureTag, tag)
+        : '$tag $query'.trim();
+  }
+
   PictureSettings copyWith({
     int? Function()? siteId,
     PictureSort? sort,
     int? limit,
     Set<Rating>? ratings,
+    bool? usesQuery,
+    String? query,
   }) => PictureSettings(
     siteId: siteId != null ? siteId() : this.siteId,
     sort: sort ?? this.sort,
     limit: limit ?? this.limit,
     ratings: ratings ?? this.ratings,
+    usesQuery: usesQuery ?? this.usesQuery,
+    query: query ?? this.query,
   );
 
   String encode() => jsonEncode({
@@ -67,6 +91,9 @@ class PictureSettings extends Equatable {
       for (final rating in kPictureRatings)
         if (ratings.contains(rating)) rating.name,
     ],
+    // Left out without one, as pictures found earlier are still right.
+    if (usesQuery) 'usesQuery': true,
+    if (query.isNotEmpty) 'query': query,
   });
 
   static PictureSettings decode(String? value) {
@@ -92,6 +119,11 @@ class PictureSettings extends Equatable {
             ? json['limit'] as int
             : defaults.limit,
         ratings: ratings.isEmpty ? defaults.ratings : ratings,
+        usesQuery: json['usesQuery'] == true,
+        query: switch (json['query']) {
+          final String query => query,
+          _ => '',
+        },
       );
     } on FormatException {
       return defaults;
@@ -99,7 +131,7 @@ class PictureSettings extends Equatable {
   }
 
   @override
-  List<Object?> get props => [siteId, sort, limit, ratings];
+  List<Object?> get props => [siteId, sort, limit, ratings, usesQuery, query];
 }
 
 final pictureSettingsProvider =
