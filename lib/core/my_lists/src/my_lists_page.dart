@@ -178,6 +178,14 @@ class _MyListsPageState extends ConsumerState<MyListsPage> {
                 label: Text(context.t.following.favorites.title),
               ),
             ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: FilledButton.tonalIcon(
+              onPressed: () => goToBookmarkStatsPage(ref),
+              icon: const KurumiIcon(KurumiIcons.statistics),
+              label: Text(t.stats.title),
+            ),
+          ),
         ],
       ),
     );

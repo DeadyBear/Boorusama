@@ -229,7 +229,7 @@ final artistSuggestionsProvider = StreamProvider.autoDispose<ArtistSuggestions>(
   },
 );
 
-/// Tells artists from other tags. Bookmarks don't say which is which.
+/// Tells artists, and other kinds of tags, apart. Bookmarks don't say which is which.
 class ArtistTagLookup {
   ArtistTagLookup._(this._ref, this._cache, this._sites, this._hosts);
 
@@ -271,13 +271,19 @@ class ArtistTagLookup {
     _down.clear();
   }
 
-  Future<Set<String>> artistsAmong(List<String> tags) async {
-    final artists = <String>{};
+  Future<Set<String>> artistsAmong(List<String> tags) async => {
+    for (final MapEntry(:key, :value) in (await categoriesOf(tags)).entries)
+      if (value == 'artist') key,
+  };
+
+  /// What each tag stands for, without those nobody knows.
+  Future<Map<String, String>> categoriesOf(List<String> tags) async {
+    final categories = <String, String>{};
     final unknown = tags.toSet();
     void learn(String tag, String category) {
       final name = normalizeArtist(tag);
       if (!unknown.remove(name)) return;
-      if (category == 'artist') artists.add(name);
+      categories[name] = category;
     }
 
     final asked = {for (final site in _sites) site.url};
@@ -327,7 +333,7 @@ class ArtistTagLookup {
       ]);
     }
 
-    return artists;
+    return categories;
   }
 
   Future<List<Tag>> _lookUp(BooruConfigAuth site, Set<String> tags) async {

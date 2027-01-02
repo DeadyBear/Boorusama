@@ -1298,6 +1298,21 @@
       "search": "Search with picture query",
       "reload": "Look for new pictures"
     },
+    "wall": {
+      "title": "Picture wall",
+      "size": "Change the size"
+    },
+    "stats": {
+      "title": "Most bookmarked",
+      "characters": "Characters",
+      "titles": "Titles",
+      "artists": "Artists",
+      "looking": "Looking through the tags of your bookmarks",
+      "none": "Nothing was found in your bookmarks",
+      "failed": "The tags of your bookmarks couldn't be looked up",
+      "incomplete": "Some tags couldn't be looked up, so some may be missing.",
+      "more": "Load more"
+    },
     "find_all": {
       "title": "Find a title or character",
       "titles": "Titles",

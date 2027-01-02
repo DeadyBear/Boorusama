@@ -22,6 +22,10 @@ import 'package:boorusama/core/my_lists/src/backloggd.dart';
 import 'package:boorusama/core/my_lists/src/backloggd_page.dart';
 import 'package:boorusama/core/my_lists/src/tag_picture.dart';
 import 'package:boorusama/core/my_lists/src/my_list_page.dart';
+import 'package:boorusama/core/following/providers.dart';
+import 'package:boorusama/core/my_lists/src/bookmark_stats.dart';
+import 'package:boorusama/core/my_lists/src/bookmark_stats_page.dart';
+import 'package:boorusama/core/my_lists/src/picture_wall_page.dart';
 import 'package:boorusama/core/my_lists/src/picture_picker.dart';
 import 'package:boorusama/core/my_lists/src/picture_settings_sheet.dart';
 import 'package:boorusama/core/my_lists/src/picture_tile.dart';
@@ -152,6 +156,21 @@ void main() {
         );
       },
       additionalOverrides: [
+        bookmarkStatsProvider.overrideWith(
+          (_) => Stream.value((
+            tags: {
+              StatKind.characters: [
+                (tag: 'levi_ackerman', count: 7),
+                (tag: 'eren_yeager', count: 2),
+              ],
+              StatKind.titles: [(tag: 'naruto', count: 5)],
+              StatKind.artists: [(tag: 'someone', count: 3)],
+            },
+            done: true,
+            hasMore: false,
+            incomplete: false,
+          )),
+        ),
         listFetcherProvider.overrideWithValue((service, user, {key}) async {
           fetches.add('${service.name} $user $key');
           if (problem case final problem?) throw ListServiceException(problem);
@@ -1478,6 +1497,69 @@ void main() {
     expect(find.text('First · Second'), findsOneWidget);
     await tester.tap(find.text('First · Second'));
     await harness.pumpUntilFound(find.text(t.search));
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('favorites have a wall, and come from the most bookmarked', (
+    tester,
+  ) async {
+    final harness = await mount(tester);
+    final t = appStrings(tester).my_lists;
+    GoRouter.of(tester.element(postGrid().first)).push('/my_lists').ignore();
+    await harness.pumpUntilFound(find.text(t.stats.title));
+    await harness.settle();
+    await tester.ensureVisible(find.text(t.stats.title));
+    await harness.settle();
+    await tester.tap(find.text(t.stats.title));
+    final stats = find.byType(BookmarkStatsPage);
+    await harness.pumpUntilFound(find.text('levi ackerman'));
+    await harness.settle();
+
+    Finder star() => find.descendant(
+      of: stats,
+      matching: find.byTooltip(t.favorites.add),
+    );
+    expect(star(), findsNWidgets(2));
+    await tester.tap(star().first);
+    await harness.settle();
+    expect(star(), findsOneWidget);
+    await tester.tap(find.text(t.stats.titles));
+    await harness.settle();
+    await tester.tap(star());
+    await harness.settle();
+    await tester.tap(find.text(t.stats.artists));
+    await harness.settle();
+    await tester.tap(find.text(appStrings(tester).following.follow_short));
+    await harness.settle();
+    expect(harness.read(followedNamesProvider), {'someone'});
+    Navigator.of(tester.element(stats)).pop();
+    await harness.settle();
+
+    // What is chosen first is what it was opened for.
+    await tester.tap(find.byTooltip(t.wall.title).first);
+    final wall = find.byType(PictureWallPage);
+    await harness.pumpUntilFound(wall);
+    await harness.settle();
+    Finder picture(String name) =>
+        find.descendant(of: wall, matching: find.text(name));
+    expect(picture('naruto'), findsOneWidget);
+    expect(picture('levi ackerman'), findsNothing);
+    await tester.tap(picture(t.find_all.characters));
+    await harness.settle();
+    expect(picture('levi ackerman'), findsOneWidget);
+    double width() => tester
+        .getSize(
+          find.descendant(of: wall, matching: find.byType(TagPicture)).first,
+        )
+        .width;
+    final large = width();
+    expect(large, greaterThan(150));
+    await tester.tap(find.byTooltip(t.wall.size));
+    await harness.settle();
+    expect(width(), lessThan(large));
+    await tester.tap(picture('levi ackerman'), warnIfMissed: false);
+    await harness.pumpUntilFound(find.byType(MultiSearchPage));
     await tester.pump(const Duration(seconds: 6));
     expect(tester.takeException(), isNull);
   });

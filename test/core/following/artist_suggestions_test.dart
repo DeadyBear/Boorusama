@@ -12,6 +12,7 @@ import 'package:boorusama/core/cache/providers.dart';
 import 'package:boorusama/core/configs/config/types.dart';
 import 'package:boorusama/core/configs/manage/providers.dart';
 import 'package:boorusama/core/following/providers.dart';
+import 'package:boorusama/core/my_lists/src/bookmark_stats.dart';
 import 'package:boorusama/core/posts/post/types.dart';
 import 'package:boorusama/core/tags/categories/types.dart';
 import 'package:boorusama/core/tags/local/providers.dart';
@@ -120,6 +121,10 @@ void main() {
                   for (final tag in tags)
                     if (artists.contains(tag) || tag.startsWith('by_'))
                       Tag.noCount(name: tag, category: TagCategory.artist())
+                    else if (tag.startsWith('chara_'))
+                      Tag.noCount(name: tag, category: TagCategory.character())
+                    else if (tag.startsWith('series_') || tag == 'original')
+                      Tag.noCount(name: tag, category: TagCategory.copyright())
                     else if (tag == '1girl')
                       Tag.noCount(name: tag, category: TagCategory.general()),
                 ];
@@ -181,6 +186,43 @@ void main() {
       await second.read(dismissedArtistsProvider.notifier).add('nobody');
       expect((await suggest(second)).artists.map((e) => e.name), ['other']);
       expect(lookups, isEmpty);
+    });
+
+    test('the most bookmarked of each kind are counted', () async {
+      final bookmarks = [
+        // Recent ones don't count more here.
+        for (var i = 0; i < 3; i++)
+          _bookmark(i, {
+            '1girl',
+            'chara_a',
+            'series_a',
+            'original',
+            'someone',
+          }, daysAgo: 2000),
+        for (var i = 3; i < 5; i++) _bookmark(i, {'1girl', 'chara_b', 'other'}),
+        _bookmark(5, {'chara_once'}),
+      ];
+      final box = container(bookmarks);
+      BookmarkStats? last;
+      box.listen(
+        bookmarkStatsProvider,
+        (_, next) => last = next.valueOrNull,
+        fireImmediately: true,
+      );
+      while (last?.done != true) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+
+      expect(last!.tags[StatKind.characters], [
+        (tag: 'chara_a', count: 3),
+        (tag: 'chara_b', count: 2),
+      ]);
+      expect(last!.tags[StatKind.titles], [(tag: 'series_a', count: 3)]);
+      expect(last!.tags[StatKind.artists], [
+        (tag: 'someone', count: 3),
+        (tag: 'other', count: 2),
+      ]);
+      expect(last!.hasMore, isFalse);
     });
 
     test('say when tags could not be looked up, and ask again later', () async {

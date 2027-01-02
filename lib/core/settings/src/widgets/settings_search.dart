@@ -254,6 +254,12 @@ List<SettingsSearchItem> settingsSearchItems(
       (context, _) => unawaited(showPictureSettingsSheet(context)),
     ),
     elsewhere(
+      context.t.my_lists.stats.title,
+      context.t.my_lists.title,
+      'statistics bookmark count top favorite character title artist',
+      (_, ref) => goToBookmarkStatsPage(ref),
+    ),
+    elsewhere(
       context.t.account_sync.title,
       t.settings,
       'copy account favorites',

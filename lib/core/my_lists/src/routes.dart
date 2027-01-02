@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 // Project imports:
 import '../../router.dart';
 import 'backloggd_page.dart';
+import 'bookmark_stats_page.dart';
 import 'list_favorites.dart';
 import 'my_list_page.dart';
 import 'my_lists_page.dart';
 import 'my_lists_search_page.dart';
+import 'picture_wall_page.dart';
 import 'title_characters_page.dart';
 
 const _kMyListsPath = '/my_lists';
@@ -40,6 +42,25 @@ final myListsRoutes = GoRoute(
       ),
     ),
     GoRoute(
+      path: 'wall',
+      name: '$_kMyListsPath/wall',
+      pageBuilder: genericMobilePageBuilder(
+        builder: (_, state) => PictureWallPage(
+          kind: FavoriteKind.values.firstWhere(
+            (e) => e.name == state.uri.queryParameters['kind'],
+            orElse: () => FavoriteKind.characters,
+          ),
+        ),
+      ),
+    ),
+    GoRoute(
+      path: 'stats',
+      name: '$_kMyListsPath/stats',
+      pageBuilder: genericMobilePageBuilder(
+        builder: (_, _) => const BookmarkStatsPage(),
+      ),
+    ),
+    GoRoute(
       path: ':id',
       name: '$_kMyListsPath/:id',
       pageBuilder: genericMobilePageBuilder(
@@ -68,6 +89,14 @@ void goToMyListsPage(WidgetRef ref) {
 
 void goToMyListsSearchPage(WidgetRef ref) {
   ref.router.push('$_kMyListsPath/search');
+}
+
+void goToPictureWallPage(WidgetRef ref, FavoriteKind kind) {
+  ref.router.push('$_kMyListsPath/wall?kind=${kind.name}');
+}
+
+void goToBookmarkStatsPage(WidgetRef ref) {
+  ref.router.push('$_kMyListsPath/stats');
 }
 
 void goToMyListPage(WidgetRef ref, int id) {

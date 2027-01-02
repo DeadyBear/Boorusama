@@ -120,7 +120,14 @@ class _FavoriteSectionState extends ConsumerState<FavoriteSection> {
                   style: theme.textTheme.titleMedium,
                 ),
               ),
-              if (favorites.isNotEmpty) const ThumbnailViewButton(),
+              if (favorites.isNotEmpty) ...[
+                IconButton(
+                  tooltip: context.t.my_lists.wall.title,
+                  onPressed: () => goToPictureWallPage(ref, widget.kind),
+                  icon: const KurumiIcon(KurumiIcons.dashboard),
+                ),
+                const ThumbnailViewButton(),
+              ],
             ],
           ),
           if (favorites.isEmpty)

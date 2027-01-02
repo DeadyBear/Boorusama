@@ -36,6 +36,7 @@ Mostly made for and used with Danbooru, Gelbooru and Rule34.
 - See the characters of a title, keep favorite titles and characters (also by long-pressing a tag of a post), and get a feed of their new posts.
 - Choose which site pictures of characters and titles come from, and their sorting, rating and number of posts to pick from, or use your own query. Long-press a picture to view, save, lock or replace it, or choose one yourself.
 - Find a title or character across all your lists.
+- See your favorites as a wall of pictures, and which characters, titles and artists you bookmark most.
 - Add a tag to a list by holding it under a post.
 - Export the tags of a list to a text file, as a search that leaves them out, and import such a file as a list.
 - Merge lists into one, and show titles with the same tag, such as seasons, as one entry.
