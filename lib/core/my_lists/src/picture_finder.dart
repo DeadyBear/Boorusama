@@ -18,6 +18,7 @@ import '../../posts/post/types.dart';
 import '../../posts/rating/types.dart';
 import '../../search/queries/providers.dart';
 import 'picture_settings.dart';
+import 'rejected_pictures.dart';
 
 String _idOf(Post post) => post.sitePostId ?? '${post.id}';
 
@@ -66,27 +67,41 @@ final pictureFinderProvider = Provider<PictureFinder>((ref) {
   };
 });
 
-/// Whether the user has hidden a post of a site, by the ID the site gave it.
-bool _isHidden(Ref ref, BooruConfig site, String postId) => ref
-    .read(hiddenPostsProvider(site.auth.hiddenPostsSite))
-    .contains(int.tryParse(postId));
+/// The same for every profile of a site.
+String _keyOf(BooruConfig site, String postId) =>
+    '${site.auth.hiddenPostsSite}/$postId';
 
-/// Whether the user has hidden the post of a picture.
-bool isPictureHidden(Ref ref, SitePicture picture) => switch (ref
+/// Whether the user has hidden a post, or doesn't want it for [tag].
+bool _isUnwanted(Ref ref, BooruConfig site, String tag, String postId) =>
+    ref
+        .read(hiddenPostsProvider(site.auth.hiddenPostsSite))
+        .contains(int.tryParse(postId)) ||
+    (ref.read(rejectedPicturesProvider)[tag]?.contains(_keyOf(site, postId)) ??
+        false);
+
+BooruConfig? _siteOf(Ref ref, SitePicture picture) => ref
     .read(booruConfigProvider)
-    .firstWhereOrNull((e) => e.id == picture.siteId)) {
-  null => false,
-  final site => _isHidden(ref, site, picture.postId),
-};
+    .firstWhereOrNull((e) => e.id == picture.siteId);
+
+bool isPictureUnwanted(Ref ref, String tag, SitePicture picture) =>
+    switch (_siteOf(ref, picture)) {
+      null => false,
+      final site => _isUnwanted(ref, site, tag, picture.postId),
+    };
+
+/// What a picture is turned down by.
+String pictureIdOf(Ref ref, SitePicture picture) =>
+    switch (_siteOf(ref, picture)) {
+      null => picture.postId,
+      final site => _keyOf(site, picture.postId),
+    };
 
 /// Gets the post of a picture. Fails if the site can't be asked, and is null if
 /// it's gone.
 final pictureSourceProvider =
     Provider<Future<PostCopy?> Function(SitePicture picture)>(
       (ref) => (picture) async {
-        final site = ref
-            .read(booruConfigProvider)
-            .firstWhereOrNull((e) => e.id == picture.siteId);
+        final site = _siteOf(ref, picture);
         if (site == null) return null;
 
         final repo = ref
@@ -143,14 +158,14 @@ Future<Post?> _findPost(
         (e) =>
             e.thumbnailImageUrl.isNotEmpty &&
             query.accepts(e) &&
-            !_isHidden(ref, site, _idOf(e)),
+            !_isUnwanted(ref, site, tag, _idOf(e)),
       ),
     );
   }
 
   // Sites whose filters aren't known only get the tag.
-  final rating = dialect == null ? null : _ratingOf(settings);
-  final sort = dialect == null ? null : _sortOf(settings);
+  final rating = dialect == null ? null : settings.ratingTag;
+  final sort = dialect == null ? null : settings.sortTag;
   // Some accounts can't use that many tags at once. What is left out is made up
   // for by choosing from what was found.
   final attempts = {
@@ -172,7 +187,7 @@ Future<Post?> _findPost(
     return result.fold(
       (error) => throw error,
       (data) => choosePicture(
-        data.posts.where((e) => !_isHidden(ref, site, _idOf(e))),
+        data.posts.where((e) => !_isUnwanted(ref, site, tag, _idOf(e))),
         settings,
         wasFiltered: rating != null && attempts[index].contains(' $rating'),
         hasSensitiveRating: dialect?.hasSensitiveRating ?? false,
@@ -180,20 +195,6 @@ Future<Post?> _findPost(
     );
   }
 }
-
-/// Null for every rating.
-String? _ratingOf(PictureSettings settings) => switch (settings.ratings) {
-  final all when all.length == kPictureRatings.length => null,
-  final one when one.length == 1 => 'rating:${one.single.toFullString()}',
-  final some => 'rating:${some.map((e) => e.toShortString()).join(',')}',
-};
-
-/// Null for the newest, which come first anyway.
-String? _sortOf(PictureSettings settings) => switch (settings.sort) {
-  PictureSort.score => 'order:score',
-  PictureSort.random => 'order:random',
-  PictureSort.newest => null,
-};
 
 bool _isRefusal(BooruError error) => switch (error) {
   ServerError(:final httpStatusCode) => switch (httpStatusCode) {

@@ -3,14 +3,10 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 
-// Flutter imports:
-import 'package:flutter/services.dart';
-
 // Package imports:
 import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:i18n/i18n.dart';
 import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
@@ -22,13 +18,12 @@ import '../../images/booru_image.dart';
 import '../../images/manual_loading.dart';
 import '../../images/providers.dart';
 import '../../developer_options/providers.dart';
-import '../../multi_search/routes.dart';
-import '../../multi_search/types.dart';
 import '../../posts/hidden/providers.dart';
-import '../../posts/post/types.dart';
 import 'my_lists.dart';
 import 'picture_finder.dart';
+import 'picture_menu.dart';
 import 'picture_settings.dart';
+import 'rejected_pictures.dart';
 
 const _kStoreKey = 'character_pictures';
 const _kMaxSaved = 1000;
@@ -64,8 +59,10 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
         site.auth.hiddenPostsSite,
     };
     for (final site in sites) {
-      ref.listen(hiddenPostsProvider(site), (_, _) => _replaceHidden());
+      ref.listen(hiddenPostsProvider(site), (_, _) => _replaceUnwanted());
     }
+
+    ref.listen(rejectedPicturesProvider, (_, _) => _replaceUnwanted());
 
     final saved = ref.watch(miscDataStoreProvider).get(_kStoreKey);
     try {
@@ -79,7 +76,8 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
                 [final int siteId, final String url, final String postId],
               ))
                 if ((siteId: siteId, url: url, postId: postId)
-                    case final picture when !isPictureHidden(ref, picture))
+                    case final picture
+                    when !isPictureUnwanted(ref, tag, picture))
                   tag: picture,
           },
         _ => const {},
@@ -95,11 +93,12 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
     _asked.retainAll(_waiting);
   }
 
-  /// Looks for other pictures in place of those the user has hidden now.
-  void _replaceHidden() {
+  /// Looks for other pictures in place of those the user has hidden or
+  /// turned down now.
+  void _replaceUnwanted() {
     final hidden = {
       for (final MapEntry(:key, :value) in state.entries)
-        if (value != null && isPictureHidden(ref, value)) key,
+        if (value != null && isPictureUnwanted(ref, key, value)) key,
     };
     if (hidden.isEmpty) return;
 
@@ -114,6 +113,19 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
   void clear() {
     _startOver();
     state = const {};
+  }
+
+  /// Doesn't use [picture] for [tag] from now on.
+  Future<void> reject(String tag, SitePicture picture) => ref
+      .read(rejectedPicturesProvider.notifier)
+      .reject(tag, pictureIdOf(ref, picture));
+
+  /// Goes back to a picture that was turned down.
+  Future<void> allow(String tag, SitePicture picture) async {
+    await ref
+        .read(rejectedPicturesProvider.notifier)
+        .allow(tag, pictureIdOf(ref, picture));
+    await _save(tag, picture);
   }
 
   void load(String tag) {
@@ -132,7 +144,10 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
     _running++;
     try {
       final picture = await ref.read(pictureFinderProvider)(tag);
-      if (identical(run, _run)) await _save(tag, picture);
+      // The user may have brought one back meanwhile.
+      if (identical(run, _run) && !state.containsKey(tag)) {
+        await _save(tag, picture);
+      }
     } catch (_) {
       // May work when it's shown again.
       if (identical(run, _run)) _asked.remove(tag);
@@ -168,7 +183,7 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
 }
 
 /// Covers of the titles in the user's lists, by main tag.
-final _titleCoversProvider = Provider<Map<String, String>>((ref) {
+final titleCoversProvider = Provider<Map<String, String>>((ref) {
   final covers = <String, String>{};
   for (final list in ref.watch(myListsProvider.select((e) => e.lists))) {
     for (final title in list.titles) {
@@ -184,89 +199,10 @@ final _titleCoversProvider = Provider<Map<String, String>>((ref) {
 });
 
 /// Covers aren't on a booru, so nothing of the user's profiles is sent along.
-final _coverDioProvider = Provider<Dio>((_) => Dio());
+final coverDioProvider = Provider<Dio>((_) => Dio());
 
 /// A picture of what a tag stands for, which is looked for when it's first
 /// shown. Fills the space it has without a [size].
-/// The tag whose post is being loaded.
-final _openingProvider = StateProvider.autoDispose<String?>((_) => null);
-
-/// Opens the post a picture is from, or shows the cover of a title. Does nothing
-/// if there is no picture.
-Future<void> openTagPicture(
-  BuildContext context,
-  WidgetRef ref,
-  String? tag, {
-  required bool isTitle,
-  String? cover,
-}) async {
-  final shownCover = isTitle
-      ? cover ?? ref.read(_titleCoversProvider)[tag]
-      : null;
-  if (shownCover != null) {
-    unawaited(HapticFeedback.mediumImpact());
-    return showDialog<void>(
-      context: context,
-      builder: (_) => _CoverDialog(url: shownCover),
-    );
-  }
-
-  final picture = ref.read(tagPicturesProvider)[tag];
-  final opening = ref.read(_openingProvider.notifier);
-  if (picture == null || opening.state != null) return;
-
-  unawaited(HapticFeedback.mediumImpact());
-  opening.state = tag;
-  final failed = context.t.my_lists.pictures.open_failed;
-  PostCopy? source;
-  try {
-    source = await ref.read(pictureSourceProvider)(picture);
-  } catch (_) {
-    // Told below.
-  } finally {
-    if (opening.mounted) opening.state = null;
-  }
-  // The user may have gone elsewhere meanwhile.
-  if (!context.mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
-
-  if (source == null) {
-    Kurumi.showErrorToast(context, failed);
-    return;
-  }
-  goToMultiSearchDetailsPage(
-    ref,
-    feed: FixedPostFeed([
-      MultiSearchPost(id: 0, primary: source, sites: [source.site]),
-    ]),
-    index: 0,
-    thumbnailUrl: picture.url,
-  );
-}
-
-class _CoverDialog extends ConsumerWidget {
-  const _CoverDialog({required this.url});
-
-  final String url;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: () => Navigator.of(context).pop(),
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: InteractiveViewer(
-        child: BooruRawImage(
-          dio: ref.watch(_coverDioProvider),
-          imageUrl: url,
-          imageCacheManager: ref.watch(defaultImageCacheManagerProvider),
-          aspectRatio: null,
-          fit: BoxFit.contain,
-        ),
-      ),
-    ),
-  );
-}
-
 class TagPicture extends ConsumerStatefulWidget {
   const TagPicture.character({required String this.tag, this.size, super.key})
     : isTitle = false,
@@ -312,7 +248,7 @@ class _TagPictureState extends ConsumerState<TagPicture> {
     _timer?.cancel();
     final tag = widget.tag;
     if (tag == null ||
-        _coverFrom(ref.read(_titleCoversProvider)) != null ||
+        _coverFrom(ref.read(titleCoversProvider)) != null ||
         ref.read(tagPicturesProvider).containsKey(tag) ||
         !ref.read(automaticMediaLoadingEnabledProvider)) {
       return;
@@ -333,7 +269,7 @@ class _TagPictureState extends ConsumerState<TagPicture> {
   Widget build(BuildContext context) {
     final size = widget.size;
     final radius = BorderRadius.circular(size == null ? 8 : size / 4);
-    final cover = ref.watch(_titleCoversProvider.select(_coverFrom));
+    final cover = ref.watch(titleCoversProvider.select(_coverFrom));
     // Other settings or a new try start with nothing.
     ref.listen(
       tagPicturesProvider.select((e) => e.containsKey(widget.tag)),
@@ -356,7 +292,7 @@ class _TagPictureState extends ConsumerState<TagPicture> {
     final Widget child;
     if (cover != null && mayLoad) {
       child = BooruRawImage(
-        dio: ref.watch(_coverDioProvider),
+        dio: ref.watch(coverDioProvider),
         imageUrl: cover,
         imageCacheManager: ref.watch(defaultImageCacheManagerProvider),
         aspectRatio: null,
@@ -388,26 +324,17 @@ class _TagPictureState extends ConsumerState<TagPicture> {
       );
     }
 
-    final canOpen = cover != null || (picture != null && auth != null);
-    final isOpening =
-        widget.tag != null && ref.watch(_openingProvider) == widget.tag;
-    final content = GestureDetector(
-      onLongPress: canOpen
-          ? () => unawaited(
-              openTagPicture(
-                context,
-                ref,
-                widget.tag,
-                isTitle: widget.isTitle,
-                cover: widget.cover,
-              ),
-            )
-          : null,
+    final isLoading =
+        widget.tag != null && ref.watch(loadingPictureProvider) == widget.tag;
+    final content = PictureMenu(
+      tag: widget.tag,
+      isTitle: widget.isTitle,
+      cover: widget.cover,
       child: Stack(
         fit: StackFit.expand,
         children: [
           child,
-          if (isOpening)
+          if (isLoading)
             const Center(
               child: SizedBox.square(
                 dimension: 20,

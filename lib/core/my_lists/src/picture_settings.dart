@@ -67,6 +67,24 @@ class PictureSettings extends Equatable {
         : '$tag $query'.trim();
   }
 
+  /// Null for every rating.
+  String? get ratingTag => switch (ratings) {
+    final all when all.length == kPictureRatings.length => null,
+    final one when one.length == 1 => 'rating:${one.single.toFullString()}',
+    final some => 'rating:${some.map((e) => e.toShortString()).join(',')}',
+  };
+
+  /// Null for the newest, which come first anyway.
+  String? get sortTag => switch (sort) {
+    PictureSort.score => 'order:score',
+    PictureSort.random => 'order:random',
+    PictureSort.newest => null,
+  };
+
+  /// A search for the posts that pictures of [tag] are chosen from.
+  String searchFor(String tag) =>
+      usesQuery ? queryFor(tag) : [tag, ?ratingTag, ?sortTag].join(' ');
+
   PictureSettings copyWith({
     int? Function()? siteId,
     PictureSort? sort,

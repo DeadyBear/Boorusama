@@ -1272,6 +1272,15 @@
       "query": "Query",
       "query_help": "${tag} stands for the character or title. The first post found is used.\nExample: ${example}",
       "open_failed": "Couldn't open the post of this picture",
+      "view": "View image",
+      "reject_character": "Don't use for this character",
+      "reject_title": "Don't use for this title",
+      "rejected": "Looking for another picture",
+      "allow_rejected": {
+        "one": "Allow the picture you turned down",
+        "other": "Allow the $n pictures you turned down"
+      },
+      "search": "Search with picture query",
       "reload": "Look for new pictures"
     },
     "import_list": "Import a list",

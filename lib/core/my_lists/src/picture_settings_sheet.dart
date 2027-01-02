@@ -14,6 +14,7 @@ import '../../configs/manage/providers.dart';
 import '../../posts/rating/types.dart';
 import 'picture_finder.dart';
 import 'picture_settings.dart';
+import 'rejected_pictures.dart';
 import 'tag_picture.dart';
 
 Future<void> showPictureSettingsSheet(BuildContext context) =>
@@ -82,6 +83,11 @@ class _PictureSettingsSheetState extends ConsumerState<PictureSettingsSheet> {
         ? _settings.siteId
         : null;
     final changed = _settings != ref.watch(pictureSettingsProvider);
+    final rejected = ref.watch(
+      rejectedPicturesProvider.select(
+        (e) => e.values.fold(0, (sum, posts) => sum + posts.length),
+      ),
+    );
 
     Widget heading(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -228,6 +234,16 @@ class _PictureSettingsSheetState extends ConsumerState<PictureSettingsSheet> {
                     ],
                   ),
                 ),
+                if (rejected > 0)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: TextButton(
+                      onPressed: () => unawaited(
+                        ref.read(rejectedPicturesProvider.notifier).allowAll(),
+                      ),
+                      child: Text(t.allow_rejected(n: rejected)),
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: FilledButton(

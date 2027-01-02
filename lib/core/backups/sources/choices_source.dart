@@ -55,6 +55,7 @@ final Map<String, ProviderOrFamily> _choices = {
   kListFavoritesKey: listFavoritesProvider,
   kThumbnailViewKey: thumbnailViewProvider,
   kPictureSettingsKey: pictureSettingsProvider,
+  kRejectedPicturesKey: rejectedPicturesProvider,
 };
 
 class ChoicesBackupSource extends JsonBackupSource<Map<String, String>> {

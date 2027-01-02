@@ -15,6 +15,7 @@ import 'package:boorusama/core/errors/types.dart';
 import 'package:boorusama/core/images/booru_image.dart';
 import 'package:boorusama/core/multi_search/src/multi_search_details_page.dart';
 import 'package:boorusama/core/multi_search/src/multi_search_grid_item.dart';
+import 'package:boorusama/core/multi_search/src/multi_search_page.dart';
 import 'package:boorusama/core/multi_search/widgets.dart';
 import 'package:boorusama/core/my_lists/providers.dart';
 import 'package:boorusama/core/my_lists/src/backloggd.dart';
@@ -406,6 +407,10 @@ void main() {
       (e) => e is BooruRawImage && e.imageUrl == 'https://a.test/cover1.jpg',
     );
     await tester.longPress(coverImage.first);
+    await harness.settle();
+    // It isn't from a post.
+    expect(find.text(appStrings(tester).download.download), findsNothing);
+    await tester.tap(find.text(t.pictures.view));
     await harness.settle();
     final large = find.descendant(
       of: find.byType(InteractiveViewer),
@@ -1128,7 +1133,15 @@ void main() {
 
     // Long-pressing one opens its post, on the site it is from.
     backend.postsB.add(_picture(602, 'levi_c'));
-    await tester.longPress(_image('levi_c'), warnIfMissed: false);
+    Future<void> pick(String image, String item) async {
+      await tester.longPress(_image(image), warnIfMissed: false);
+      await harness.pumpUntilFound(find.text(item));
+      await harness.settle();
+      await tester.tap(find.text(item));
+      await harness.settle();
+    }
+
+    await pick('levi_c', t.pictures.view);
     final viewer = find.byType(MultiSearchDetailsPage);
     await harness.pumpUntilFound(viewer);
     await harness.settle();
@@ -1138,7 +1151,7 @@ void main() {
     Navigator.of(tester.element(viewer)).pop();
     await harness.settle();
     // That one is gone.
-    await tester.longPress(_image('eren_2'), warnIfMissed: false);
+    await pick('eren_2', t.pictures.view);
     await harness.pumpUntilFound(find.text(t.pictures.open_failed));
     expect(viewer, findsNothing);
     await tester.pump(const Duration(seconds: 6));
@@ -1151,13 +1164,68 @@ void main() {
       page: 1,
       posts: [_picture(602, 'levi_c'), _picture(606, 'levi_f')],
     );
-    final hidden = harness.read(
-      hiddenPostsProvider(backend.configB.auth.hiddenPostsSite).notifier,
+    await pick('levi_c', appStrings(tester).post.action.hide);
+    expect(
+      harness.read(
+        hiddenPostsProvider(backend.configB.auth.hiddenPostsSite),
+      ),
+      contains(602),
     );
-    await hidden.hide(602);
     await harness.pumpUntilFound(_image('levi_f'));
     expect(_image('levi_c'), findsNothing);
     expect(_image('eren_2'), findsOneWidget);
+
+    // The post of a picture can be bookmarked.
+    backend.postsB.add(_picture(606, 'levi_f'));
+    final post = appStrings(tester).post.detail;
+    await pick('levi_f', post.add_to_bookmark);
+    await tester.longPress(_image('levi_f'), warnIfMissed: false);
+    await harness.pumpUntilFound(find.text(post.remove_from_bookmark));
+    // An empty part of the page.
+    await tester.tapAt(const Offset(340, 560));
+    await harness.settle();
+
+    // One that is turned down isn't used for that character again.
+    void enqueueBoth() => backend.enqueuePosts(
+      siteUrl: FakeBooruBackend.siteUrlB,
+      query: 'levi $filters',
+      page: 1,
+      posts: [_picture(606, 'levi_f'), _picture(607, 'levi_g')],
+    );
+    enqueueBoth();
+    await pick('levi_f', t.pictures.reject_character);
+    await harness.pumpUntilFound(_image('levi_g'));
+    final rejected = harness.read(rejectedPicturesProvider);
+    expect(rejected.keys, ['levi']);
+    expect(rejected['levi']!.single, endsWith('/606'));
+    await tester.tap(find.text(appStrings(tester).favorite_tags.undo));
+    await harness.pumpUntilFound(_image('levi_f'));
+    expect(harness.read(rejectedPicturesProvider), isEmpty);
+    enqueueBoth();
+    await pick('levi_f', t.pictures.reject_character);
+    await harness.pumpUntilFound(_image('levi_g'));
+    await tester.pump(const Duration(seconds: 6));
+    await harness.settle();
+
+    // The posts it was chosen from.
+    await pick('levi_g', t.pictures.search);
+    final search = find.byType(MultiSearchPage);
+    await harness.pumpUntilFound(search);
+    expect(
+      tester.widget<MultiSearchPage>(search).initialQuery,
+      'levi $filters',
+    );
+    Navigator.of(tester.element(search)).pop();
+    await harness.settle();
+
+    // All of them can be allowed again.
+    await tester.tap(find.byTooltip(t.pictures.title));
+    await harness.settle();
+    await tester.tap(find.text(t.pictures.allow_rejected(n: 1)));
+    await harness.settle();
+    expect(harness.read(rejectedPicturesProvider), isEmpty);
+    await tester.tapAt(const Offset(180, 10));
+    await harness.settle();
 
     // A query of the user's own, written for another kind of site. The best
     // match is the first one, and posts without a picture don't count.

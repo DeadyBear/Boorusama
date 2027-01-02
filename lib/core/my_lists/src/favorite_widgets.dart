@@ -10,6 +10,7 @@ import 'package:kurumi/material.dart';
 // Project imports:
 import '../../multi_search/routes.dart';
 import 'list_favorites.dart';
+import 'picture_menu.dart';
 import 'picture_tile.dart';
 import 'routes.dart';
 import 'tag_picture.dart';
@@ -149,15 +150,9 @@ class _FavoriteSectionState extends ConsumerState<FavoriteSection> {
                     )
                   else
                     // The picture in it is too small to press.
-                    GestureDetector(
-                      onLongPress: () => unawaited(
-                        openTagPicture(
-                          context,
-                          ref,
-                          favorite.tag,
-                          isTitle: widget.kind == FavoriteKind.titles,
-                        ),
-                      ),
+                    PictureMenu(
+                      tag: favorite.tag,
+                      isTitle: widget.kind == FavoriteKind.titles,
                       child: InputChip(
                         avatar: switch (widget.kind) {
                           FavoriteKind.titles => TagPicture.title(
