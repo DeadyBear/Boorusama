@@ -64,6 +64,12 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
     }
 
     ref.listen(rejectedPicturesProvider, (_, _) => _replaceUnwanted());
+    var artists = ref.read(hiddenArtistNamesProvider);
+    ref.listen(hiddenArtistsProvider, (_, hidden) {
+      final isNew = hidden.any((e) => !artists.contains(e));
+      artists = artists.addAll(hidden);
+      _replaceUnwanted(hasNewArtist: isNew);
+    });
 
     ref.listen(
       lockedPicturesProvider,
@@ -115,10 +121,19 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
 
   /// Looks for other pictures in place of those the user has hidden or
   /// turned down now.
-  void _replaceUnwanted() {
+  ///
+  /// Not every site tells the artists of a post. Those may be by an artist that
+  /// was hidden just now, so they are looked up again.
+  void _replaceUnwanted({bool hasNewArtist = false}) {
+    final locked = ref.read(lockedPicturesProvider);
     final hidden = {
       for (final MapEntry(:key, :value) in state.entries)
-        if (value != null && isPictureUnwanted(ref, key, value)) key,
+        if (value != null &&
+            (isPictureUnwanted(ref, key, value) ||
+                (hasNewArtist &&
+                    value.artists == null &&
+                    !locked.containsKey(key))))
+          key,
     };
     if (hidden.isEmpty) return;
 

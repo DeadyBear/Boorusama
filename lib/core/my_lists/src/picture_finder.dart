@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:foundation/foundation.dart';
 
 // Project imports:
+import '../../blacklists/providers.dart';
 import '../../boorus/engine/providers.dart';
 import '../../configs/config/types.dart';
 import '../../configs/manage/providers.dart';
@@ -23,20 +24,28 @@ import 'rejected_pictures.dart';
 String _idOf(Post post) => post.sitePostId ?? '${post.id}';
 
 /// A picture on one of the user's sites, by the ID of its profile, and the post
-/// it is from.
-typedef SitePicture = ({int siteId, String url, String postId});
+/// it is from. The artists are separated by spaces, and null if the site didn't
+/// tell them.
+typedef SitePicture = ({
+  int siteId,
+  String url,
+  String postId,
+  String? artists,
+});
 
 List<Object> encodePicture(SitePicture picture) => [
   picture.siteId,
   picture.url,
   picture.postId,
+  ?picture.artists,
 ];
 
 SitePicture? decodePicture(Object? value) => switch (value) {
-  [final int siteId, final String url, final String postId] => (
+  [final int siteId, final String url, final String postId, ...final more] => (
     siteId: siteId,
     url: url,
     postId: postId,
+    artists: more.whereType<String>().firstOrNull,
   ),
   _ => null,
 };
@@ -68,15 +77,13 @@ final pictureFinderProvider = Provider<PictureFinder>((ref) {
   final refused = <int, int>{};
 
   return (tag) async {
+    // Hidden artists are only known once the blacklist is.
+    await ref.read(globalBlacklistedTagsProvider.future);
     for (final site in sites) {
       final post = await _findPost(ref, site, tag, settings, refused);
       if (post == null) continue;
 
-      return (
-        siteId: site.id,
-        url: _urlOf(ref, site, post),
-        postId: _idOf(post),
-      );
+      return _pictureOf(ref, site, post);
     }
     return null;
   };
@@ -86,6 +93,16 @@ final pictureFinderProvider = Provider<PictureFinder>((ref) {
 String _keyOf(BooruConfig site, String postId) =>
     '${site.auth.hiddenPostsSite}/$postId';
 
+SitePicture _pictureOf(Ref ref, BooruConfig site, Post post) => (
+  siteId: site.id,
+  url: _urlOf(ref, site, post),
+  postId: _idOf(post),
+  artists: switch (post.artistTags) {
+    final artists? when artists.isNotEmpty => artists.join(' '),
+    _ => null,
+  },
+);
+
 /// Whether the user has hidden a post, or doesn't want it for [tag].
 bool _isUnwanted(Ref ref, BooruConfig site, String tag, String postId) =>
     ref
@@ -94,6 +111,10 @@ bool _isUnwanted(Ref ref, BooruConfig site, String tag, String postId) =>
     (ref.read(rejectedPicturesProvider)[tag]?.contains(_keyOf(site, postId)) ??
         false);
 
+bool _isPostUnwanted(Ref ref, BooruConfig site, String tag, Post post) =>
+    _isUnwanted(ref, site, tag, _idOf(post)) ||
+    ref.read(hiddenArtistsProvider).of(post).isNotEmpty;
+
 BooruConfig? _siteOf(Ref ref, SitePicture picture) => ref
     .read(booruConfigProvider)
     .firstWhereOrNull((e) => e.id == picture.siteId);
@@ -101,7 +122,12 @@ BooruConfig? _siteOf(Ref ref, SitePicture picture) => ref
 bool isPictureUnwanted(Ref ref, String tag, SitePicture picture) =>
     switch (_siteOf(ref, picture)) {
       null => false,
-      final site => _isUnwanted(ref, site, tag, picture.postId),
+      final site =>
+        _isUnwanted(ref, site, tag, picture.postId) ||
+            (picture.artists
+                    ?.split(' ')
+                    .any(ref.read(hiddenArtistsProvider).contains) ??
+                false),
     };
 
 /// What a picture is turned down by.
@@ -173,7 +199,7 @@ Future<Post?> _findPost(
         (e) =>
             e.thumbnailImageUrl.isNotEmpty &&
             query.accepts(e) &&
-            !_isUnwanted(ref, site, tag, _idOf(e)),
+            !_isPostUnwanted(ref, site, tag, e),
       ),
     );
   }
@@ -202,7 +228,7 @@ Future<Post?> _findPost(
     return result.fold(
       (error) => throw error,
       (data) => choosePicture(
-        data.posts.where((e) => !_isUnwanted(ref, site, tag, _idOf(e))),
+        data.posts.where((e) => !_isPostUnwanted(ref, site, tag, e)),
         settings,
         wasFiltered: rating != null && attempts[index].contains(' $rating'),
         hasSensitiveRating: dialect?.hasSensitiveRating ?? false,

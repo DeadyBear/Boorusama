@@ -1227,6 +1227,32 @@ void main() {
     await tester.tapAt(const Offset(180, 10));
     await harness.settle();
 
+    // Neither are those of a hidden artist, even if only the tags tell.
+    backend
+      ..enqueuePosts(
+        siteUrl: FakeBooruBackend.siteUrlB,
+        query: 'levi $filters',
+        page: 1,
+        posts: [
+          TestPost(
+            id: 609,
+            tags: const {'solo', 'some_artist'},
+            thumbnailImageUrl: 'https://a.test/levi_i.jpg',
+          ),
+          _picture(610, 'levi_j'),
+        ],
+      )
+      ..enqueuePosts(
+        query: 'eren $filters',
+        page: 1,
+        posts: [_picture(503, 'eren_2')],
+      );
+    await harness.read(hiddenArtistNamesProvider.notifier).hide({
+      'some_artist',
+    });
+    await harness.pumpUntilFound(_image('levi_j'));
+    await harness.pumpUntilFound(_image('eren_2'));
+
     // A locked one stays when others are looked for.
     await pick('eren_2', t.pictures.lock);
     backend
