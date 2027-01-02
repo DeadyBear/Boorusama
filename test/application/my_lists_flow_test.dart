@@ -10,6 +10,7 @@ import 'package:kurumi/material.dart';
 
 // Project imports:
 import 'package:boorusama/core/cache/providers.dart';
+import 'package:boorusama/core/errors/types.dart';
 import 'package:boorusama/core/images/booru_image.dart';
 import 'package:boorusama/core/multi_search/src/multi_search_grid_item.dart';
 import 'package:boorusama/core/multi_search/widgets.dart';
@@ -18,9 +19,11 @@ import 'package:boorusama/core/my_lists/src/backloggd.dart';
 import 'package:boorusama/core/my_lists/src/backloggd_page.dart';
 import 'package:boorusama/core/my_lists/src/tag_picture.dart';
 import 'package:boorusama/core/my_lists/src/my_list_page.dart';
+import 'package:boorusama/core/my_lists/src/picture_settings_sheet.dart';
 import 'package:boorusama/core/my_lists/src/picture_tile.dart';
 import 'package:boorusama/core/my_lists/src/title_characters_page.dart';
 import 'package:boorusama/core/my_lists/widgets.dart';
+import 'package:boorusama/core/posts/rating/types.dart';
 import 'package:boorusama/core/router.dart';
 
 import '../support/fake_embedded_browser.dart';
@@ -46,6 +49,16 @@ ListedAnime _anime(
   status: status,
   isMusic: isMusic,
   cover: 'https://a.test/cover$id.jpg',
+);
+
+TestPost _picture(int id, String name) => TestPost(
+  id: id,
+  tags: const {'solo'},
+  thumbnailImageUrl: 'https://a.test/$name.jpg',
+);
+
+Finder _image(String name) => find.byWidgetPredicate(
+  (e) => e is BooruImage && e.imageUrl == 'https://a.test/$name.jpg',
 );
 
 const _shared = '0cc175b9c0f1b6a831c399e269772661';
@@ -804,11 +817,16 @@ void main() {
           (name: name, alias: null, isSeries: false, postCount: 1200),
       ];
     };
-    final pictures = <String>[];
-    backend.findPicture = (tag) async {
-      pictures.add(tag);
-      return tag.startsWith('levi') ? 'https://a.test/levi.jpg' : null;
-    };
+    const filters = 'rating:general order:score';
+    backend.enqueuePosts(
+      query: 'levi_(shingeki_no_kyojin) $filters',
+      page: 1,
+      posts: [_picture(501, 'levi')],
+    );
+    List<String> pictures() => [
+      for (final query in backend.postQueries)
+        if (query.endsWith(' $filters')) query.split(' ').first,
+    ];
     GoRouter.of(tester.element(postGrid().first)).push('/my_lists/1').ignore();
     await harness.pumpUntilFound(find.byType(MyListPage));
     await harness.settle();
@@ -827,8 +845,8 @@ void main() {
     expect(find.text(t.characters.posts(n: '1.2K')), findsNWidgets(2));
 
     // The title has no cover, so it got one of these too.
-    await harness.pumpUntil(() => pictures.length == 3);
-    expect(pictures.first, 'shingeki_no_kyojin');
+    await harness.pumpUntil(() => pictures().length == 3);
+    expect(pictures().first, 'shingeki_no_kyojin');
     await harness.settle();
     final picture = find.byWidgetPredicate(
       (e) => e is BooruImage && e.imageUrl == 'https://a.test/levi.jpg',
@@ -840,7 +858,7 @@ void main() {
     await harness.settle();
     expect(find.byType(PictureTile), findsNWidgets(2));
     expect(picture, findsOneWidget);
-    expect(pictures, hasLength(3));
+    expect(pictures(), hasLength(3));
     harness.container.invalidate(thumbnailViewProvider);
     expect(harness.read(thumbnailViewProvider), isTrue);
     await tester.tap(find.byTooltip(t.view_list));
@@ -876,7 +894,7 @@ void main() {
     await harness.settle();
     expect(chip, findsOneWidget);
     expect(picture, findsOneWidget);
-    expect(pictures.toSet(), hasLength(pictures.length));
+    expect(pictures().toSet(), hasLength(pictures().length));
 
     await harness.read(thumbnailViewProvider.notifier).set(enabled: true);
     await harness.settle();
@@ -958,5 +976,132 @@ void main() {
     harness.container.invalidate(listUpdaterProvider);
     await tester.pump(const Duration(seconds: 2));
     expect(fetches, hasLength(1));
+  });
+
+  testWidgets('pictures come from the site the user chose', (tester) async {
+    final harness = await mount(tester);
+    final t = appStrings(tester).my_lists;
+    await harness
+        .read(listFavoritesProvider.notifier)
+        .set(
+          FavoriteKind.characters,
+          ListFavorite.character('levi'),
+          isFavorite: true,
+        );
+    await harness
+        .read(listFavoritesProvider.notifier)
+        .set(
+          FavoriteKind.characters,
+          ListFavorite.character('eren'),
+          isFavorite: true,
+        );
+    // This account can't use that many tags at once.
+    backend
+      ..enqueuePostFailure(
+        siteUrl: FakeBooruBackend.siteUrl,
+        query: 'levi rating:general order:score',
+        page: 1,
+        error: ServerError(httpStatusCode: 422, message: ''),
+      )
+      ..enqueuePostFailure(
+        siteUrl: FakeBooruBackend.siteUrl,
+        query: 'eren rating:general order:score',
+        page: 1,
+        error: ServerError(httpStatusCode: 422, message: ''),
+      )
+      ..enqueuePosts(
+        query: 'levi rating:general',
+        page: 1,
+        posts: [_picture(501, 'levi')],
+      )
+      ..enqueuePosts(
+        query: 'eren rating:general',
+        page: 1,
+        posts: [_picture(502, 'eren')],
+      );
+    GoRouter.of(tester.element(postGrid().first)).push('/my_lists').ignore();
+    await harness.pumpUntilFound(_image('levi'));
+    await harness.pumpUntilFound(_image('eren'));
+    expect(backend.postRequests.last.limit, 20);
+
+    // The other site has one of them.
+    const filters = 'rating:g,s order:random';
+    backend
+      ..enqueuePosts(
+        siteUrl: FakeBooruBackend.siteUrlB,
+        query: 'levi $filters',
+        page: 1,
+        posts: [_picture(601, 'levi_b')],
+      )
+      ..enqueuePosts(
+        siteUrl: FakeBooruBackend.siteUrlB,
+        query: 'eren $filters',
+        page: 1,
+        posts: const [],
+      )
+      ..enqueuePosts(
+        query: 'eren $filters',
+        page: 1,
+        posts: [_picture(503, 'eren_2')],
+      );
+    await tester.tap(find.byTooltip(t.pictures.title));
+    await harness.settle();
+    final sheet = find.byType(PictureSettingsSheet);
+    Future<void> choose(Finder finder) async {
+      final item = find.descendant(of: sheet, matching: finder);
+      await tester.ensureVisible(item);
+      await harness.settle();
+      await tester.tap(item);
+      await harness.settle();
+    }
+
+    await choose(find.text('Headless Booru B'));
+    await choose(find.text(t.pictures.sorts.score));
+    await tester.tap(find.text(t.pictures.sorts.random).last);
+    await harness.settle();
+    await choose(find.text('20'));
+    await tester.tap(find.text('100').last);
+    await harness.settle();
+    await choose(find.text(t.pictures.ratings.sensitive));
+    expect(harness.read(pictureSettingsProvider), const PictureSettings());
+    await tester.tap(find.text(appStrings(tester).generic.action.save));
+    await harness.settle();
+    const settings = PictureSettings(
+      siteId: 2,
+      sort: PictureSort.random,
+      limit: 100,
+      ratings: {Rating.general, Rating.sensitive},
+    );
+    expect(harness.read(pictureSettingsProvider), settings);
+    await harness.pumpUntilFound(_image('levi_b'));
+    await harness.pumpUntilFound(_image('eren_2'));
+    expect(backend.postRequests.last.limit, 100);
+    expect(_image('levi'), findsNothing);
+
+    // Both are still there after a restart.
+    final asked = backend.postRequests.length;
+    harness.container
+      ..invalidate(pictureSettingsProvider)
+      ..invalidate(tagPicturesProvider);
+    await harness.settle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(harness.read(pictureSettingsProvider), settings);
+    expect(_image('levi_b'), findsOneWidget);
+    expect(_image('eren_2'), findsOneWidget);
+    expect(backend.postRequests, hasLength(asked));
+
+    // Random finds another one when asked to.
+    backend.enqueuePosts(
+      siteUrl: FakeBooruBackend.siteUrlB,
+      query: 'levi $filters',
+      page: 1,
+      posts: [_picture(602, 'levi_c')],
+    );
+    await tester.tap(find.byTooltip(t.pictures.title));
+    await harness.settle();
+    await tester.tap(find.text(t.pictures.reload));
+    await harness.pumpUntilFound(_image('levi_c'));
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
   });
 }

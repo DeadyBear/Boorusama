@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'dart:convert';
 
 // Package imports:
+import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kurumi/kurumi.dart';
@@ -11,12 +12,15 @@ import 'package:kurumi/material.dart';
 
 // Project imports:
 import '../../cache/providers.dart';
+import '../../configs/config/types.dart';
+import '../../configs/manage/providers.dart';
 import '../../images/booru_image.dart';
 import '../../images/manual_loading.dart';
 import '../../images/providers.dart';
 import '../../developer_options/providers.dart';
 import 'my_lists.dart';
-import 'title_matcher.dart';
+import 'picture_finder.dart';
+import 'picture_settings.dart';
 
 const _kStoreKey = 'character_pictures';
 const _kMaxSaved = 1000;
@@ -25,36 +29,59 @@ const _kMaxRequests = 2;
 /// Those that are only scrolled past aren't asked for.
 const _kDelay = Duration(milliseconds: 300);
 
-/// Addresses of pictures by tag. Saved, so each is only asked for once. Empty
-/// if there is no picture, which isn't saved as there may be one later.
+/// Pictures by tag. Saved, so each is only asked for once. Null if there is
+/// none, which isn't saved as there may be one later.
 final tagPicturesProvider =
-    NotifierProvider<TagPicturesNotifier, Map<String, String>>(
+    NotifierProvider<TagPicturesNotifier, Map<String, SitePicture?>>(
       TagPicturesNotifier.new,
     );
 
-class TagPicturesNotifier extends Notifier<Map<String, String>> {
+class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
   final _waiting = Queue<String>();
   final _asked = <String>{};
   var _running = 0;
+
+  /// Changes when pictures of earlier settings are no longer wanted.
+  var _run = Object();
   var _disposed = false;
 
   @override
-  Map<String, String> build() {
+  Map<String, SitePicture?> build() {
+    final settings = ref.watch(pictureSettingsProvider).encode();
+    _startOver();
     _disposed = false;
     ref.onDispose(() => _disposed = true);
 
     final saved = ref.watch(miscDataStoreProvider).get(_kStoreKey);
     try {
       return switch (saved == null ? null : jsonDecode(saved)) {
-        final Map json => {
-          for (final MapEntry(:key, :value) in json.entries)
-            if (key is String && value is String) key: value,
-        },
+        {'settings': final String of, 'pictures': final Map pictures}
+            when of == settings =>
+          {
+            for (final MapEntry(:key, :value) in pictures.entries)
+              if ((key, value) case (
+                final String tag,
+                [final int siteId, final String url],
+              ))
+                tag: (siteId: siteId, url: url),
+          },
         _ => const {},
       };
     } on FormatException {
       return const {};
     }
+  }
+
+  void _startOver() {
+    _run = Object();
+    // Those not asked for yet still have to be.
+    _asked.retainAll(_waiting);
+  }
+
+  /// Looks for new pictures of everything.
+  void clear() {
+    _startOver();
+    state = const {};
   }
 
   void load(String tag) {
@@ -66,36 +93,43 @@ class TagPicturesNotifier extends Notifier<Map<String, String>> {
   }
 
   Future<void> _next() async {
-    final lookup = ref.read(tagPictureLookupProvider);
-    if (lookup == null || _running >= _kMaxRequests || _waiting.isEmpty) return;
+    if (_running >= _kMaxRequests || _waiting.isEmpty) return;
 
+    final run = _run;
     final tag = _waiting.removeFirst();
     _running++;
     try {
-      final url = await lookup.find(tag);
-      if (!_disposed) await _save(tag, url ?? '');
+      final picture = await ref.read(pictureFinderProvider)(tag);
+      if (identical(run, _run)) await _save(tag, picture);
     } catch (_) {
       // May work when it's shown again.
-      _asked.remove(tag);
+      if (identical(run, _run)) _asked.remove(tag);
     } finally {
       _running--;
     }
-    if (!_disposed) unawaited(_next());
+    if (_disposed) return;
+
+    if (!identical(run, _run)) load(tag);
+    unawaited(_next());
   }
 
-  Future<void> _save(String tag, String url) {
-    state = {...state, tag: url};
-    final found = state.entries.where((e) => e.value.isNotEmpty).toList();
+  Future<void> _save(String tag, SitePicture? picture) {
+    state = {...state, tag: picture};
+    final found = [
+      for (final MapEntry(:key, :value) in state.entries)
+        if (value != null) MapEntry(key, [value.siteId, value.url]),
+    ];
 
     return ref
         .read(miscDataStoreProvider)
         .put(
           _kStoreKey,
-          jsonEncode(
-            Map.fromEntries(
+          jsonEncode({
+            'settings': ref.read(pictureSettingsProvider).encode(),
+            'pictures': Map.fromEntries(
               found.skip((found.length - _kMaxSaved).clamp(0, found.length)),
             ),
-          ),
+          }),
         );
   }
 }
@@ -188,10 +222,21 @@ class _TagPictureState extends ConsumerState<TagPicture> {
     final size = widget.size;
     final radius = BorderRadius.circular(size == null ? 8 : size / 4);
     final cover = ref.watch(_titleCoversProvider.select(_coverFrom));
-    final url = ref.watch(
-      tagPicturesProvider.select((e) => e[widget.tag] ?? ''),
+    // Other settings or a new try start with nothing.
+    ref.listen(
+      tagPicturesProvider.select((e) => e.containsKey(widget.tag)),
+      (_, isKnown) {
+        if (!isKnown) _lookUp();
+      },
     );
-    final auth = ref.watch(tagPictureLookupProvider)?.auth;
+    final picture = ref.watch(
+      tagPicturesProvider.select((e) => e[widget.tag]),
+    );
+    final auth = ref.watch(
+      booruConfigProvider.select(
+        (e) => e.firstWhereOrNull((e) => e.id == picture?.siteId)?.auth,
+      ),
+    );
     final mayLoad =
         ref.watch(automaticMediaLoadingEnabledProvider) &&
         !ref.watch(manualImageLoadingProvider);
@@ -207,10 +252,10 @@ class _TagPictureState extends ConsumerState<TagPicture> {
         fit: BoxFit.cover,
         forceFill: true,
       );
-    } else if (cover == null && url.isNotEmpty && auth != null) {
+    } else if (cover == null && picture != null && auth != null) {
       child = BooruImage(
         config: auth,
-        imageUrl: url,
+        imageUrl: picture.url,
         aspectRatio: null,
         borderRadius: radius,
         fit: BoxFit.cover,

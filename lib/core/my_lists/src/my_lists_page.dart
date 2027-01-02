@@ -19,6 +19,7 @@ import 'list_source_dialog.dart';
 import 'list_updater.dart';
 import 'my_lists.dart';
 import 'name_dialog.dart';
+import 'picture_settings_sheet.dart';
 import 'routes.dart';
 import 'title_matcher.dart';
 
@@ -117,6 +118,7 @@ class _MyListsPageState extends ConsumerState<MyListsPage> {
             onPressed: () => unawaited(_import()),
             icon: const KurumiIcon(KurumiIcons.folder),
           ),
+          const PictureSettingsButton(),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(

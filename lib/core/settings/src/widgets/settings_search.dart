@@ -15,6 +15,7 @@ import '../../../following/routes.dart';
 import '../../../image_search/routes.dart';
 import '../../../multi_search/widgets.dart';
 import '../../../my_lists/routes.dart';
+import '../../../my_lists/widgets.dart';
 import '../../../premiums/providers.dart';
 import '../../../save_everywhere/widgets.dart';
 import '../../../upstream_updates/providers.dart';
@@ -245,6 +246,12 @@ List<SettingsSearchItem> settingsSearchItems(
       context.t.account_sync.title,
       'automatic like bookmark other sites',
       (context, _) => unawaited(showSaveEverywhereSheet(context)),
+    ),
+    elsewhere(
+      context.t.my_lists.pictures.title,
+      context.t.my_lists.title,
+      'character title thumbnail cover site source sort limit rating',
+      (context, _) => unawaited(showPictureSettingsSheet(context)),
     ),
     elsewhere(
       context.t.account_sync.title,

@@ -6,22 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:boorusama/boorus/danbooru/danbooru_repository.dart';
 
 void main() {
-  test('prefers a picture of a single character', () {
-    PostDto post(String url, String tags, int score) => PostDto.fromJson({
-      'preview_file_url': url,
-      'tag_string_general': tags,
-      'score': score,
-    });
-    final group = post('group', 'multiple_girls', 99);
-
-    expect(
-      pictureOf([group, post('a', '1girl solo', 1), post('b', 'solo', 5)]),
-      'b',
-    );
-    expect(pictureOf([group]), 'group');
-    expect(pictureOf([]), isNull);
-  });
-
   test('leaves out characters from elsewhere', () {
     Map<String, Object?> item(String name, double overlap, double frequency) =>
         {

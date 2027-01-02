@@ -10,6 +10,7 @@ import '../../multi_search/routes.dart';
 import '../../tags/tag/types.dart';
 import 'favorite_widgets.dart';
 import 'list_favorites.dart';
+import 'picture_settings_sheet.dart';
 import 'picture_tile.dart';
 import 'tag_picture.dart';
 import 'title_matcher.dart';
@@ -51,6 +52,7 @@ class _TitleCharactersPageState extends ConsumerState<TitleCharactersPage> {
         title: Text(widget.title.name),
         actions: [
           const ThumbnailViewButton(),
+          const PictureSettingsButton(),
           FavoriteStarButton(kind: FavoriteKind.titles, favorite: widget.title),
           IconButton(
             tooltip: context.t.my_lists.search,

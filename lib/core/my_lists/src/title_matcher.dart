@@ -46,25 +46,6 @@ final characterLookupProvider = Provider<TagLookup?>((ref) {
   return null;
 });
 
-/// Finds a picture for a tag there, with the profile to load it with.
-final tagPictureLookupProvider =
-    Provider<
-      ({BooruConfigAuth auth, Future<String?> Function(String tag) find})?
-    >((ref) {
-      final registry = ref.watch(booruEngineRegistryProvider);
-
-      for (final site in ref.watch(booruConfigProvider)) {
-        final repo = registry.getRepository(site.auth.booruType);
-        if (repo != null && repo.canFindTags) {
-          return (
-            auth: site.auth,
-            find: (tag) => repo.findPicture(ref, site.auth, tag),
-          );
-        }
-      }
-      return null;
-    });
-
 enum TitleMatchStatus { idle, running, failed, noSite }
 
 typedef TitleMatchProgress = ({TitleMatchStatus status, int done, int total});

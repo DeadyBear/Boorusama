@@ -1242,6 +1242,28 @@
       "undo": "Undo",
       "show_more": "Show ${n} more"
     },
+    "pictures": {
+      "title": "Picture settings",
+      "description": "Where pictures of characters, and of titles without a cover, come from.",
+      "site": "Site",
+      "automatic": "Automatic",
+      "sort": "Sort by",
+      "sorts": {
+        "score": "Score",
+        "newest": "Newest",
+        "random": "Random"
+      },
+      "limit": "Posts to choose from",
+      "limit_description": "More finds better pictures, but loads slower",
+      "rating": "Rating",
+      "ratings": {
+        "general": "General",
+        "sensitive": "Sensitive",
+        "questionable": "Questionable",
+        "explicit": "Explicit"
+      },
+      "reload": "Look for new pictures"
+    },
     "import_list": "Import a list",
     "import_tags": "Import tags",
     "import_description": {
