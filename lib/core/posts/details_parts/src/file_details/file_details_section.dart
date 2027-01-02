@@ -72,7 +72,7 @@ class FileDetailsSection extends StatelessWidget {
         final children = [
           FileDetailTile(
             title: 'ID',
-            valueLabel: post.id.toString(),
+            valueLabel: post.sitePostId ?? post.id.toString(),
             valueTrailing: FileDetailsInWell(
               borderRadius: BorderRadius.circular(4),
               child: Transform.scale(
@@ -85,7 +85,7 @@ class FileDetailsSection extends StatelessWidget {
               onTap: () {
                 AppClipboard.copyWithDefaultToast(
                   context,
-                  post.id.toString(),
+                  post.sitePostId ?? post.id.toString(),
                 );
               },
             ),

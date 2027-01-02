@@ -90,7 +90,7 @@ String _keyOf(BooruConfig site, String postId) =>
 bool _isUnwanted(Ref ref, BooruConfig site, String tag, String postId) =>
     ref
         .read(hiddenPostsProvider(site.auth.hiddenPostsSite))
-        .contains(int.tryParse(postId)) ||
+        .contains(numberOfPostId(postId)) ||
     (ref.read(rejectedPicturesProvider)[tag]?.contains(_keyOf(site, postId)) ??
         false);
 

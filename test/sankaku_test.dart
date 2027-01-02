@@ -60,6 +60,22 @@ void main() {
     });
   });
 
+  test('a post has the same ID after a restart', () {
+    int idOf(String id) => postDtoToPost(
+      PostDto(id: StringId(id)),
+      PostIdGenerator(),
+      null,
+    ).id;
+
+    final id = idOf('AbC123x');
+    expect(idOf('AbC123x'), id);
+    expect(idOf('AbC123y'), isNot(id));
+    // Apart from the numbers hidden posts had before.
+    expect(id, greaterThan(1 << 47));
+    expect(id, lessThan(1 << 53));
+    expect(idOf('42'), 42);
+  });
+
   group('single date searches', () {
     final composer = SankakuTagQueryComposer(config: BooruConfig.empty.search);
     final cases = [

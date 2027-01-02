@@ -247,8 +247,9 @@ class _LinkCopyOptions extends ConsumerWidget {
         _CopyOptionTile(
           icon: KurumiIcons.number.data,
           title: context.t.post.action.copy_post_id,
-          subtitle: post.id.toString(),
-          onTap: () => _copyText(context, post.id.toString()),
+          subtitle: post.sitePostId ?? post.id.toString(),
+          onTap: () =>
+              _copyText(context, post.sitePostId ?? post.id.toString()),
         ),
       ],
     );

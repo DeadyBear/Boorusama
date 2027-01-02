@@ -53,11 +53,18 @@ SankakuPost postDtoToPost(
 
   final (id, sankakuId) = switch (e.id) {
     // No id, so we generate a pseudo id for shared post plumbing.
-    null => (idGenerator.generateId(), null),
+    null => (
+      switch (e.md5) {
+        final md5? when md5.isNotEmpty => numberOfPostId('md5:$md5'),
+        _ => idGenerator.generateId(),
+      },
+      null,
+    ),
     // Int id, which means they reverted back to int id
     IntId i => (i.value, i),
-    // String id, which means they are using string id
-    StringId s => (idGenerator.generateId(), s),
+    // String id, which means they are using string id. Its number has to stay
+    // the same, as hidden posts are remembered by it.
+    StringId s => (numberOfPostId(s.value), s),
   };
 
   return SankakuPost(
