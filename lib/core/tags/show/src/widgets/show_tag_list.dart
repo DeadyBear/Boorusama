@@ -33,7 +33,7 @@ class ShowTagList extends ConsumerWidget {
   final void Function(Tag tag)? onAddToBlacklist;
   final void Function(Tag tag)? onAddToGlobalBlacklist;
   final void Function(Tag tag)? onOpenWiki;
-  final Widget Function(Widget child, String tag)? contextMenuBuilder;
+  final Widget Function(Widget child, Tag tag)? contextMenuBuilder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -63,11 +63,12 @@ class ShowTagList extends ConsumerWidget {
             return contextMenuBuilder != null
                 ? contextMenuBuilder!(
                     child,
-                    tag.rawName,
+                    tag,
                   )
                 : GeneralTagContextMenu(
                     tag: tag.rawName,
                     isArtist: tag.category.isArtist,
+                    category: tag.category,
                     child: child,
                   );
           },

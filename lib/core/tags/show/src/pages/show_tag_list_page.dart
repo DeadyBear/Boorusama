@@ -30,7 +30,7 @@ class ShowTagListPage extends ConsumerStatefulWidget {
   final void Function(Tag tag)? onOpenWiki;
   final BooruConfigAuth auth;
   final bool initiallyMultiSelectEnabled;
-  final Widget Function(Widget child, String tag)? contextMenuBuilder;
+  final Widget Function(Widget child, Tag tag)? contextMenuBuilder;
 
   @override
   ConsumerState<ShowTagListPage> createState() => _ShowTagListPageState();

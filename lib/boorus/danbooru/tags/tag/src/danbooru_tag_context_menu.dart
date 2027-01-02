@@ -5,6 +5,7 @@ import 'package:kurumi/material.dart';
 
 // Project imports:
 import '../../../../../core/configs/config/providers.dart';
+import '../../../../../core/tags/categories/types.dart';
 import '../../../../../core/tags/tag/widgets.dart';
 import '../../../../../foundation/clipboard.dart';
 import '../../../blacklist/providers.dart';
@@ -18,10 +19,12 @@ class DanbooruTagContextMenu extends ConsumerWidget {
     required this.child,
     super.key,
     this.isArtist = false,
+    this.category,
   });
 
   final String tag;
   final bool isArtist;
+  final TagCategory? category;
   final Widget child;
 
   @override
@@ -32,6 +35,7 @@ class DanbooruTagContextMenu extends ConsumerWidget {
     return GeneralTagContextMenu(
       tag: tag,
       isArtist: isArtist,
+      category: category,
       itemBindings: {
         context.t.post.detail.open_wiki: () => goToDanbooruWikiPage(ref, tag),
         if (loginDetails.hasLogin())

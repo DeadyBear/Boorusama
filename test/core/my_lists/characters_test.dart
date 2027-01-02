@@ -1,11 +1,22 @@
 // Package imports:
-import 'package:booru_clients/danbooru.dart';
+import 'package:booru_clients/danbooru.dart' hide TagCategory;
 import 'package:flutter_test/flutter_test.dart';
 
 // Project imports:
 import 'package:boorusama/boorus/danbooru/danbooru_repository.dart';
+import 'package:boorusama/core/my_lists/src/favorite_menu_tiles.dart';
+import 'package:boorusama/core/my_lists/src/list_favorites.dart';
+import 'package:boorusama/core/tags/categories/types.dart';
 
 void main() {
+  test('tags are only offered as what they are', () {
+    expect(favoriteKindsOf(TagCategory.character()), {FavoriteKind.characters});
+    expect(favoriteKindsOf(TagCategory.copyright()), {FavoriteKind.titles});
+    expect(favoriteKindsOf(TagCategory.artist()), isEmpty);
+    expect(favoriteKindsOf(TagCategory.general()), hasLength(2));
+    expect(favoriteKindsOf(null), hasLength(2));
+  });
+
   test('leaves out characters from elsewhere', () {
     Map<String, Object?> item(String name, double overlap, double frequency) =>
         {

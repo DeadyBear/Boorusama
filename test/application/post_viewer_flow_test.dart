@@ -1618,6 +1618,29 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await flow.harness.settle();
 
+    // Both kinds of favorites are in the menu itself, as the site doesn't say
+    // what the tag is.
+    List<String> favorites(FavoriteKind kind) => [
+      for (final e in flow.harness.read(listFavoritesProvider)[kind]!) e.tag,
+    ];
+    Future<void> choose(String item) async {
+      await tester.longPress(tag);
+      await flow.harness.pumpUntilFound(find.text(item));
+      await flow.harness.settle();
+      await tester.tap(find.text(item));
+      await flow.harness.settle();
+    }
+
+    await choose(lists.favorites.remove_character);
+    expect(favorites(FavoriteKind.characters), isEmpty);
+    await choose(lists.favorites.add_character);
+    expect(favorites(FavoriteKind.characters), ['blue_hair']);
+    await choose(lists.favorites.add_title);
+    expect(favorites(FavoriteKind.titles), ['blue_hair']);
+    await choose(lists.favorites.remove_title);
+    expect(favorites(FavoriteKind.titles), isEmpty);
+    await tester.pump(const Duration(seconds: 6));
+
     await tester.longPress(tag);
     await flow.harness.pumpUntilFound(find.text(t.search_multi));
     await flow.harness.settle();

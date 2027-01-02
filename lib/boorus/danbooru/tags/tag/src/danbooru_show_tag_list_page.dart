@@ -36,7 +36,9 @@ class DanbooruShowTagListPage extends ConsumerWidget {
       auth: auth,
       initiallyMultiSelectEnabled: initiallyMultiSelectEnabled,
       contextMenuBuilder: (child, tag) => DanbooruTagContextMenu(
-        tag: tag,
+        tag: tag.rawName,
+        isArtist: tag.category.isArtist,
+        category: tag.category,
         child: child,
       ),
       onOpenWiki: (tag) {

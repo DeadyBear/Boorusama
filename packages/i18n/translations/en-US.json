@@ -1238,6 +1238,11 @@
       "no_characters": "Open a title's characters and tap the star on one to keep it here",
       "add": "Add to favorites",
       "remove": "Remove from favorites",
+      "add_character": "Add to favorite characters",
+      "remove_character": "Remove from favorite characters",
+      "add_title": "Add to favorite titles",
+      "remove_title": "Remove from favorite titles",
+      "added": "Added ${name}",
       "removed": "Removed ${name}",
       "undo": "Undo",
       "show_more": "Show ${n} more"

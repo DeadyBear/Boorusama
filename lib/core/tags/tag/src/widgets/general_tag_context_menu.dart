@@ -11,6 +11,7 @@ import '../../../../following/widgets.dart';
 import '../../../../multi_search/routes.dart';
 import '../../../../my_lists/widgets.dart';
 import '../../../../search/search/routes.dart';
+import '../../../categories/types.dart';
 
 class GeneralTagContextMenu extends ConsumerWidget
     with TagContextMenuItemsMixin {
@@ -21,12 +22,16 @@ class GeneralTagContextMenu extends ConsumerWidget
     this.itemBindings = const {},
     this.favoriteItemBuilder,
     this.isArtist = false,
+    this.category,
   });
 
   final String tag;
 
   /// Offers to follow the artist.
   final bool isArtist;
+
+  /// Null if it isn't known.
+  final TagCategory? category;
   final Widget Function(BuildContext context, WidgetRef ref)?
   favoriteItemBuilder;
   final Widget child;
@@ -48,11 +53,13 @@ class GeneralTagContextMenu extends ConsumerWidget
         ),
         if (isArtist)
           FollowTagContextMenuTile(tag: tag)
-        else
+        else ...[
+          ...favoriteMenuTiles(context, ref, tag, category: category),
           KurumiContextMenuTile(
             title: context.t.my_lists.add_tag,
             onTap: () => showAddTagSheet(context, tag),
           ),
+        ],
         ?favoriteItemBuilder?.call(context, ref),
         KurumiContextMenuTile(
           title: context.t.tags.actions.add_to_blacklist_global,
