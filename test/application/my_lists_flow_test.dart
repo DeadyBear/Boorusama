@@ -10,6 +10,7 @@ import 'package:kurumi/material.dart';
 
 // Project imports:
 import 'package:boorusama/core/cache/providers.dart';
+import 'package:boorusama/core/configs/config/types.dart';
 import 'package:boorusama/core/errors/types.dart';
 import 'package:boorusama/core/images/booru_image.dart';
 import 'package:boorusama/core/multi_search/src/multi_search_details_page.dart';
@@ -24,6 +25,7 @@ import 'package:boorusama/core/my_lists/src/picture_settings_sheet.dart';
 import 'package:boorusama/core/my_lists/src/picture_tile.dart';
 import 'package:boorusama/core/my_lists/src/title_characters_page.dart';
 import 'package:boorusama/core/my_lists/widgets.dart';
+import 'package:boorusama/core/posts/hidden/providers.dart';
 import 'package:boorusama/core/posts/rating/types.dart';
 import 'package:boorusama/core/router.dart';
 
@@ -1142,6 +1144,21 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
     await harness.settle();
 
+    // Hiding the post of a picture gets another one, and not the hidden one.
+    backend.enqueuePosts(
+      siteUrl: FakeBooruBackend.siteUrlB,
+      query: 'levi $filters',
+      page: 1,
+      posts: [_picture(602, 'levi_c'), _picture(606, 'levi_f')],
+    );
+    final hidden = harness.read(
+      hiddenPostsProvider(backend.configB.auth.hiddenPostsSite).notifier,
+    );
+    await hidden.hide(602);
+    await harness.pumpUntilFound(_image('levi_f'));
+    expect(_image('levi_c'), findsNothing);
+    expect(_image('eren_2'), findsOneWidget);
+
     // A query of the user's own, written for another kind of site. The best
     // match is the first one, and posts without a picture don't count.
     backend
@@ -1151,6 +1168,7 @@ void main() {
         page: 1,
         posts: [
           TestPost(id: 603),
+          _picture(602, 'levi_c'),
           TestPost(id: 604, thumbnailImageUrl: 'https://a.test/levi_d.jpg'),
           _picture(605, 'levi_e'),
         ],

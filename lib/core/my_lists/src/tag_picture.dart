@@ -24,6 +24,7 @@ import '../../images/providers.dart';
 import '../../developer_options/providers.dart';
 import '../../multi_search/routes.dart';
 import '../../multi_search/types.dart';
+import '../../posts/hidden/providers.dart';
 import '../../posts/post/types.dart';
 import 'my_lists.dart';
 import 'picture_finder.dart';
@@ -58,6 +59,13 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
     _startOver();
     _disposed = false;
     ref.onDispose(() => _disposed = true);
+    final sites = {
+      for (final site in ref.watch(booruConfigProvider))
+        site.auth.hiddenPostsSite,
+    };
+    for (final site in sites) {
+      ref.listen(hiddenPostsProvider(site), (_, _) => _replaceHidden());
+    }
 
     final saved = ref.watch(miscDataStoreProvider).get(_kStoreKey);
     try {
@@ -70,7 +78,9 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
                 final String tag,
                 [final int siteId, final String url, final String postId],
               ))
-                tag: (siteId: siteId, url: url, postId: postId),
+                if ((siteId: siteId, url: url, postId: postId)
+                    case final picture when !isPictureHidden(ref, picture))
+                  tag: picture,
           },
         _ => const {},
       };
@@ -83,6 +93,21 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
     _run = Object();
     // Those not asked for yet still have to be.
     _asked.retainAll(_waiting);
+  }
+
+  /// Looks for other pictures in place of those the user has hidden now.
+  void _replaceHidden() {
+    final hidden = {
+      for (final MapEntry(:key, :value) in state.entries)
+        if (value != null && isPictureHidden(ref, value)) key,
+    };
+    if (hidden.isEmpty) return;
+
+    _asked.removeAll(hidden);
+    state = {
+      for (final MapEntry(:key, :value) in state.entries)
+        if (!hidden.contains(key)) key: value,
+    };
   }
 
   /// Looks for new pictures of everything.

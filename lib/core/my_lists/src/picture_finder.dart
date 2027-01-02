@@ -10,6 +10,7 @@ import '../../configs/manage/providers.dart';
 import '../../errors/types.dart';
 import '../../images/types.dart';
 import '../../multi_search/types.dart';
+import '../../posts/hidden/providers.dart';
 import '../../posts/listing/providers.dart';
 import '../../posts/listing/types.dart';
 import '../../posts/post/providers.dart';
@@ -17,6 +18,8 @@ import '../../posts/post/types.dart';
 import '../../posts/rating/types.dart';
 import '../../search/queries/providers.dart';
 import 'picture_settings.dart';
+
+String _idOf(Post post) => post.sitePostId ?? '${post.id}';
 
 /// A picture on one of the user's sites, by the ID of its profile, and the post
 /// it is from.
@@ -56,12 +59,25 @@ final pictureFinderProvider = Provider<PictureFinder>((ref) {
       return (
         siteId: site.id,
         url: _urlOf(ref, site, post),
-        postId: post.sitePostId ?? '${post.id}',
+        postId: _idOf(post),
       );
     }
     return null;
   };
 });
+
+/// Whether the user has hidden a post of a site, by the ID the site gave it.
+bool _isHidden(Ref ref, BooruConfig site, String postId) => ref
+    .read(hiddenPostsProvider(site.auth.hiddenPostsSite))
+    .contains(int.tryParse(postId));
+
+/// Whether the user has hidden the post of a picture.
+bool isPictureHidden(Ref ref, SitePicture picture) => switch (ref
+    .read(booruConfigProvider)
+    .firstWhereOrNull((e) => e.id == picture.siteId)) {
+  null => false,
+  final site => _isHidden(ref, site, picture.postId),
+};
 
 /// Gets the post of a picture. Fails if the site can't be asked, and is null if
 /// it's gone.
@@ -124,7 +140,10 @@ Future<Post?> _findPost(
       (error) => _isRefusal(error) ? null : throw error,
       // The user decides what comes first.
       (data) => data.posts.firstWhereOrNull(
-        (e) => e.thumbnailImageUrl.isNotEmpty && query.accepts(e),
+        (e) =>
+            e.thumbnailImageUrl.isNotEmpty &&
+            query.accepts(e) &&
+            !_isHidden(ref, site, _idOf(e)),
       ),
     );
   }
@@ -153,7 +172,7 @@ Future<Post?> _findPost(
     return result.fold(
       (error) => throw error,
       (data) => choosePicture(
-        data.posts,
+        data.posts.where((e) => !_isHidden(ref, site, _idOf(e))),
         settings,
         wasFiltered: rating != null && attempts[index].contains(' $rating'),
         hasSensitiveRating: dialect?.hasSensitiveRating ?? false,
