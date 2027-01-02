@@ -43,6 +43,9 @@ final tagPicturesProvider =
 class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
   final _waiting = Queue<String>();
   final _asked = <String>{};
+
+  /// What is running, by tag, to tell a newer lookup apart.
+  final _lookups = <String, Object>{};
   var _running = 0;
 
   /// Changes when pictures of earlier settings are no longer wanted.
@@ -165,6 +168,23 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
     await _save(tag, picture);
   }
 
+  /// Uses a picture the user picked, and keeps it.
+  Future<void> choose(String tag, SitePicture picture) async {
+    final locks = ref.read(lockedPicturesProvider.notifier);
+    await allow(tag, picture);
+    await locks.lock(tag, picture);
+  }
+
+  /// Looks for another picture of [tag], as it's searched for differently now.
+  Future<void> lookAgain(String tag) async {
+    _lookups.remove(tag);
+    _waiting.remove(tag);
+    _asked.remove(tag);
+    unawaited(ref.read(lockedPicturesProvider.notifier).unlock([tag]));
+    state = {...state}..remove(tag);
+    await _persist();
+  }
+
   void load(String tag) {
     if (state.containsKey(tag) || !_asked.add(tag)) return;
 
@@ -178,16 +198,18 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
 
     final run = _run;
     final tag = _waiting.removeFirst();
+    final lookup = _lookups[tag] = Object();
+    bool isWanted() => identical(run, _run) && _lookups[tag] == lookup;
     _running++;
     try {
       final picture = await ref.read(pictureFinderProvider)(tag);
       // The user may have brought one back meanwhile.
-      if (identical(run, _run) && !state.containsKey(tag)) {
+      if (isWanted() && !state.containsKey(tag)) {
         await _save(tag, picture);
       }
     } catch (_) {
       // May work when it's shown again.
-      if (identical(run, _run)) _asked.remove(tag);
+      if (isWanted()) _asked.remove(tag);
     } finally {
       _running--;
     }
@@ -199,6 +221,10 @@ class TagPicturesNotifier extends Notifier<Map<String, SitePicture?>> {
 
   Future<void> _save(String tag, SitePicture? picture) {
     state = {...state, tag: picture};
+    return _persist();
+  }
+
+  Future<void> _persist() {
     final found = [
       for (final MapEntry(:key, :value) in state.entries)
         if (value != null) MapEntry(key, encodePicture(value)),
@@ -305,7 +331,6 @@ class _TagPictureState extends ConsumerState<TagPicture> {
   Widget build(BuildContext context) {
     final size = widget.size;
     final radius = BorderRadius.circular(size == null ? 8 : size / 4);
-    final cover = ref.watch(titleCoversProvider.select(_coverFrom));
     // Other settings or a new try start with nothing.
     ref.listen(
       tagPicturesProvider.select((e) => e.containsKey(widget.tag)),
@@ -321,6 +346,13 @@ class _TagPictureState extends ConsumerState<TagPicture> {
         (e) => e.firstWhereOrNull((e) => e.id == picture?.siteId)?.auth,
       ),
     );
+    final isLocked = ref.watch(
+      lockedPicturesProvider.select((e) => e.containsKey(widget.tag)),
+    );
+    // What the user picked comes before the cover.
+    final cover = isLocked && auth != null
+        ? null
+        : ref.watch(titleCoversProvider.select(_coverFrom));
     final mayLoad =
         ref.watch(automaticMediaLoadingEnabledProvider) &&
         !ref.watch(manualImageLoadingProvider);

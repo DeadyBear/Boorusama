@@ -1638,6 +1638,11 @@ void main() {
     await choose(lists.favorites.add_title);
     expect(favorites(FavoriteKind.titles), ['blue_hair']);
     await choose(lists.favorites.remove_title);
+    await choose(lists.pictures.use_as);
+    expect(
+      flow.harness.read(lockedPicturesProvider)['blue_hair']?.postId,
+      '101',
+    );
     expect(favorites(FavoriteKind.titles), isEmpty);
     await tester.pump(const Duration(seconds: 6));
 

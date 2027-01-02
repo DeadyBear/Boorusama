@@ -22,6 +22,7 @@ import 'package:boorusama/core/my_lists/src/backloggd.dart';
 import 'package:boorusama/core/my_lists/src/backloggd_page.dart';
 import 'package:boorusama/core/my_lists/src/tag_picture.dart';
 import 'package:boorusama/core/my_lists/src/my_list_page.dart';
+import 'package:boorusama/core/my_lists/src/picture_picker.dart';
 import 'package:boorusama/core/my_lists/src/picture_settings_sheet.dart';
 import 'package:boorusama/core/my_lists/src/picture_tile.dart';
 import 'package:boorusama/core/my_lists/src/title_characters_page.dart';
@@ -1181,8 +1182,11 @@ void main() {
     await pick('levi_f', post.add_to_bookmark);
     await tester.longPress(_image('levi_f'), warnIfMissed: false);
     await harness.pumpUntilFound(find.text(post.remove_from_bookmark));
-    // An empty part of the page.
-    await tester.tapAt(const Offset(340, 560));
+    // Has nothing to tap.
+    await tester.tap(
+      find.descendant(of: find.byType(AppBar), matching: find.text(t.title)),
+      warnIfMissed: false,
+    );
     await harness.settle();
 
     // One that is turned down isn't used for that character again.
@@ -1252,6 +1256,70 @@ void main() {
     });
     await harness.pumpUntilFound(_image('levi_j'));
     await harness.pumpUntilFound(_image('eren_2'));
+
+    // The user can pick one of them, which is kept.
+    backend
+      ..enqueuePosts(
+        siteUrl: FakeBooruBackend.siteUrlB,
+        query: 'levi $filters',
+        page: 1,
+        posts: [_picture(611, 'levi_k'), _picture(612, 'levi_l')],
+      )
+      ..enqueuePosts(
+        siteUrl: FakeBooruBackend.siteUrlB,
+        query: 'levi $filters',
+        page: 2,
+        posts: [_picture(612, 'levi_l'), _picture(613, 'levi_m')],
+      );
+    await pick('levi_j', t.pictures.choose);
+    final picker = find.byType(PicturePicker);
+    await harness.pumpUntilFound(_image('levi_l'));
+    expect(
+      find.descendant(of: picker, matching: find.byType(BooruImage)),
+      findsNWidgets(2),
+    );
+    await tester.tap(find.text(t.pictures.choose_more));
+    await harness.pumpUntilFound(_image('levi_m'));
+    expect(
+      find.descendant(of: picker, matching: find.byType(BooruImage)),
+      findsNWidgets(3),
+    );
+    await tester.tapAt(tester.getCenter(_image('levi_l')));
+    await harness.settle();
+    expect(picker, findsNothing);
+    expect(_image('levi_l'), findsOneWidget);
+    expect(harness.read(lockedPicturesProvider)['levi']!.postId, '612');
+
+    // One character can have a query of its own.
+    backend.enqueuePosts(
+      siteUrl: FakeBooruBackend.siteUrlB,
+      query: 'levi cape',
+      page: 1,
+      posts: [_picture(614, 'levi_n')],
+    );
+    await pick('levi_l', t.pictures.tag_query);
+    final field = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(field).controller!.text, '{tag} $filters');
+    await tester.enterText(field, '{tag} cape');
+    await harness.settle();
+    await tester.tap(find.text(appStrings(tester).generic.action.save));
+    await harness.pumpUntilFound(_image('levi_n'));
+    expect(harness.read(lockedPicturesProvider), isEmpty);
+    expect(harness.read(tagQueriesProvider), {'levi': '{tag} cape'});
+    expect(_image('eren_2'), findsOneWidget);
+    backend.enqueuePosts(
+      siteUrl: FakeBooruBackend.siteUrlB,
+      query: 'levi $filters',
+      page: 1,
+      posts: [_picture(615, 'levi_o')],
+    );
+    await pick('levi_n', t.pictures.tag_query);
+    await tester.tap(find.text(t.pictures.tag_query_reset));
+    await harness.pumpUntilFound(_image('levi_o'));
+    expect(harness.read(tagQueriesProvider), isEmpty);
 
     // A locked one stays when others are looked for.
     await pick('eren_2', t.pictures.lock);

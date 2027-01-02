@@ -1,3 +1,6 @@
+// Dart imports:
+import 'dart:math';
+
 // Package imports:
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +23,10 @@ import '../../posts/rating/types.dart';
 import '../../search/queries/providers.dart';
 import 'picture_settings.dart';
 import 'rejected_pictures.dart';
+import 'tag_queries.dart';
+
+/// How many posts to show at least when the user chooses.
+const _kMinChoices = 40;
 
 String _idOf(Post post) => post.sitePostId ?? '${post.id}';
 
@@ -64,34 +71,98 @@ final defaultPictureSiteProvider = Provider<BooruConfig?>((ref) {
       sites.firstOrNull;
 });
 
-/// Finds a picture of what a tag stands for. Fails if the site can't be asked.
-final pictureFinderProvider = Provider<PictureFinder>((ref) {
-  final settings = ref.watch(pictureSettingsProvider);
-  final defaultSite = ref.watch(defaultPictureSiteProvider);
+/// The sites to look at, in order.
+final _pictureSitesProvider = Provider<List<BooruConfig>>((ref) {
   final chosen = ref
       .watch(booruConfigProvider)
-      .firstWhereOrNull((e) => e.id == settings.siteId);
+      .firstWhereOrNull(
+        (e) =>
+            e.id == ref.watch(pictureSettingsProvider.select((e) => e.siteId)),
+      );
   // Another site may have the tag when the chosen one doesn't.
-  final sites = {?chosen, ?defaultSite};
-  // How many kinds of searches each site turned down, to not ask in vain again.
-  final refused = <int, int>{};
+  return {?chosen, ?ref.watch(defaultPictureSiteProvider)}.toList();
+});
+
+/// How many kinds of searches each site turned down, to not ask in vain again.
+final _refusedProvider = Provider<Map<int, int>>((ref) {
+  ref
+    ..watch(pictureSettingsProvider)
+    ..watch(booruConfigProvider);
+  return {};
+});
+
+/// Finds a picture of what a tag stands for. Fails if the site can't be asked.
+final pictureFinderProvider = Provider<PictureFinder>((ref) {
+  ref.watch(pictureSettingsProvider);
+  final sites = ref.watch(_pictureSitesProvider);
 
   return (tag) async {
     // Hidden artists are only known once the blacklist is.
     await ref.read(globalBlacklistedTagsProvider.future);
+    final settings = ref.read(tagPictureSettingsProvider(tag));
     for (final site in sites) {
-      final post = await _findPost(ref, site, tag, settings, refused);
-      if (post == null) continue;
-
-      return _pictureOf(ref, site, post);
+      final (:posts, isLast: _) = await _findPosts(ref, site, tag, settings);
+      final post = bestPicture(
+        posts.where((e) => !_isRejected(ref, site, tag, _idOf(e))),
+        settings,
+      );
+      if (post != null) return _pictureOf(ref, site, post);
     }
     return null;
   };
 });
 
-/// The same for every profile of a site.
-String _keyOf(BooruConfig site, String postId) =>
-    '${site.auth.hiddenPostsSite}/$postId';
+typedef PictureChoices = ({
+  BooruConfig? site,
+  List<SitePicture> pictures,
+  bool isLast,
+});
+
+/// Finds all that a picture can be chosen from, page by page. Later pages need
+/// the [BooruConfig] the first one came from.
+final pictureChoicesProvider =
+    Provider<
+      Future<PictureChoices> Function(
+        String tag, {
+        required int page,
+        BooruConfig? site,
+      })
+    >(
+      (ref) => (tag, {required page, site}) async {
+        await ref.read(globalBlacklistedTagsProvider.future);
+        final settings = ref.read(tagPictureSettingsProvider(tag));
+        final sites = site != null ? [site] : ref.read(_pictureSitesProvider);
+        for (final site in sites) {
+          final (:posts, :isLast) = await _findPosts(
+            ref,
+            site,
+            tag,
+            settings.copyWith(limit: max(settings.limit, _kMinChoices)),
+            page: page,
+          );
+          if (posts.isEmpty && site != sites.last) continue;
+
+          return (
+            site: site,
+            pictures: [for (final post in posts) _pictureOf(ref, site, post)],
+            isLast: isLast,
+          );
+        }
+        return (site: null, pictures: const <SitePicture>[], isLast: true);
+      },
+    );
+
+/// Makes the picture of a post. Null if the user has no profile for its site.
+final pictureOfPostProvider =
+    Provider<SitePicture? Function(BooruConfigAuth auth, Post post)>(
+      (ref) => (auth, post) {
+        final sites = ref.read(booruConfigProvider);
+        final site =
+            sites.firstWhereOrNull((e) => e.auth == auth) ??
+            sites.firstWhereOrNull((e) => e.url == auth.url);
+        return site == null ? null : _pictureOf(ref, site, post);
+      },
+    );
 
 SitePicture _pictureOf(Ref ref, BooruConfig site, Post post) => (
   siteId: site.id,
@@ -103,17 +174,18 @@ SitePicture _pictureOf(Ref ref, BooruConfig site, Post post) => (
   },
 );
 
-/// Whether the user has hidden a post, or doesn't want it for [tag].
-bool _isUnwanted(Ref ref, BooruConfig site, String tag, String postId) =>
-    ref
-        .read(hiddenPostsProvider(site.auth.hiddenPostsSite))
-        .contains(numberOfPostId(postId)) ||
-    (ref.read(rejectedPicturesProvider)[tag]?.contains(_keyOf(site, postId)) ??
-        false);
+/// The same for every profile of a site.
+String _keyOf(BooruConfig site, String postId) =>
+    '${site.auth.hiddenPostsSite}/$postId';
 
-bool _isPostUnwanted(Ref ref, BooruConfig site, String tag, Post post) =>
-    _isUnwanted(ref, site, tag, _idOf(post)) ||
-    ref.read(hiddenArtistsProvider).of(post).isNotEmpty;
+bool _isHidden(Ref ref, BooruConfig site, String postId) => ref
+    .read(hiddenPostsProvider(site.auth.hiddenPostsSite))
+    .contains(numberOfPostId(postId));
+
+/// Whether the user doesn't want a post for [tag].
+bool _isRejected(Ref ref, BooruConfig site, String tag, String postId) =>
+    ref.read(rejectedPicturesProvider)[tag]?.contains(_keyOf(site, postId)) ??
+    false;
 
 BooruConfig? _siteOf(Ref ref, SitePicture picture) => ref
     .read(booruConfigProvider)
@@ -123,7 +195,8 @@ bool isPictureUnwanted(Ref ref, String tag, SitePicture picture) =>
     switch (_siteOf(ref, picture)) {
       null => false,
       final site =>
-        _isUnwanted(ref, site, tag, picture.postId) ||
+        _isHidden(ref, site, picture.postId) ||
+            _isRejected(ref, site, tag, picture.postId) ||
             (picture.artists
                     ?.split(' ')
                     .any(ref.read(hiddenArtistsProvider).contains) ??
@@ -161,13 +234,14 @@ final pictureSourceProvider =
       },
     );
 
-Future<Post?> _findPost(
+/// Posts that can be a picture, and whether there are no more of them.
+Future<({List<Post> posts, bool isLast})> _findPosts(
   Ref ref,
   BooruConfig site,
   String tag,
-  PictureSettings settings,
-  Map<int, int> refused,
-) async {
+  PictureSettings settings, {
+  int page = 1,
+}) async {
   final dialect = SearchDialect.of(site.auth.booruType);
   final translator = QueryTranslator(
     dialect: dialect,
@@ -180,10 +254,25 @@ Future<Post?> _findPost(
       .read(postRepoProvider(site.search))
       .getPostsFromController(
         multiSearchTags(tags.join(' '), language),
-        1,
+        page,
         limit: settings.limit,
       )
       .run();
+
+  ({List<Post> posts, bool isLast}) resultOf(
+    List<Post> all,
+    Iterable<Post> wanted,
+  ) {
+    final artists = ref.read(hiddenArtistsProvider);
+    return (
+      posts: [
+        for (final post in wanted)
+          if (!_isHidden(ref, site, _idOf(post)) && artists.of(post).isEmpty)
+            post,
+      ],
+      isLast: all.isEmpty,
+    );
+  }
 
   if (settings.usesQuery) {
     final query = translator.translate(
@@ -193,13 +282,14 @@ Future<Post?> _findPost(
 
     return result.fold(
       // Asking again won't help if the site doesn't take the search.
-      (error) => _isRefusal(error) ? null : throw error,
-      // The user decides what comes first.
-      (data) => data.posts.firstWhereOrNull(
-        (e) =>
-            e.thumbnailImageUrl.isNotEmpty &&
-            query.accepts(e) &&
-            !_isPostUnwanted(ref, site, tag, e),
+      (error) => _isRefusal(error)
+          ? (posts: const <Post>[], isLast: true)
+          : throw error,
+      (data) => resultOf(
+        data.posts,
+        data.posts.where(
+          (e) => e.thumbnailImageUrl.isNotEmpty && query.accepts(e),
+        ),
       ),
     );
   }
@@ -214,6 +304,7 @@ Future<Post?> _findPost(
     [tag, ?rating].join(' '),
     tag,
   }.toList();
+  final refused = ref.read(_refusedProvider);
 
   for (var i = refused[site.id] ?? 0; ; i++) {
     final index = i.clamp(0, attempts.length - 1);
@@ -227,11 +318,16 @@ Future<Post?> _findPost(
 
     return result.fold(
       (error) => throw error,
-      (data) => choosePicture(
-        data.posts.where((e) => !_isPostUnwanted(ref, site, tag, e)),
-        settings,
-        wasFiltered: rating != null && attempts[index].contains(' $rating'),
-        hasSensitiveRating: dialect?.hasSensitiveRating ?? false,
+      (data) => resultOf(
+        data.posts,
+        picturesIn(
+          settings.sort == PictureSort.score
+              ? data.posts.sortedBy<num>((e) => -e.score)
+              : data.posts,
+          settings,
+          wasFiltered: rating != null && attempts[index].contains(' $rating'),
+          hasSensitiveRating: dialect?.hasSensitiveRating ?? false,
+        ),
       ),
     );
   }
@@ -247,8 +343,8 @@ bool _isRefusal(BooruError error) => switch (error) {
   _ => false,
 };
 
-/// The post to show, preferably of a single character.
-Post? choosePicture(
+/// The posts that have a picture and a rating the user wants.
+List<Post> picturesIn(
   Iterable<Post> posts,
   PictureSettings settings, {
   required bool wasFiltered,
@@ -265,7 +361,7 @@ Post? choosePicture(
       Rating.sensitive,
     },
   };
-  final found = [
+  return [
     for (final post in posts)
       if (post.thumbnailImageUrl.isNotEmpty &&
           (settings.ratings.length == kPictureRatings.length ||
@@ -275,8 +371,15 @@ Post? choosePicture(
                   : ratings.contains(post.rating))))
         post,
   ];
-  final solo = found.where((e) => e.tags.contains('solo')).toList();
-  final best = solo.isEmpty ? found : solo;
+}
+
+/// The post to show, preferably of a single character.
+Post? bestPicture(Iterable<Post> posts, PictureSettings settings) {
+  // The user decides what comes first.
+  if (settings.usesQuery) return posts.firstOrNull;
+
+  final solo = posts.where((e) => e.tags.contains('solo'));
+  final best = solo.isEmpty ? posts : solo;
 
   return settings.sort == PictureSort.score
       ? maxBy(best, (e) => e.score)

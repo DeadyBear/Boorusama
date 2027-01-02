@@ -64,6 +64,7 @@ class _DanbooruTagsTileState extends State<DanbooruTagsTile> {
                       tag: tag.rawName,
                       isArtist: tag.category.isArtist,
                       category: tag.category,
+                      source: (auth: config, post: widget.post),
                       child: PostTagListChip(
                         tag: tag,
                         auth: config,

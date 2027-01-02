@@ -8,9 +8,13 @@ import 'package:kurumi/kurumi.dart';
 import 'package:kurumi/material.dart';
 
 // Project imports:
+import '../../configs/config/types.dart';
+import '../../posts/post/types.dart';
 import '../../tags/categories/types.dart';
 import 'list_favorites.dart';
 import 'my_lists.dart';
+import 'picture_finder.dart';
+import 'tag_picture.dart';
 import 'title_names.dart';
 
 /// What a tag can be a favorite as. Sites don't always know that a tag is a
@@ -27,18 +31,46 @@ extension on TagCategory {
   bool isNamed(String value) => name == value || originalName == value;
 }
 
+/// The post whose tags are shown, on the site it's from.
+typedef TaggedPost = ({BooruConfigAuth auth, Post post});
+
 /// Menu items that add [tag] to the favorites, or remove it from them.
+/// One more uses [source] as its picture.
 List<Widget> favoriteMenuTiles(
   BuildContext context,
   WidgetRef ref,
   String tag, {
   TagCategory? category,
+  TaggedPost? source,
 }) {
   final t = context.t.my_lists.favorites;
   final name = normalizeTag(tag);
+  final kinds = favoriteKindsOf(category);
 
   return [
-    for (final kind in favoriteKindsOf(category))
+    if (source != null && kinds.isNotEmpty)
+      KurumiContextMenuTile(
+        title: context.t.my_lists.pictures.use_as,
+        onTap: () {
+          final picture = ref.read(pictureOfPostProvider)(
+            source.auth,
+            source.post,
+          );
+          final t = context.t.my_lists.pictures;
+          if (picture == null) {
+            Kurumi.showErrorToast(context, t.open_failed);
+            return;
+          }
+          unawaited(
+            ref.read(tagPicturesProvider.notifier).choose(name, picture),
+          );
+          Kurumi.showSuccessToast(
+            context,
+            t.used(name: name.replaceAll('_', ' ')),
+          );
+        },
+      ),
+    for (final kind in kinds)
       if (ref.read(isListFavoriteProvider((kind, name))) case final isFavorite)
         KurumiContextMenuTile(
           title: switch ((kind, isFavorite)) {

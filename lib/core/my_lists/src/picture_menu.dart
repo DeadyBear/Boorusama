@@ -16,8 +16,11 @@ import '../../multi_search/widgets.dart';
 import '../../posts/post/types.dart';
 import 'locked_pictures.dart';
 import 'picture_finder.dart';
+import 'picture_picker.dart';
 import 'picture_settings.dart';
 import 'tag_picture.dart';
+import 'tag_queries.dart';
+import 'tag_query_dialog.dart';
 
 /// The tag whose post is being loaded for something the user chose.
 final loadingPictureProvider = StateProvider.autoDispose<String?>((_) => null);
@@ -124,6 +127,25 @@ class _PictureMenuState extends ConsumerState<PictureMenu> {
       );
   }
 
+  Future<void> _askQuery(String tag) async {
+    final queries = ref.read(tagQueriesProvider.notifier);
+    final pictures = ref.read(tagPicturesProvider.notifier);
+    final own = ref.read(tagQueriesProvider)[tag];
+    final answer = await showTagQueryDialog(
+      context,
+      tag: tag,
+      // What is searched for now, to start from.
+      initialQuery: ref
+          .read(tagPictureSettingsProvider(tag))
+          .searchFor(kPictureTag),
+      canReset: own != null,
+    );
+    if (answer == null || answer.query == own) return;
+
+    await queries.set(tag, answer.query);
+    await pictures.lookAgain(tag);
+  }
+
   void _toggleLock(String tag, SitePicture picture, {required bool isLocked}) {
     final locks = ref.read(lockedPicturesProvider.notifier);
     final t = context.t.my_lists.pictures;
@@ -138,10 +160,12 @@ class _PictureMenuState extends ConsumerState<PictureMenu> {
   List<Widget> _items(BuildContext menuContext) {
     final t = context.t.my_lists.pictures;
     final tag = widget.tag;
-    final cover = widget.isTitle
+    final found = ref.read(tagPicturesProvider)[tag];
+    final isLocked = ref.read(lockedPicturesProvider).containsKey(tag);
+    final cover = widget.isTitle && !(isLocked && found != null)
         ? widget.cover ?? ref.read(titleCoversProvider)[tag]
         : null;
-    final picture = cover == null ? ref.read(tagPicturesProvider)[tag] : null;
+    final picture = cover == null ? found : null;
 
     return [
       if (cover != null)
@@ -176,26 +200,33 @@ class _PictureMenuState extends ConsumerState<PictureMenu> {
         ),
         const KurumiContextMenuDivider(),
         if (tag != null)
-          if (ref.read(lockedPicturesProvider).containsKey(tag)
-              case final isLocked)
-            KurumiContextMenuTile(
-              title: isLocked ? t.unlock : t.lock,
-              onTap: () => _toggleLock(tag, picture, isLocked: isLocked),
-            ),
+          KurumiContextMenuTile(
+            title: isLocked ? t.unlock : t.lock,
+            onTap: () => _toggleLock(tag, picture, isLocked: isLocked),
+          ),
         if (tag != null)
           KurumiContextMenuTile(
             title: widget.isTitle ? t.reject_title : t.reject_character,
             onTap: () => _reject(tag, picture),
           ),
       ],
-      if (tag != null)
+      if (tag != null) ...[
+        KurumiContextMenuTile(
+          title: t.choose,
+          onTap: () => unawaited(showPicturePicker(context, tag)),
+        ),
+        KurumiContextMenuTile(
+          title: t.tag_query,
+          onTap: () => unawaited(_askQuery(tag)),
+        ),
         KurumiContextMenuTile(
           title: t.search,
           onTap: () => goToMultiSearchPage(
             ref,
-            query: ref.read(pictureSettingsProvider).searchFor(tag),
+            query: ref.read(tagPictureSettingsProvider(tag)).searchFor(tag),
           ),
         ),
+      ],
     ];
   }
 

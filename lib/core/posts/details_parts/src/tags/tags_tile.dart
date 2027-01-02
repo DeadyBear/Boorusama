@@ -139,6 +139,7 @@ class TagsTile extends StatelessWidget {
             tag: tag.rawName,
             isArtist: tag.category.isArtist,
             category: tag.category,
+            source: (auth: auth, post: post),
             child: Consumer(
               builder: (_, ref, _) => PostTagListChip(
                 tag: tag,

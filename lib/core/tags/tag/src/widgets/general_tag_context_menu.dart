@@ -23,6 +23,7 @@ class GeneralTagContextMenu extends ConsumerWidget
     this.favoriteItemBuilder,
     this.isArtist = false,
     this.category,
+    this.source,
   });
 
   final String tag;
@@ -32,6 +33,9 @@ class GeneralTagContextMenu extends ConsumerWidget
 
   /// Null if it isn't known.
   final TagCategory? category;
+
+  /// The post whose tag it is, if it's shown with one.
+  final TaggedPost? source;
   final Widget Function(BuildContext context, WidgetRef ref)?
   favoriteItemBuilder;
   final Widget child;
@@ -54,7 +58,13 @@ class GeneralTagContextMenu extends ConsumerWidget
         if (isArtist)
           FollowTagContextMenuTile(tag: tag)
         else ...[
-          ...favoriteMenuTiles(context, ref, tag, category: category),
+          ...favoriteMenuTiles(
+            context,
+            ref,
+            tag,
+            category: category,
+            source: source,
+          ),
           KurumiContextMenuTile(
             title: context.t.my_lists.add_tag,
             onTap: () => showAddTagSheet(context, tag),

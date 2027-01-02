@@ -9,11 +9,14 @@ import '../../support/fakes/test_post.dart';
 TestPost _post(int id, {Set<String> tags = const {}, String url = 'x'}) =>
     TestPost(id: id, tags: tags, thumbnailImageUrl: url);
 
-Post? _choose(List<Post> posts, PictureSettings settings) => choosePicture(
-  posts,
+Post? _choose(List<Post> posts, PictureSettings settings) => bestPicture(
+  picturesIn(
+    posts,
+    settings,
+    wasFiltered: false,
+    hasSensitiveRating: true,
+  ),
   settings,
-  wasFiltered: false,
-  hasSensitiveRating: true,
 );
 
 void main() {
@@ -35,13 +38,13 @@ void main() {
     expect(_choose([_post(1)], sensitive), isNull);
     // Safe is both on sites with three ratings.
     expect(
-      choosePicture(
+      picturesIn(
         [_post(1)],
         sensitive,
         wasFiltered: true,
         hasSensitiveRating: false,
       ),
-      isNotNull,
+      isNotEmpty,
     );
   });
 

@@ -6,3 +6,4 @@ export 'src/title_matcher.dart';
 export 'src/picture_settings.dart';
 export 'src/rejected_pictures.dart';
 export 'src/locked_pictures.dart';
+export 'src/tag_queries.dart';
